@@ -11,6 +11,7 @@ const CORNER := Vector2(-144,-160)
 var _raining := false
 var _clock := 0.0
 var _in_cabin := false
+var _roof_heights: Image
 var _shower: ShaderMaterial
 var _film: MeshInstance3D
 
@@ -32,6 +33,13 @@ func tick(dt: float, eye: Vector3, cabin := false) -> void:
 	_film.visible = eye.y<18.0 and eye.x> -132.0
 	_clock = fposmod(_clock+dt,100.0)
 	_shower.set_shader_parameter("elapsed",_clock)
+
+func sheltered(at: Vector3) -> bool:
+	# Sample the same height field as the raindrops, including canvas awnings.
+	if not _roof_heights: return false
+	var xy := Vector2i(((Vector2(at.x,at.z)-CORNER)*PIXELS_PER_METRE).floor())
+	if xy.x<0 or xy.y<0 or xy.x>=MAP_SIZE or xy.y>=MAP_SIZE: return false
+	return _roof_heights.get_pixelv(xy).r > at.y + 1.86
 
 func _prepare() -> void:
 	_shower = ShaderMaterial.new()
@@ -97,4 +105,5 @@ func _roof_map() -> ImageTexture:
 		var high := (Vector2(box.end.x,box.end.z)-CORNER)*PIXELS_PER_METRE
 		var area := Rect2i(Vector2i(low.floor()),Vector2i(high.ceil()-low.floor()))
 		image.fill_rect(area,Color(box.end.y,0,0))
+	_roof_heights = image
 	return ImageTexture.create_from_image(image)

@@ -7,6 +7,8 @@ class StandIn:
     extends Node3D
     var state := ""
     var glances := 0
+    var covered := false
+    func umbrella(up: bool) -> void: covered=up
     func setup(_id: int) -> void: pass
     func eye_position() -> Vector3: return global_position+Vector3.UP*1.65
     func gaze(_at: Vector3, _weight: float) -> void: glances+=1
@@ -64,6 +66,23 @@ func _run() -> void:
     screen.queue_free()
     visitor.queue_free()
     await physics_frame
+    var shopper = people._people[29].actor
+    var market := Vector3(-86.,1.5,19.)
+    people.raining = true
+    people.tick(.02, market, market)
+    _check(shopper.covered and not seller.covered and not people._people[0].actor.covered,
+        "Street umbrellas for walkers")
+    people.under_roof = func(_pt: Vector3) -> bool: return true
+    people.tick(.02,market,market)
+    _check(not shopper.covered,"Sheltered under canvas")
+    people.under_roof = Callable()
+    people.apply_device("person_29",1)
+    people.tick(.02,market,market)
+    _check(not shopper.covered,"Free a hand for calls")
+    people.apply_device("person_29",0)
+    people.raining = false
+    people.tick(.02,market,market)
+    _check(not shopper.covered,"Fold umbrella at end of shower")
     var working := {}
     var traveled := {}
     for step in 1200:

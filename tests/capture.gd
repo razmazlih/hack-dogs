@@ -204,6 +204,20 @@ func run() -> void:
             "night":
                 game.switch_hour()
             "rain","shower": game.switch_rain()
+            "umbrellas","canopy":
+                game.release_control()
+                if not game.coast.raining: game.switch_rain()
+                game.player.stand(Vector3(-87.24,.027,22.44))
+                game.camera.yaw=-.221
+                game.camera.pitch=-.071
+                game.player.actor.rotation.y=game.camera.yaw
+                for i in 19: await process_frame
+                if key=="canopy":
+                    game.photo.open()
+                    var loc: Vector3 = game.crowd.devices[29].node.global_position
+                    game.photo.eye.global_position=loc+Vector3(1.68,1.46,2.81)
+                    game.photo.eye.look_at(loc+Vector3.UP*1.34,Vector3.UP)
+                    game.photo.eye.fov=39.
             "sunset":
                 if game.coast.night: game.switch_hour()
             "evening":

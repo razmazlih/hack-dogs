@@ -25,6 +25,11 @@ const LEFT_THUMB := 24
 const RIGHT_THUMB := 25
 const DEG := PI / 180.0
 
+const Umbrella := preload("res://characters/umbrella.gd")
+var _profile := -1
+var _wants_cover := false
+var _opening := 0.0
+var _cover: Umbrella
 var _rig: Skeleton3D
 var _index := PackedInt32Array()
 var _rest := PackedVector3Array()
@@ -77,6 +82,7 @@ var _shoulder := 0.0
 
 func _init(skeleton: Skeleton3D, variant: int) -> void:
     _rig = skeleton
+    _profile = variant
     _singer = variant == 0
     _lead = -1.0 if variant >= 0 and variant % 3 == 1 else 1.0
     _clock = maxf(variant, 0) * 1.947
@@ -230,6 +236,9 @@ func animate(delta: float, speed: float, state: String, phone: bool) -> void:
         _contact = 0.0
         _shoulder = 0.0
     _interest = 0.0
+    if _wants_cover or _opening > 0.0:
+        _hold_umbrella(delta)
+        _wants_cover = false
     if _phone > 0.0 and state in ["ground", "talk", "react"]:
         _use_device()
     for i in 2:
@@ -241,6 +250,8 @@ func animate(delta: float, speed: float, state: String, phone: bool) -> void:
         if state == "climb":
             _rotation[LEFT_GRIP + i] = _angles(0, 0, sign_side * 16.0)
             _rotation[LEFT_THUMB + i] = _angles(0, 0, sign_side * 32.0)
+    if _opening > 0.0:
+        _rotation[RIGHT_THUMB] = _rotation[RIGHT_THUMB].slerp(_angles(0, 0, -2), smoothstep(0., .44, _opening))
     if _phone > 0.0:
         _rotation[RIGHT_GRIP] = _rotation[RIGHT_GRIP].slerp(_angles(0, 0, 8), _phone)
         _rotation[RIGHT_THUMB] = _rotation[RIGHT_THUMB].slerp(_angles(0, 0, 18 + 3 * sin(_clock * 6)), _phone)
@@ -432,6 +443,57 @@ func _step(leg: int, t: float, contact: float, span: float, moving: float,
 
 func shoe_pose() -> Transform3D:
     return _rig.global_transform * _rig.get_bone_global_pose(_index[foot_index])
+
+
+func umbrella(enabled: bool) -> void:
+    _wants_cover = enabled and _profile > 0
+
+
+## Raise the hand before opening the canopy. Keep the handle rigid in the fist,
+## even while the shoulders twist independently with a footfall or a glance.
+func _hold_umbrella(delta: float) -> void:
+    if _state != "ground" or _phone > .0 or _speed > 2.35:
+        _opening = 0.0
+        if _cover != null:
+            _cover.hide()
+        return
+    _opening = move_toward(_opening, float(_wants_cover), delta * 2.02)
+    if _opening < .44 and _cover != null:
+        _cover.hide()
+    if _opening == 0.0:
+        return
+    var arm := RIGHT_ARM
+    var spine := _rotation[HIPS] * _rotation[SPINE]
+    var chest := spine * _rotation[CHEST]
+    var pivot := _root + _rotation[HIPS] * _rest[SPINE] + spine * _rest[CHEST]
+    var shoulder := pivot + chest * _rest[arm]
+    var stride := sin(_phase * TAU - .55) * smoothstep(.05, 1.35, _speed)
+    # Lean into the rain's world-space drift, with less sway than the free arm.
+    var wind := _rig.global_basis.inverse() * Vector3(-1.68, 0, -.72)
+    var axis := Vector3(-.185 + stride * .024, 1., .155 + .024 * sin(_clock * 1.33))
+    axis += wind * (.030 + .014 * sin(_clock * 2.08))
+    var extent := smoothstep(.44, .855, _opening)
+    # Push the folded rim out past the face before the shaft tilts back.
+    var away := 1.0 - smoothstep(.675, 1.0, _opening)
+    axis += away * Vector3(.158, 0, -.293)
+    var stem := Quaternion(Vector3.UP, axis.normalized())
+    var hand := stem * _angles(99, 18)
+    var palm := pivot + Vector3(.203 + .014 * stride, .106 + .008 * stride, -.332)
+    palm += away * Vector3(.06, .132, -.12)
+    palm.y += sin(away * PI) * .043
+    var wrist := palm - hand * Vector3(-.035, -.071, -.007)
+    var free_arm := _rotation.slice(arm, arm + 4) if _opening < .44 else []
+    _reach(arm, chest, wrist - shoulder, Vector3(.37, -1., .14), hand)
+    _rotation[arm + 3] = _angles(0, 0, -39)
+    if _opening < .44:
+        var lift := smoothstep(0., .44, _opening)
+        for i in 4:
+            _rotation[arm + i] = free_arm[i].slerp(_rotation[arm + i], lift)
+    elif _blend >= 1.0:
+        if _cover == null:
+            _cover = Umbrella.new(_profile)
+            _rig.add_child(_cover)
+        _cover.deploy(Transform3D(Basis(stem), palm), extent)
 
 
 func _use_device() -> void:

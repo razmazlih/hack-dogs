@@ -92,6 +92,7 @@ func _ready() -> void:
     street_life.watch_cars(fleet.devices)
     add_child(crowd)
     crowd.build(Actor)
+    crowd.under_roof = weather.sheltered
     add_child(player)
     player.build(Actor.new())
     add_child(camera)
@@ -164,6 +165,7 @@ func apply_settings() -> void:
     city.set_night(settings.night)
     coast.set_rain(settings.rain)
     weather.set_rain(settings.rain)
+    crowd.raining=settings.rain
     fleet.set_night(settings.night)
     fleet.set_rain(settings.rain)
     var quality := bool(settings.quality)

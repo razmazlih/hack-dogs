@@ -84,6 +84,11 @@ func gaze(world_point: Vector3, weight := 1.0) -> void:
     _motion.gaze(world_point, weight)
 
 
+## Request shelter for this update only. The crowd supplies outdoor exposure.
+func umbrella(enabled: bool) -> void:
+    _motion.umbrella(enabled)
+
+
 ## All ledge points are in actor space. +Z is the outward wall normal.
 func mantle(t: float, start: Vector3, edge: Vector3, landing: Vector3,
         normal: Vector3, grip_offset: Vector3) -> void:

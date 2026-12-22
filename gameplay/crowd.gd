@@ -16,6 +16,11 @@ const STOPS := [
 # The yaw faces outwards from each counter. The gap between worktop and
 # shelves is narrow, so the people serving here never wander into the display.
 const SELLERS := {30:PI*.5,31:PI*.5,32:PI*.5,33:-PI*.5,34:-PI*.5,35:PI*.5}
+# Use walkers on separate stretches of pavement so the canopies have
+# room to unfold. Hands stay free during phone calls and staged scenes.
+const WITH_UMBRELLA := [2,4,6,7,8,10,11,13,14,16,17,18,23,25,26,28,29,36,37,39,41]
+var raining := false
+var under_roof: Callable
 var devices: Array[Dictionary] = []
 var _people: Array[Dictionary] = []
 var _modes := {}
@@ -249,6 +254,9 @@ func tick(dt: float, camera_position: Vector3, observer: Vector3) -> void:
         if draw and (_frame+i)%every==0:
             var steer := angle_difference(old_yaw,p.actor.rotation.y)/maxf(dt,.001)
             p.actor.travel(Vector2(0,1),steer)
+            var cover := raining and pose=="ground" and not cell and casting.is_empty() and i in WITH_UMBRELLA
+            if cover and under_roof.is_valid(): cover = not under_roof.call(body.global_position)
+            p.actor.umbrella(cover)
             p.actor.animate(minf(.17,p.unseen),pace,pose,cell)
             p.unseen=0.
 
