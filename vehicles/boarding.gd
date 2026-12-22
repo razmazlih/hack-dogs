@@ -36,7 +36,7 @@ static func spot(car: Car) -> Vector3:
 	return car.to_global(FIT[car.art.model][3])
 
 
-static func clear(car: Car) -> bool:
+static func clear(car: Car, include_traffic := true) -> bool:
 	if absf(car.speed) > .36 or car.turbo > .0:
 		return false
 	# Only called on an explicit door request. Sweep a padded door and the
@@ -50,7 +50,7 @@ static func clear(car: Car) -> bool:
 	var box := BoxShape3D.new()
 	query.shape = box
 	query.exclude = [car.get_rid()]
-	query.collision_mask = 1 | 2
+	query.collision_mask = 1 | 2 if include_traffic else 1
 	var space := car.get_world_3d().direct_space_state
 	box.size = Vector3(.67, 1.64, .75)
 	query.transform = car.global_transform * Transform3D(Basis.IDENTITY, stance + Vector3.UP*.97)

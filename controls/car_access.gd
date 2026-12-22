@@ -26,12 +26,14 @@ func enter(id: String) -> void:
     _car=game.grid.devices[id].node
     _origin=_car.global_position
     var walker = game.player
-    if walker.state!="ground" or absf(walker.position.y-_origin.y)>.31 or not Motion.clear(_car):
+    # Give passing traffic time to clear while we approach from the pavement.
+    # A permanent obstruction or a moving target still needs the instant hand-off.
+    if walker.state!="ground" or absf(walker.position.y-_origin.y)>.31 or not Motion.clear(_car,false):
         game.take_control(_id,true)
         return
     _feet=game.fleet.boarding_spot(_id)
     game.commands.neutral()
-    if _feet.distance_squared_to(walker.global_position)<.39*.39:
+    if _feet.distance_squared_to(walker.global_position)<.39*.39 and Motion.clear(_car):
         _sit(true)
         return
     walker.actor.visible=true
@@ -107,6 +109,11 @@ func _walk(dt: float) -> void:
     var to: Vector3=_waypoints.front()-walker.global_position
     to.y=0.
     var last:=_waypoints.size()==1
+    if last and not Motion.clear(_car):
+        # Hold before taking the last step out into the passing lane.
+        walker.step(dt,Vector2.ZERO,_car.global_rotation.y,false,false,false)
+        game.camera.approach_car(dt,_car,walker)
+        return
     if to.length()<(.192 if last else .43):
         _waypoints.pop_front()
         if last: _sit(true)
