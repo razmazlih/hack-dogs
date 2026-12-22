@@ -1,5 +1,6 @@
 extends RefCounted
 
+const BeachProps = preload("res://world/beach_props.gd")
 const Geometry = preload("res://world/geometry.gd")
 const Planters = preload("res://world/planters.gd")
 const Market = preload("res://world/market.gd")
@@ -274,32 +275,19 @@ func _pot(p: Vector3, size: float) -> void:
 	g.pop()
 
 func _beach() -> void:
-	g.solid(Vector3(-112,-.605,0),Vector3(10.3,.4,460),Color("eed6ae"),"sand",Basis(Vector3.BACK,.079))
+	var beach := BeachProps.new(g)
+	beach.sand()
 	for i in range(-11,12):
 		if i in [-6,-3,0,3,7,9]: continue
 		var z := i*12.22+sin(i*1.87)*2.49
 		var x := -109.83+sin(i*.87)*1.27
-		g.push(Vector3(x,-.19+(x+109.9)*.079,z),sin(i*3.3)*.46)
-		g.round_post(Vector3.UP*1.21,.071,2.42,DARK_WOOD,"timber")
+		# Keep the seeded city palette and the original position of every post.
 		var tint: Color = g.pick([RED,TEAL,Color("4380aa"),ORANGE])
-		for k in 12:
-			g._add("umbrella","plain",Vector3.UP*2.42,Vector3.ONE*1.47,CREAM if k%2==0 else tint,Basis(Vector3.UP,k*PI/6),105)
-		g.collider(Vector3.UP*1.2,Vector3(.11,2.4,.11))
-		for side in [-1,1]:
-			g.box(Vector3(-.19,.354,side*.84),Vector3(1.85,.14,.66),CREAM,"plaster")
-			g.box(Vector3(.76,.648,side*.84),Vector3(.92,.13,.66),CREAM,"plaster",Basis(Vector3.BACK,.61))
-			for k in [-1,1]:
-				g.box(Vector3(k*.66,.185,side*.84),Vector3(.126,.36,.57),WOOD,"timber")
-		g.pop()
+		beach.rental(i,x,z,tint)
 	for z in [-73,-35,40,87]:
-		_lifeguard(z)
+		beach.station(z)
 	for i in range(-16,17):
-		var z := i*8.92+1.85
-		g.push(Vector3(-112.87,-.46,z))
-		var tilt := Basis(Vector3.BACK,.079)*Basis(Vector3.UP,sin(z*.87)*1.14)
-		g.box(Vector3.ZERO,Vector3(.86,.031,1.69),[TEAL,RED,CREAM,GOLD][absi(i)%4],"plaster",tilt,95)
-		g.box(tilt.z*.61+Vector3.UP*.021,Vector3(.86,.014,.085),CREAM,"plaster",tilt,95)
-		g.pop()
+		beach.towel(i)
 	for z in [-88,-52,-14,14.2,34,64,97]:
 		_table(Vector3(-97.46,0,z),sin(z*.38))
 		if z==14.2: _table(Vector3(-98.5,0,z+3.34),-.27)
@@ -434,24 +422,6 @@ func _table(p: Vector3, yaw: float) -> void:
 		g.collider(Vector3.UP*.43,Vector3(.52,.86,.54))
 		g.pop()
 	shop.cafe_table()
-	g.pop()
-
-func _lifeguard(z: int) -> void:
-	g.push(Vector3(-110.32,-.23,z),PI/2)
-	for x in [-1.69,1.69]:
-		for depth in [-1.39,1.39]:
-			g.solid(Vector3(x,1.93,depth),Vector3(.164,4.28,.164),CREAM,"timber")
-		g.rod(Vector3(x,.01,-1.39),Vector3(x,1.97,1.39),.166,CREAM,"timber")
-	g.solid(Vector3(0,1.96,0),Vector3(4.74,.17,3.91),WOOD,"deck")
-	g.solid(Vector3(0,2.66,0),Vector3(3.36,1.21,2.84),CREAM,"timber")
-	for i in 4:
-		g.push(Vector3.ZERO,PI*.5*i)
-		g.face(Vector3(0,3.61,1.44 if i%2==0 else 1.697),3.36 if i%2==0 else 2.74,.86,4,"window")
-		g.pop()
-	g.box(Vector3(0,4.19,0),Vector3(4.58,.225,3.94),RED,"timber")
-	g.face(Vector3(0,2.71,1.446),3.23,.83,55,"sign")
-	g.round_post(Vector3(1.15,5.32,0),.074,2.42,METAL)
-	g._add("flag","plain",Vector3(1.15,6.17,.01),Vector3(.66,1.16,.52),RED,Basis(Vector3.BACK,PI/2),139)
 	g.pop()
 
 func _water_tower() -> void:
