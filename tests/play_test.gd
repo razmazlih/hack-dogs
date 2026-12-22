@@ -56,7 +56,7 @@ func run() -> void:
     root.add_child(g)
     await frames(9)
     check(g.ready_to_play and g.grid.devices.size()>=200, "City registration")
-    check(g.grid.by_kind.person.size()==30 and g.grid.by_kind.car.size()==42, "Cast and vehicles")
+    check(g.grid.by_kind.person.size()==42 and g.grid.by_kind.car.size()==42, "Cast and vehicles")
     check(g.scanner.aimed=="person_00","Opening selection · "+g.scanner.aimed)
     check(g.player.is_on_floor() and g.player.position.distance_to(g.player.START)<.25,"Spawn on ground")
     for i in g.grid.clues.size():
@@ -247,6 +247,12 @@ func run() -> void:
     check(g.photo.eye.global_transform.is_equal_approx(pose) and g.photo.exposure==0.,"Restore framing")
     await tap(JOY_BUTTON_B)
     check(g.hud.visible and g.camera.current and not g.photo.visible,"Return from viewfinder")
+    for i in range(30,42):
+        var local_id: String = "person_%02d"%i
+        g.phone.open("device",local_id)
+        check(g.phone.rows[1].action=="thread","Standalone business conversation "+local_id)
+        g.phone.open("thread",local_id)
+        check(g.phone.rows.size()>=2,"Reply options "+local_id)
     for k in ["home","categories","help","settings","powers","mapping","chain","cases","pause"]:
         g.phone.open(k)
         check(g.phone.rows.size()>0,"Menu "+k)

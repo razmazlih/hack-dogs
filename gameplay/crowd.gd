@@ -7,8 +7,15 @@ const STOPS := [
     Vector2(-61,-19),Vector2(-29,-7),Vector2(-7,-31),Vector2(-87,109),Vector2(-89,-99),
     Vector2(7,-45),Vector2(32,-59),Vector2(61,-13),Vector2(75,29),Vector2(109,7),
     Vector2(-86,-27),Vector2(-89,-20),Vector2(-61,-47),Vector2(-42,7),Vector2(-7,44),
-    Vector2(-61,21),Vector2(-29,59),Vector2(7,38),Vector2(47,7),Vector2(-86,19)
+    Vector2(-61,21),Vector2(-29,59),Vector2(7,38),Vector2(47,7),Vector2(-86,19),
+    Vector2(-80.96,21.31),Vector2(-80.96,15.18),Vector2(-80.96,-7.53),
+    Vector2(-96.06,-8.4),Vector2(-96.06,6.77),Vector2(-80.96,2.1),
+    Vector2(-104.5,12.6),Vector2(-104.5,49),Vector2(-18,7),
+    Vector2(-7,13),Vector2(61,23),Vector2(-48,-7)
 ]
+# The yaw faces outwards from each counter. The gap between worktop and
+# shelves is narrow, so the people serving here never wander into the display.
+const SELLERS := {30:PI*.5,31:PI*.5,32:PI*.5,33:-PI*.5,34:-PI*.5,35:PI*.5}
 var devices: Array[Dictionary] = []
 var _people: Array[Dictionary] = []
 var _modes := {}
@@ -29,6 +36,7 @@ func build(actor_type: Script) -> void:
         parent.add_child(actor)
         actor.setup(i)
         actor.rotation.y = PI+.194 if i==0 else (i*3.052+.29)
+        if SELLERS.has(i): actor.rotation.y = SELLERS[i]
         var blob := MeshInstance3D.new()
         blob.mesh = _shadow
         blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -41,7 +49,7 @@ func build(actor_type: Script) -> void:
         _people.append({"id":id, "body":parent,"actor":actor, "home":parent.position,
             "direction":_route(home), "sign":1 if i%2==0 else -1,
             "reach":8.+fmod(i*6.7,14.), "wait":float(i%5)*.82, "step":0.,
-            "shock":0., "looking":null, "unseen":0.0})
+            "shock":0., "looking":null, "unseen":0.0,"swerve":Vector3.ZERO})
 
 func _route(home: Vector2) -> Vector3:
     if home.x < -75 or home.x in [-61.,-7.,7.,61.,75.,129.]:
@@ -150,6 +158,19 @@ func tick(dt: float, camera_position: Vector3, observer: Vector3) -> void:
             pose = "sing"
             walking = false
             look = Vector3(.17,0,1.)
+        elif SELLERS.has(i):
+            walking = false
+            var face: float = SELLERS[i]
+            var person := observer-body.position
+            var counter := Vector3.FORWARD.rotated(Vector3.UP,face)
+            if person.length_squared()<25. and person.dot(counter)>1.:
+                look = counter.lerp(person.normalized(),.57)
+                pose = "talk" if fposmod(_time+i,5.3)<2.84 else "serve"
+            else:
+                var cycle := fposmod(_time+i*1.85,13.7)
+                look = counter.rotated(Vector3.UP,.22*sin(cycle*.92))
+                pose = "serve" if cycle<8.4 else "ground"
+                cell = cycle>10.3
         elif observer.distance_squared_to(body.position)<3.35:
             walking = false
             look = observer-body.position
@@ -164,6 +185,14 @@ func tick(dt: float, camera_position: Vector3, observer: Vector3) -> void:
             p.wait -= dt
             pose = "talk" if i%3!=2 else "ground"
             cell = i%3==0
+            if body.position.x < -83. and body.position.x > -94.:
+                # From the lane one may pause to listen to Lia or inspect the goods.
+                var stage: Vector3 = _people[0].body.position-body.position
+                if stage.length_squared()<125. and i!=29:
+                    look = stage
+                else:
+                    look = Vector3.RIGHT if body.position.x>-88. else Vector3.LEFT
+                if not cell: pose = "ground"
         var pace := 0.
         if walking:
             pace = 1.02+fmod(i*.81,.58)
@@ -174,7 +203,9 @@ func tick(dt: float, camera_position: Vector3, observer: Vector3) -> void:
             p.step = next
             look = p.direction*p.sign
             var dest: Vector3 = p.home+p.direction*next
-            body.position = body.position.move_toward(dest,pace*dt*1.075)
+            var dodge := _pass_people(body,look)
+            p.swerve = p.swerve.lerp(dodge,1.-exp(-5.2*dt))
+            body.position = body.position.move_toward(dest+p.swerve,pace*dt*1.16)
         if look.length_squared()>.0005:
             p.actor.rotation.y = lerp_angle(p.actor.rotation.y,atan2(-look.x,-look.z),1.-exp(-7.*dt))
         p.unseen += dt
@@ -182,3 +213,21 @@ func tick(dt: float, camera_position: Vector3, observer: Vector3) -> void:
         if draw and (_frame+i)%every==0:
             p.actor.animate(minf(.17,p.unseen),pace,pose,cell)
             p.unseen=0.
+
+func _pass_people(body: Node3D, heading: Vector3) -> Vector3:
+    # Anticipate crossing paths, passing on the right. An approaching pair
+    # therefore chooses opposite sides without having to move the other actor.
+    var side := heading.cross(Vector3.UP)
+    var lateral := 0.
+    for p in _people:
+        if p.body==body: continue
+        var delta: Vector3 = p.body.position-body.position
+        if delta.length_squared()>4.4: continue
+        var along := delta.dot(heading)
+        if along<-.36 or along>1.92: continue
+        var gap := delta.dot(side)
+        if absf(gap)>.89: continue
+        var weight := smoothstep(-.36,.03,along)*(1.-smoothstep(.61,1.92,along))
+        var urge := minf(.68,.9-absf(gap))*weight
+        if absf(urge)>absf(lateral): lateral = -urge if gap>.045 else urge
+    return side*lateral

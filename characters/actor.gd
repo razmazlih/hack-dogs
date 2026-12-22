@@ -35,6 +35,18 @@ const CAST := [
     preload("res://art/people/market_27.glb"),
     preload("res://art/people/market_28.glb"),
     preload("res://art/people/market_29.glb"),
+    preload("res://art/people/market_30.glb"),
+    preload("res://art/people/market_31.glb"),
+    preload("res://art/people/market_32.glb"),
+    preload("res://art/people/market_33.glb"),
+    preload("res://art/people/market_34.glb"),
+    preload("res://art/people/market_35.glb"),
+    preload("res://art/people/market_36.glb"),
+    preload("res://art/people/market_37.glb"),
+    preload("res://art/people/market_38.glb"),
+    preload("res://art/people/market_39.glb"),
+    preload("res://art/people/market_40.glb"),
+    preload("res://art/people/market_41.glb"),
 ]
 
 var _model: Node3D

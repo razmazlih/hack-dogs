@@ -165,7 +165,7 @@ func _device(id: String) -> void:
         text = p.detail + " " + p.secret
         note = grid.devices[p.contact].name+"   ·   "+p.text
         item("מעבר לאיש קשר",grid.devices[p.contact].name,"person","device",p.contact)
-        if p.index%5<3:
+        if p.index<Cast.CASES.size()*5 and p.index%5<3:
             item("תיק חקירה",Cast.CASES[int(p.index/5)].title,"case","case",int(p.index/5))
         item("פתיחת השיחה","נשלחה תשובה" if grid.replies.has(id) else "אפשר לענות","chat","thread",id)
     elif dev.kind in ["camera","drone","car"]:
@@ -246,7 +246,7 @@ func refresh() -> void:
             subtitle = game.area()
             item("מפת העיר","%d מטרות" % grid.devices.size(),"map","categories")
             item("תיקי חקירה","%d/6" % grid.outcomes.size(),"case","cases")
-            item("ספר תושבים","30 אנשי קשר","person","kind","person")
+            item("ספר תושבים","%d אנשי קשר" % grid.by_kind.person.size(),"person","kind","person")
             item("שליטה בעיר","כל המערכות","pulse","powers")
             item("שרשרת פעולות","%d שלבים" % grid.chain.size(),"link","chain")
             item("עצירת מרדף" if game.chasing else "להזניק מרדף","לפי בחירה","chase","chase")

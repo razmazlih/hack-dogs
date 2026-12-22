@@ -2,7 +2,7 @@
 extends SceneTree
 
 const Actor := preload("res://characters/actor.gd")
-const STATES := ["ground", "jump", "climb", "drive", "sing", "react", "dance", "talk", "ground"]
+const STATES := ["ground", "jump", "climb", "drive", "sing", "react", "dance", "talk", "serve", "ground"]
 var _failed := false
 
 
@@ -17,7 +17,7 @@ func _check(ok: bool, message: String) -> void:
 
 
 func _run() -> void:
-    _check(Actor.CAST.size() == 30, "Unexpected cast size")
+    _check(Actor.CAST.size() == preload("res://gameplay/residents.gd").PEOPLE.size(), "Unexpected cast size")
     for variant in range(-1, Actor.CAST.size()):
         var actor := Actor.new()
         root.add_child(actor)
@@ -59,7 +59,7 @@ func _run() -> void:
         if _failed:
             break
     if not _failed:
-        print("Character checks passed for the courier and all 30 residents.")
+        print("Character checks passed for the courier and all %d residents." % Actor.CAST.size())
     quit(1 if _failed else 0)
 
 

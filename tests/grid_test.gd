@@ -19,7 +19,7 @@ func _fixture():
         var node := Node3D.new()
         root.add_child(node)
         node.position.x = float(i*4)
-        var kind: String = "person" if i < Cast.PEOPLE.size() else Grid.KINDS.keys()[i-29]
+        var kind: String = "person" if i < Cast.PEOPLE.size() else Grid.KINDS.keys()[i-Cast.PEOPLE.size()+1]
         var id: String = Cast.id_for(i) if kind == "person" else kind
         grid.register([{"id":id, "kind":kind, "node":node, "name":id}])
     grid.index_cases()
@@ -27,7 +27,7 @@ func _fixture():
 
 func _run() -> void:
     var grid = _fixture()
-    verify(grid.clues.size() == 6 and Cast.PEOPLE.size() == 30, "Roster")
+    verify(grid.clues.size() == 6 and Cast.PEOPLE.size() == 42, "Roster")
     for i in Cast.PEOPLE.size():
         verify(grid.devices.has(Cast.profile(i).contact), "Dangling contact")
     for i in grid.clues.size():
@@ -115,9 +115,9 @@ func _run() -> void:
     var recovered = _fixture()
     recovered.restore(backup.grid)
     verify(recovered.modes == grid.modes and recovered.target=="lamp" and recovered.blackout,"Device state")
-    verify(recovered.replies==grid.replies and recovered.replies.size()==30,"Restore all dialogue branches")
+    verify(recovered.replies==grid.replies and recovered.replies.size()==Cast.PEOPLE.size(),"Restore all dialogue branches")
     verify(recovered.outcomes.size()==6 and recovered.chain.size()==3,"Persistent investigation + chain")
     for suffix in ["",".previous"]:
         DirAccess.remove_absolute(ProjectSettings.globalize_path(archive.file_path)+suffix)
-    print("GRID  |  30 biographies · 60 replies · 18 outcomes · 5 triggers · save recovery  |  errors = ",errors)
+    print("GRID  |  42 biographies · 84 replies · 18 outcomes · 5 triggers · save recovery  |  errors = ",errors)
     quit(1 if errors else 0)

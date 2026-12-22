@@ -37,11 +37,11 @@ CONTENT = {
     "coast/port.gdc", "coast/yacht.gdc", "coast/dusk.gdshader", "coast/tide.gdshader",
     "art/skies/evening_road_01_puresky_2k.hdr.import", "art/interiors/comfy_cafe_1k.hdr.import",
     "vehicles/traffic.gdc", "vehicles/cockpit.gdc", "art/vehicles/coupe.res", "art/vehicles/quadcopter.res",
-    "art/vehicles/steering.res", "vehicles/nav_screen.gdshader",
+    "art/vehicles/steering.res", "vehicles/nav_screen.gdshader", "vehicles/wipers.gdc",
     *(f"art/vehicles/{car}_cabin.res" for car in ("coupe","hatch","suv")),
     "art/world/signs.webp.import", "art/people/courier.glb.import", "audio/mixer.gdc",
     "audio/motor.ogg.import", "audio/score.ogg.import", "ui/fonts/Heebo.ttf.import",
-    *(f"art/people/market_{n:02d}.glb.import" for n in range(30)),
+    *(f"art/people/market_{n:02d}.glb.import" for n in range(42)),
 }
 
 

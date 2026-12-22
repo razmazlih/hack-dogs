@@ -117,7 +117,7 @@ func animate(delta: float, speed: float, state: String, phone: bool) -> void:
                 _airborne()
         "drive":
             _seat()
-        "sing", "talk", "react", "dance":
+        "sing", "talk", "serve", "react", "dance":
             _performance(state)
         _:
             _locomotion(delta)
@@ -491,6 +491,19 @@ func _performance(state: String) -> void:
             _rotation[LEFT_ARM] = _angles(17 + 16 * phrase, -8, -23 - 12 * sway)
             _rotation[LEFT_ARM + 1] = _angles(46 + 28 * phrase, -27 * beat)
             _rotation[LEFT_ARM + 2] = _angles(13 * sway, 17, -21)
+        "serve":
+            # Lean into the counter with one hand while the other sorts the stock.
+            var reach := .5 + .5 * sin(_clock * 1.88)
+            _root.x += .029 * sway
+            _rotation[SPINE] = _angles(-7.0 - reach * 4., 9.0 * sway, 3.0 * sway)
+            _rotation[CHEST] = _angles(-3., 5.0 - reach * 14., 0.)
+            _rotation[HEAD] = _angles(-12. + 8. * phrase, -12. * sway, 2.5 * phrase)
+            _rotation[RIGHT_ARM] = _angles(24. + reach * 16., -8., 12.)
+            _rotation[RIGHT_ARM + 1] = _angles(52. + reach * 12., 19. + 8. * sway)
+            _rotation[RIGHT_ARM + 2] = _angles(-24. + 7. * beat, 4., 44.)
+            _rotation[LEFT_ARM] = _angles(20. + 6. * sway, 7., -12.)
+            _rotation[LEFT_ARM + 1] = _angles(44. + 9. * phrase, -14.)
+            _rotation[LEFT_ARM + 2] = _angles(-13., 5., -34.)
         "talk":
             _rotation[JAW] = _angles(-5.5 * syllable)
             _rotation[LEFT_ARM] = _angles(1.0 + 11.0 * beat, 0, -16)

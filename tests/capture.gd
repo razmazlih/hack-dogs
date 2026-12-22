@@ -103,6 +103,15 @@ func run() -> void:
                 game.camera.yaw=-.18
                 game.camera.pitch=-.37
                 game.player.actor.rotation.y = game.camera.yaw
+            "juice","bakery","coffee","vinyl","fish","falafel":
+                game.release_control()
+                var shop: int = {"juice":30,"bakery":31,"vinyl":32,"fish":33,"falafel":34,"coffee":35}[key]
+                var counter: Vector3 = game.crowd.devices[shop].node.global_position
+                var east := counter.x>-90.
+                game.player.stand(counter+Vector3(-3.29 if east else 3.29,.01,.3))
+                game.camera.yaw=-1.421 if east else 1.75
+                game.camera.pitch=-.1
+                game.player.actor.rotation.y = game.camera.yaw
             "sea":
                 game.release_control()
                 game.player.stand(Vector3(-102,.03,22.3))
