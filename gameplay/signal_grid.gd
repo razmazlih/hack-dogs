@@ -1,6 +1,7 @@
 extends RefCounted
 ## Game-only switchboard. A device is a node in this scene, never a network endpoint.
 const Residents = preload("res://gameplay/residents.gd")
+const THREADS = preload("res://gameplay/conversations.gd").THREADS
 const ACTIONS := {
     "person":["שגרה","צלצול בטלפון","הזמנה לרקוד","הודעת הסחה"],
     "camera":["מבט קדימה","סיבוב שמאלה","סיבוב ימינה","ניתוק השידור"],
@@ -42,6 +43,7 @@ var modes := {}
 var scanned := {}
 var clues: Array = []
 var outcomes := {}
+var replies := {}
 var target := ""
 var blackout := false
 var history: Array = []
@@ -97,6 +99,27 @@ func inspect(id: String) -> bool:
     scanned[id] = true
     dirty.emit()
     return true
+
+func _resident(id: String) -> int:
+    if not devices.has(id) or devices[id].kind!="person": return -1
+    var i := int(id.get_slice("_",1))
+    return i if i>=0 and i<THREADS.size() and id==Residents.id_for(i) else -1
+
+func reply(id: String, pick: int) -> String:
+    # Messages are fictional game branches. Resolve a local prop or actor
+    # near the sender and keep that exact ID even when the sender moves.
+    var i := _resident(id)
+    if i<0 or pick not in [0,1]: return ""
+    var contact: String = Residents.profile(i).contact
+    var branch: Array = THREADS[i][2+pick]
+    var receiver := contact if branch[2]=="person" else nearest(branch[2],locate(id))
+    if not devices.has(receiver): return ""
+    replies[id] = {"pick":pick,"node":receiver}
+    inspect(id)
+    inspect(contact)
+    activate(receiver,branch[3],false)
+    message.emit(devices[contact].name+"   ·   "+ACTIONS[branch[2]][branch[3]])
+    return receiver
 
 func progress(i: int) -> int:
     var count := 0
@@ -299,13 +322,23 @@ func snapshot() -> Dictionary:
     for id in modes:
         if modes[id] != 0:
             persistent[id] = modes[id]
-    return {"modes":persistent, "scanned":scanned.keys(), "outcomes":outcomes,
+    return {"modes":persistent, "scanned":scanned.keys(), "outcomes":outcomes, "replies":replies,
         "chain":chain, "trigger":condition, "target":target, "blackout":blackout}
 
 func restore(data: Dictionary) -> void:
     for id in data.get("scanned",[]):
         if devices.has(id):
             scanned[id] = true
+    for id in data.get("replies",{}):
+        var record: Dictionary = data.replies[id]
+        var i := _resident(id)
+        if i<0 or not devices.has(record.node): continue
+        var choice := int(record.pick)
+        if choice not in [0,1]: continue
+        var kind: String = THREADS[i][choice+2][2]
+        if devices[record.node].kind!=kind: continue
+        if kind=="person" and record.node!=Residents.profile(i).contact: continue
+        replies[id]={"pick":choice,"node":record.node}
     for key in data.get("outcomes",{}):
         var i := int(key)
         var choice := int(data.outcomes[key])

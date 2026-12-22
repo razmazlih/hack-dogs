@@ -41,6 +41,11 @@ static func _valid_grid(grid: Dictionary) -> bool:
         if not id is String: return false
     for key in grid.get("outcomes",{}):
         if not str(key).is_valid_int() or not _index(grid.outcomes[key],2): return false
+    if not grid.get("replies",{}) is Dictionary: return false
+    for id in grid.get("replies",{}):
+        var response = grid.replies[id]
+        if not id is String or not response is Dictionary: return false
+        if not _index(response.get("pick"),1) or not response.get("node") is String: return false
     for mode in grid.get("modes",{}).values():
         if not _index(mode,3): return false
     for step in grid.get("chain",[]):

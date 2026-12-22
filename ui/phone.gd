@@ -31,6 +31,7 @@ func is_open() -> bool:
 
 func page_size() -> int:
     if page == "home": return 7
+    if page == "thread": return 3
     if page in ["device","case"]: return 6
     if page == "help": return 8
     if text != "": return 7
@@ -165,6 +166,7 @@ func _device(id: String) -> void:
         item("מעבר לאיש קשר",grid.devices[p.contact].name,"person","device",p.contact)
         if p.index%5<3:
             item("תיק חקירה",Cast.CASES[int(p.index/5)].title,"case","case",int(p.index/5))
+        item("פתיחת השיחה","נשלחה תשובה" if grid.replies.has(id) else "אפשר לענות","chat","thread",id)
     elif dev.kind in ["camera","drone","car"]:
         var takeover := {"camera":"צפייה דרך המצלמה","drone":"הטסת רחפן","car":"נהיגה מרחוק"}
         item(takeover[dev.kind],"שליטה חיה","focus","control",id)
@@ -179,6 +181,19 @@ func _device(id: String) -> void:
     for j in [1,2,3,0]:
         item(Grid.ACTIONS[dev.kind][j],"פעיל" if grid.modes[id]==j else "הפעלה",dev.kind,"activate",j)
     item("הוספה לשרשרת","אפשר לערוך אחר כך","link","link",id)
+
+func _thread(id: String) -> void:
+    var p: Dictionary = grid.devices[id].profile
+    title = grid.devices[p.contact].name
+    subtitle = "שיחה פרטית   /   הטלפון של "+p.name
+    var thread: Array = Grid.THREADS[p.index]
+    if grid.replies.has(id):
+        var result: String = grid.replies[id].node
+        item("לראות מה השתנה",grid.devices[result].name,"pin","view_reply",result)
+    for k in 2:
+        var branch: Array = thread[k+2]
+        var action: String = Grid.ACTIONS[branch[2]][branch[3]]
+        item(branch[0],action,branch[2],"reply",k)
 
 func _case(i: int) -> void:
     var story: Dictionary = Cast.CASES[i]
@@ -281,6 +296,7 @@ func refresh() -> void:
             ids.sort_custom(func(a,b):return grid.locate(a).distance_squared_to(at) < grid.locate(b).distance_squared_to(at))
             for id in ids: _entity(id)
         "device": _device(str(arg))
+        "thread": _thread(str(arg))
         "cases":
             title = "תיקי חקירה"
             subtitle = "%d מתוך 6 תיקים נפתרו" % grid.outcomes.size()
@@ -351,6 +367,15 @@ func choose() -> void:
         "device":
             grid.inspect(value)
             push("device",value)
+        "reply":
+            if grid.reply(arg,value)!="":
+                game.sound.cue("link")
+                cursor = 0
+                refresh()
+        "view_reply":
+            grid.target = value
+            close()
+            game.focus_pin()
         "pin":
             grid.target = "" if grid.target==value else value
             game.mark_dirty()

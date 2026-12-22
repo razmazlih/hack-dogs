@@ -129,6 +129,8 @@ func icon(kind: String, p: Vector2, extent: float, col: Color, weight:=1.9) -> v
         "person","profile":
             circle(o+Vector2(12,7)*k,4*k,col,weight)
             strokes=[[4,21,4,18,7,15,17,15,20,18,20,21]]
+        "chat":
+            strokes=[[2,4,22,4,22,17,13,17,7,22,7,17,2,17,2,4],[6,9,18,9],[6,13,14,13]]
         "camera":
             strokes=[[2,6,15,6,15,18,2,18,2,6],[15,10,22,7,22,17,15,14]]
         "drone":

@@ -36,6 +36,21 @@ func _run() -> void:
             verify(grid.inspect(id) and not grid.inspect(id),"Idempotent discovery")
         for j in 3:
             verify(grid.resolve(i,j) and grid.outcomes[str(i)]==j, "Decision %d/%d" % [i,j])
+    verify(Grid.THREADS.size()==Cast.PEOPLE.size(),"One private thread per resident")
+    for i in Cast.PEOPLE.size():
+        var profile:=Cast.profile(i)
+        var source := Cast.id_for(i)
+        var thread: Array=Grid.THREADS[i]
+        verify(thread.size()==4 and thread[0]!="" and thread[1]!="","Thread "+source)
+        for j in 2:
+            var branch: Array=thread[j+2]
+            var affected: String = grid.reply(source,j)
+            verify(branch[0]!="" and branch[1]!="","Both sides of the conversation exist")
+            verify(grid.devices.has(affected),"Conversation has an in-game effect")
+            verify(affected==(profile.contact if branch[2]=="person" else branch[2]),"Correct contact or prop")
+            verify(grid.modes[affected]==branch[3],"Conversation mode")
+            verify(grid.replies[source]=={"pick":j,"node":affected},"Record new reply")
+    verify(grid.reply("lamp",0)=="" and grid.reply("person_00",2)=="","Invalid reply")
     grid.batch("reset")
     for id in ["lamp","billboard","shutter"]:
         grid.append_link(id,2)
@@ -87,7 +102,8 @@ func _run() -> void:
     var backup := archive.read()
     verify(backup.has("grid"), "Recover last known good save")
     # Well-formed JSON with invalid nested values should also use the previous file.
-    for edit in [{"modes":{"lamp":"off"}},{"chain":[{"id":"camera","mode":[]}]},{"trigger":-5},{"outcomes":{"0":9}}]:
+    for edit in [{"modes":{"lamp":"off"}},{"chain":[{"id":"camera","mode":[]}]},{"trigger":-5},{"outcomes":{"0":9}},\
+                {"replies":{"person_00":{"pick":-1,"node":"lamp"}}},{"replies":{"person_01":"none"}}]:
         var modified: Dictionary = backup.duplicate(true)
         modified.grid.merge(edit,true)
         bad = FileAccess.open(archive.file_path,FileAccess.WRITE)
@@ -99,8 +115,9 @@ func _run() -> void:
     var recovered = _fixture()
     recovered.restore(backup.grid)
     verify(recovered.modes == grid.modes and recovered.target=="lamp" and recovered.blackout,"Device state")
+    verify(recovered.replies==grid.replies and recovered.replies.size()==30,"Restore all dialogue branches")
     verify(recovered.outcomes.size()==6 and recovered.chain.size()==3,"Persistent investigation + chain")
     for suffix in ["",".previous"]:
         DirAccess.remove_absolute(ProjectSettings.globalize_path(archive.file_path)+suffix)
-    print("GRID  |  30 biographies · 18 outcomes · 5 triggers · save recovery  |  errors = ",errors)
+    print("GRID  |  30 biographies · 60 replies · 18 outcomes · 5 triggers · save recovery  |  errors = ",errors)
     quit(1 if errors else 0)

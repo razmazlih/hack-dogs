@@ -106,6 +106,8 @@ func _draw() -> void:
     if phone.page=="home":
         _home_card(Rect2(a,top,w,126.))
         top+=141.
+    if phone.page=="thread":
+        top=_messages(str(phone.arg),Rect2(a,top,w,HEIGHT-225.))
     if phone.text!="":
         top=prose(phone.text,b,top+10,w,19,WHITE,3)+4
     if phone.note!="":
@@ -143,6 +145,46 @@ func _draw() -> void:
         label("←   שינוי   →",x+WIDTH*.5,bottom,16,WHITE)
     box(Rect2(x+WIDTH*.5-58,y+HEIGHT-22,116,4),Color("708b96"),3)
 
+func _messages(id: String, area: Rect2) -> float:
+    var profile: Dictionary = game.grid.devices[id].profile
+    var thread: Array = game.grid.THREADS[profile.index]
+    var bubbles := [profile.text,thread[0],thread[1]]
+    var answered: bool = game.grid.replies.has(id)
+    if answered:
+        var branch: Array = thread[2+game.grid.replies[id].pick]
+        bubbles.append(branch[0])
+        bubbles.append(branch[1])
+    var y := area.position.y
+    var text_width := area.size.x-83.
+    for i in bubbles.size():
+        var outgoing := i%2==1
+        var message: String = bubbles[i]
+        var width := minf(px(message,17),text_width)+32.
+        var lines := 1
+        var current := ""
+        for word in message.split(" "):
+            var phrase: String = word if current=="" else current+" "+word
+            if px(phrase,17)>text_width:
+                lines+=1
+                current=word
+            else: current=phrase
+        var h := 19.+lines*22.27
+        var x := area.end.x-width if outgoing else area.position.x
+        var fill := Color("12483f") if outgoing else Color("1a3140")
+        var fg := Color("d3fff4") if outgoing else WHITE
+        box(Rect2(x,y,width,h),fill,14)
+        var tail_x := x+width if outgoing else x
+        var sign_x := 1. if outgoing else -1.
+        draw_colored_polygon(PackedVector2Array([Vector2(tail_x-sign_x*14,y+h-19),
+            Vector2(tail_x+sign_x*2,y+h),Vector2(tail_x-sign_x*19,y+h-2)]),fill)
+        prose(message,x+width-16.,y+20.,text_width+.1,17,fg,3)
+        y+=h+10.
+    var top := area.end.y-(3. if answered else 2.)*64.
+    line(Vector2(area.position.x,top-45),Vector2(area.end.x,top-45),LIGHT_EDGE,1.)
+    right("אפשר לשנות את הבחירה" if answered else "שליחת תשובה בשם "+str(profile.name),
+        area.end.x,top-24,17,SLATE,medium,area.size.x)
+    return top
+
 func _row(row: Dictionary, r: Rect2, picked: bool) -> void:
     var p := r.get_center()
     var fg := INK if picked else WHITE
@@ -153,6 +195,10 @@ func _row(row: Dictionary, r: Rect2, picked: bool) -> void:
     else:
         line(Vector2(r.position.x+7,r.end.y),Vector2(r.end.x-7,r.end.y),LIGHT_EDGE,.83)
     icon(row.icon,Vector2(r.end.x-27,p.y),22.,fg if picked else MINT)
+    if row.action=="reply":
+        right(row.label,r.end.x-51,p.y-10.,18,fg,bold,w-66.)
+        right(row.hint,r.end.x-51,p.y+13.,15,accent,medium,w-66.)
+        return
     var adjust: bool = row.action in ["condition","setting","remove"]
     var text_width := clampf(px(row.label,20,bold),95.,w-128.)
     var hint_width := w-text_width-89.-(12 if adjust else 0)
