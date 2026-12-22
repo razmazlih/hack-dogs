@@ -112,6 +112,15 @@ func run() -> void:
                 game.camera.yaw=-1.421 if east else 1.75
                 game.camera.pitch=-.1
                 game.player.actor.rotation.y = game.camera.yaw
+            "gulls":
+                game.photo.open()
+                game.photo.guides=false
+                var flock = game.coast._flock
+                var gull: Transform3D = flock.multimesh.get_instance_transform(2)
+                gull.origin-=gull.basis.z*1.01
+                game.photo.eye.global_position = gull*Vector3(-1.94,.85,-3.52)
+                game.photo.eye.look_at(gull.origin,Vector3.UP)
+                game.photo.eye.fov = 29.
             "sea":
                 game.release_control()
                 game.player.stand(Vector3(-102,.03,22.3))

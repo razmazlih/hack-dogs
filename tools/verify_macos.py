@@ -34,7 +34,7 @@ CONTENT = {
     "app/remote.tscn.remap", "app/play.gdc", "world/city.gdc", "ui/phone.gdc", "ui/photo.gdc",
     "controls/input_rig.gdc", "gameplay/signal_grid.gdc", "characters/actor.gdc",
     "world/weather.gdc", "world/avenues.gdc", "world/street_life.gdc", "gameplay/conversations.gdc",
-    "coast/port.gdc", "coast/yacht.gdc", "coast/dusk.gdshader", "coast/tide.gdshader",
+    "coast/port.gdc", "coast/yacht.gdc", "coast/gulls.gdc", "world/beach_props.gdc", "coast/dusk.gdshader", "coast/tide.gdshader",
     "art/skies/evening_road_01_puresky_2k.hdr.import", "art/interiors/comfy_cafe_1k.hdr.import",
     "vehicles/traffic.gdc", "vehicles/cockpit.gdc", "art/vehicles/coupe.res", "art/vehicles/quadcopter.res",
     "art/vehicles/steering.res", "vehicles/nav_screen.gdshader", "vehicles/wipers.gdc",

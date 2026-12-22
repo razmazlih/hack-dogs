@@ -14,7 +14,7 @@ const Marine = preload("res://coast/marine_mesh.gd")
 var _marine := ShaderMaterial.new()
 var _distant := ShaderMaterial.new()
 var _boats: Array[Node3D] = []
-var _flock := Node3D.new()
+var _flock := preload("res://coast/gulls.gd").new()
 var _elapsed := 0.0
 var _compat := false
 var night := false
@@ -112,7 +112,8 @@ func build() -> void:
     set_quality(false)
     _make_water()
     _make_sailboats()
-    _make_gulls()
+    add_child(_flock)
+    _flock.build()
     _atmosphere()
 
 func set_quality(quality: bool) -> void:
@@ -196,26 +197,6 @@ func _make_water() -> void:
     ocean.material_override = material
     add_child(ocean)
 
-func _part(parent: Node3D, mesh: Mesh, color: Color, at: Vector3) -> MeshInstance3D:
-    var view := MeshInstance3D.new()
-    var mat := StandardMaterial3D.new()
-    mat.albedo_color = color
-    mat.roughness = .55
-    mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-    view.mesh = mesh
-    view.material_override = mat
-    view.position = at
-    parent.add_child(view)
-    return view
-
-func _sail(parent: Node3D, points: PackedVector3Array, col: Color) -> MeshInstance3D:
-    var surface := SurfaceTool.new()
-    surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-    for v in points:
-        surface.add_vertex(v)
-    surface.generate_normals()
-    return _part(parent,surface.commit(),col,Vector3.ZERO)
-
 func _make_sailboats() -> void:
     _marine.shader = Marine.FINISH
     _marine.set_shader_parameter("salt",preload("res://art/world/sand.webp"))
@@ -235,18 +216,6 @@ func _make_sailboats() -> void:
         boat.rotation.y = loc.y
         boat.scale = Vector3.ONE * (.892 + (i%3)*.167)
 
-func _make_gulls() -> void:
-    add_child(_flock)
-    for i in 12:
-        var gull := Node3D.new()
-        _flock.add_child(gull)
-        gull.position = Vector3(sin(i*23)*11.9,sin(i*1.5)*3,i*2.39)
-        for s in [-1.0,1.0]:
-            var mid := Vector3(s*.52,.13,.09)
-            var aft := Vector3(s*.47,.115,.24)
-            _sail(gull,PackedVector3Array([Vector3.ZERO,mid,aft,
-                Vector3.ZERO,aft,Vector3(0,0,.28),mid,Vector3(s*.87,-.031,.33),aft]),Color("d2c2b1"))
-
 func _process(delta: float) -> void:
     _elapsed += delta
     var eye := get_viewport().get_camera_3d()
@@ -256,11 +225,4 @@ func _process(delta: float) -> void:
         boat.position.y = -.54 + .114*sin(_elapsed*1.34+i*2)
         boat.rotation.x = .043*cos(_elapsed*.85+i)
         boat.rotation.z = .021*sin(_elapsed*1.27+i)
-    var t := _elapsed*.075
-    _flock.position = Vector3(-104+cos(t)*39,19+sin(t*3)*4,-42+sin(t)*56)
-    _flock.rotation.y = -t + PI
-    for i in _flock.get_child_count():
-        var bird := _flock.get_child(i) as Node3D
-        var flap := sin(_elapsed * 6.3+i)*maxf(.077,sin(_elapsed*.94+i))*.67
-        bird.get_child(0).rotation.z = flap
-        bird.get_child(1).rotation.z = -flap
+    _flock.tick(_elapsed)
