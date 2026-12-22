@@ -65,6 +65,21 @@ var _blink_period := 0.0
 var _blinking := false
 var _sling := -1
 var _swing := Vector3.ZERO
+var _swing_rate := Vector3.ZERO
+var _trailing_speed := 0.0
+var _effort := Vector3.ZERO
+var _surge := 0.0
+
+enum Gesture { NONE, STRAP, WATCH, GLASSES, HEADSET, STRETCH, LOOK }
+var _gesture := Gesture.NONE
+var _gesture_time := 0.0
+var _withdrawing := false
+var _next_gesture := 0.0
+var _pause_count := 0
+var _still := 0.0
+var _lift := 0.0
+var _tug := 0.0
+
 # In seated rig coordinates. Shared with the car's wheel hub.
 const WHEEL_CENTER := Vector3(0.0, .908, -.403)
 const WHEEL_TILT := -.254
@@ -89,6 +104,8 @@ func _init(skeleton: Skeleton3D, variant: int) -> void:
     _singer = variant == 0
     _lead = -1.0 if variant >= 0 and variant % 3 == 1 else 1.0
     _clock = maxf(variant, 0) * 1.947
+    # Stagger first actions in groups that spawned together.
+    _next_gesture = 5.8 if variant < 0 else _clock + 2.1 + fposmod(variant * 7.41, 12.0)
     _phase = fposmod(_clock, 1.0)
     for joint in JOINTS:
         var b := _rig.find_bone(joint)
@@ -173,7 +190,15 @@ func _attention(delta: float) -> void:
     # the target switches from one extreme to the other in a single update.
     var rate := 2.1 if absf(turn) > .15 and _contact == 0.0 else 1.0
     _intent = _intent.lerp(desired, 1.0 - exp(-delta * 17. * rate))
-    _aim = _aim.move_toward(_aim.lerp(_intent, 1.0 - exp(-delta * 14. * rate)), 185. * delta)
+    # Leave room for the head to unwind its own tilt as a glance takes
+    # over. Looking up from a watch needs the most recovery.
+    var limit := 185.0
+    if _contact > 0.0 and _gesture != Gesture.NONE:
+        match _gesture:
+            Gesture.WATCH: limit = 92.0
+            Gesture.LOOK: limit = 128.0
+            _: limit = 166.0
+    _aim = _aim.move_toward(_aim.lerp(_intent, 1.0 - exp(-delta * 14. * rate)), limit * delta)
     _shoulder = lerpf(_shoulder, _aim.y * .16, 1.0 - exp(-delta * 7.))
     var available := 1.0 - _phone * _phone
     var follow := _shoulder * available if _state == "ground" else 0.0
@@ -184,23 +209,111 @@ func _attention(delta: float) -> void:
     _rotation[HEAD] *= _angles(pitch * .67, yaw * .61, -yaw * .045)
 
 
-## Shift a shoulder, loosen the wrist and flex the fingers on one side.
-## Keep all motion above the hips so both planted soles stay fixed.
-func _settle(amount: float) -> void:
-    var phase := fposmod(_clock, 4.8 + _blink_period)
-    var stretch := amount * smoothstep(1.15, 1.68, phase) * (1.0 - smoothstep(2.06, 2.92, phase))
-    var glance := amount * smoothstep(4.0, 4.56, phase) * (1.0 - smoothstep(5.54, 6.34, phase))
-    if stretch > .0:
-        var arm := RIGHT_ARM if _lead > 0.0 else LEFT_ARM
-        var fingers := stretch * (1.0 + .34 * sin(phase * 9.0))
-        _rotation[CHEST] *= _angles(.85 * stretch, -1.9 * stretch * _lead, 1.45 * stretch * _lead)
-        _rotation[arm] *= _angles(-5.0 * stretch, 0, 2.7 * stretch * _lead)
-        _rotation[arm + 1] *= _angles(10.0 * stretch)
-        _rotation[arm + 2] *= _angles(-6.0 * fingers, 7.0 * _lead * stretch)
-        _rotation[arm + 3] *= _angles(0, 0, -16.0 * fingers * _lead)
-    if glance > .0:
-        _rotation[NECK] *= _angles(-1.4 * glance, 3.1 * glance * _lead)
-        _rotation[HEAD] *= _angles(-2.1 * glance, 5.9 * glance * _lead, -2.5 * glance * _lead)
+## Schedule small actions only after a continuous pause. Never start a gesture
+## halfway through, even when distance culling has skipped several updates.
+func _settle(delta: float) -> void:
+    var available := _speed < .18 and absf(_target_turn) < .12 and _contact == .0
+    available = available and _phone == .0 and not _wants_cover and _opening == .0
+    _still = _still + delta if available else 0.0
+    var step := delta
+    if _gesture == Gesture.NONE:
+        if _still < 1.23 + .61 * _dwell or _clock < _next_gesture:
+            return
+        _gesture = _choose_gesture()
+        _gesture_time = 0.0
+        _withdrawing = false
+        _next_gesture = _clock + 19.0 + 6.0 * sin(_clock * .41)
+        step = minf(delta, .125)
+    _gesture_time += step
+    # A phone, a new focus or the first step shortens the return arc.
+    _withdrawing = _withdrawing or not available
+    var raising := not _withdrawing and _gesture_time < 1.24
+    var rate := 1.73 if raising else (2.54 if _withdrawing else 1.52)
+    _lift = move_toward(_lift, float(raising), step * rate)
+    if _lift == 0.0:
+        _gesture = Gesture.NONE
+        return
+    var weight := smoothstep(.0, .84, _lift)
+    var touch := smoothstep(.47, 1., _lift)
+    var beat := smoothstep(.66, .91, _gesture_time) * (1.0 - smoothstep(.99, 1.29, _gesture_time)) * touch
+    match _gesture:
+        Gesture.STRAP:
+            # Sweep the left hand across the shell, pinch the webbing above
+            # the buckle and give it a short downward tug. The pack follows.
+            _tug = beat
+            _rotation[CHEST] *= _angles(-2.5 * weight, -4.6 * weight, 3.3 * beat)
+            _rotation[HEAD] *= _angles(-6.0 * weight, -4.0 * touch)
+            var palm := Basis(Vector3.BACK, Vector3.LEFT, Vector3.DOWN).get_rotation_quaternion()
+            var wrist := Vector3(-.027, .079, -.241) + Vector3(-.018, -.021, -.003) * beat
+            _reach_prop(LEFT_ARM, wrist, _angles(0, 7, 29) * palm, 11.0 + 6.0 * beat, weight, touch)
+        Gesture.GLASSES, Gesture.HEADSET:
+            # Solve from the current head transform so the hand follows a nod.
+            _rotation[HEAD] *= _angles(-4.5 * weight, 0, -3.4 * touch)
+            var head := _rotation[NECK] * _rotation[HEAD]
+            var temple := Vector3(.123, -.041 + beat * .011, -.149)
+            var palm := _angles(188, -5, -5)
+            if _gesture == Gesture.HEADSET:
+                temple = Vector3(.172 - .007 * beat, -.046, -.059)
+                palm = _angles(194, -5, 4 if _profile == 32 else 10)
+            var wrist := _rest[NECK] + _rotation[NECK] * _rest[HEAD] + head * temple
+            _reach_prop(RIGHT_ARM, wrist, head * palm, 6., weight, touch)
+        Gesture.WATCH:
+            _rotation[NECK] *= _angles(-14.0 * weight, 4.0 * weight)
+            _rotation[HEAD] *= _angles(-19.0 * weight, 6.0 * weight, 3.6 * touch)
+            # Turn the outside of the left wrist toward the eyes.
+            var palm := Basis(Vector3(-.11, -.79, -.60), Vector3(-.77, -.31, .56), Vector3(-.62, .53, -.58))
+            var wrist := Vector3(-.065, .104 + .012 * beat, -.34)
+            _reach_prop(LEFT_ARM, wrist, palm.orthonormalized().get_rotation_quaternion(), 14., weight, touch)
+        Gesture.LOOK:
+            # Notice something out of the corner of the eye. The head goes
+            # first and only the last few degrees come from the shoulders.
+            var glance := smoothstep(.05, .68, _lift)
+            _rotation[HEAD] *= _angles(-2.4 * beat, 11.0 * glance * _lead, -1.5 * weight * _lead)
+            _rotation[NECK] *= _angles(1.7 * glance, 4.3 * weight * _lead)
+            _rotation[CHEST] *= _angles(0., 3.5 * touch * _lead)
+        Gesture.STRETCH:
+            var arm := RIGHT_ARM if _lead > .0 else LEFT_ARM
+            _rotation[CHEST] *= _angles(1.5 * weight, -2.3 * weight * _lead, 2.4 * touch * _lead)
+            _rotation[HEAD] *= _angles(2.8 * touch, 4.2 * weight * _lead, -5.1 * touch * _lead)
+            _rotation[arm] *= _angles(-5.0 * weight, 0, 3.2 * touch * _lead)
+            _rotation[arm + 1] *= _angles(10.0 * touch)
+            _rotation[arm + 2] *= _angles(-7.0 * touch, 8.0 * _lead * weight)
+            _rotation[arm + 3] *= _angles(0, 0, -(14.0 * touch + 9.0 * beat) * _lead)
+
+
+func _choose_gesture() -> Gesture:
+    _pause_count += 1
+    if _profile < 0:
+        match _pause_count % 3:
+            1: return Gesture.STRAP
+            2: return Gesture.WATCH
+            _: return Gesture.LOOK
+    if _pause_count % 2 == 0:
+        return Gesture.STRETCH
+    match _profile:
+        1, 27, 32:
+            return Gesture.HEADSET
+        4, 7, 11, 12, 13, 26, 28, 34, 37, 39:
+            return Gesture.GLASSES
+        2, 5, 8, 15, 16, 18, 24, 25, 38, 40:
+            return Gesture.WATCH
+    return Gesture.LOOK
+
+
+## Chest-space reach. Take the right hand high toward the temple and the
+## left across the body, clearing the jacket on both the lift and release.
+func _reach_prop(arm: int, goal: Vector3, hand: Quaternion, curl: float, weight: float, touch: float) -> void:
+    var high := arm == RIGHT_ARM
+    var side := 1.0 if high else -1.0
+    var arm_pose := _rotation.slice(arm, arm + 4)
+    var outside := Vector3(.24, .084, -.34) if high else Vector3(-.205, -.051, -.35)
+    var target := outside.lerp(goal, touch)
+    var pole := Vector3(.78, -1., -.14) if high else Vector3(-.49, -1., -.45)
+    var orientation := _angles(93, 12 * side).slerp(hand, smoothstep(.08, .96, _lift))
+    _reach(arm, Quaternion.IDENTITY, target - _rest[arm], pole, orientation, true)
+    _rotation[arm + 3] = _angles(0, 0, -side * curl)
+    for i in 4:
+        _rotation[arm + i] = arm_pose[i].slerp(_rotation[arm + i], weight)
 
 
 func animate(delta: float, speed: float, state: String, phone: bool) -> void:
@@ -210,6 +323,12 @@ func animate(delta: float, speed: float, state: String, phone: bool) -> void:
         _previous = _rotation.duplicate()
         _old_root = _root
         _state = state
+        _gesture = Gesture.NONE
+        _lift = 0.0
+        _still = 0.0
+        _trailing_speed = _speed
+        _effort = Vector3.ZERO
+    _tug = 0.0
     foot_index = -1
     _elapsed += delta
     _clock += delta
@@ -238,6 +357,8 @@ func animate(delta: float, speed: float, state: String, phone: bool) -> void:
         _aim = Vector2.ZERO
         _contact = 0.0
         _shoulder = 0.0
+    if state == "ground":
+        _settle(delta)
     _interest = 0.0
     if _wants_cover or _opening > 0.0:
         var previous := _opening
@@ -295,7 +416,15 @@ func animate(delta: float, speed: float, state: String, phone: bool) -> void:
             load.x = -jog * (1.1 + sin(cycle * 2.0 - 1.83) * 1.4)
             load.y = jog * sin(cycle - .73) * 2.2
             load.z = jog * (cos(cycle - 1.4) * 2.45 + _turn * 1.55)
-        _swing = _swing.lerp(load, 1.0 - exp(-delta * 18.0))
+            load.x -= 1.6 * _surge + .9 * _tug
+            load.z += 2.8 * _tug
+        # Damped spring with an exact step even at low animation update rates.
+        var offset := _swing - load
+        var decay := exp(-delta * 14.0)
+        var c := cos(18.0 * delta)
+        var s := sin(18.0 * delta) / 18.0
+        _swing = load + decay * (offset * c + (_swing_rate + 14.0 * offset) * s)
+        _swing_rate = decay * (_swing_rate * c - (14.0 * _swing_rate + 520.0 * offset) * s)
         _rig.set_bone_pose_rotation(_sling, Quaternion.from_euler(_swing * DEG))
     if _device >= 0:
         var raised := smoothstep(.40, .84, _phone)
@@ -317,7 +446,7 @@ static func _angles(pitch: float, yaw := 0.0, roll := 0.0) -> Quaternion:
 ## Geometric two-link solution with an explicit bend direction. Feet and hands
 ## retain their requested orientation, independent of knee and elbow flexion.
 func _reach(first: int, parent: Quaternion, target: Vector3, pole: Vector3,
-        end_basis: Quaternion) -> void:
+        end_basis: Quaternion, match_twist := false) -> void:
     var upper := _rest[first + 1]
     var lower := _rest[first + 2]
     var a := upper.length()
@@ -328,7 +457,15 @@ func _reach(first: int, parent: Quaternion, target: Vector3, pole: Vector3,
     var bend := pole.slide(axis).normalized()
     var joint := axis * along + bend * sqrt(maxf(0.0, a * a - along * along))
     var first_pose := Quaternion(upper.normalized(), joint.normalized())
-    var next_pose := Quaternion(lower.normalized(), (axis * distance - joint).normalized())
+    # Near the face, a straight-up forearm is almost opposite the rest pose.
+    # Solve twist from the palm instead to avoid a sudden half turn. This
+    # also rolls the cuff with the hand when bringing a watch into view.
+    var direction := (axis * distance - joint).normalized()
+    var next_pose: Quaternion
+    if match_twist:
+        next_pose = Quaternion(end_basis * lower.normalized(), direction) * end_basis
+    else:
+        next_pose = Quaternion(lower.normalized(), direction)
     _rotation[first] = parent.inverse() * first_pose
     _rotation[first + 1] = first_pose.inverse() * next_pose
     _rotation[first + 2] = next_pose.inverse() * end_basis
@@ -369,27 +506,40 @@ func _locomotion(delta: float) -> void:
     reach = minf(reach, lerpf(.290, .346, run) / maxf(.001, strafe))
     var contact := minf(lerpf(.61, .36, run), reach / maxf(.001, stride))
     var span := stride * contact
-    var idle := 1.0 - moving
-    var swing := cos(cycle - .31) * moving * (_heading.y + .26 * strafe)
-    var sway := sin(cycle) * moving + .56 * strafe * cos(cycle)
+    # Let footwork respond first. Give the torso and arms a few frames
+    # to find the new rhythm when stepping off, changing pace or stopping.
+    _effort = _effort.lerp(Vector3(moving, run, sprint), 1.0 - exp(-delta * 18.0))
+    var idle := 1.0 - _effort.x
+    var swing := cos(cycle - .31) * _effort.x * (_heading.y + .26 * strafe)
+    var sway := sin(cycle) * _effort.x + .56 * strafe * cos(cycle)
     var bounce := cos(2.0 * cycle)
-    var weight_shift := (.023 * _lead + .012 * sin(_clock * 1.08)) * idle
+    # Shift the load from one planted foot to the other, with a long hold
+    # on each side and a small dip as the opposite knee takes the weight.
+    var shift := fposmod(_clock, 10.8 + _blink_period)
+    var transfer := smoothstep(3.35, 4.47, shift) * (1.0 - smoothstep(8.36, 9.39, shift))
+    var support := _lead * (1.0 - 2.0 * transfer)
+    var weight_shift := idle * (.032 * support + .003 * sin(_clock * 1.08))
+    # A small lag between speed and effort gives acceleration and braking
+    # opposite effects on the upper body, without changing stride or contact.
+    _trailing_speed = lerpf(_trailing_speed, _speed, 1.0 - exp(-delta * 5.7))
+    _surge = clampf((_speed - _trailing_speed) * .34, -1., 1.) * _heading.y * (1.0 - _phone)
     var height := lerpf(.947 + .002 * breath, .921 - .025 * bounce, moving)
     height = lerpf(height, .905 - .065 * cos(2.0 * cycle - 1.48), run)
     # Shift weight into a turn. Counter-rotate the neck to keep the phone in view.
     var bank := _turn * moving * (3.0 + 5.0 * run) * _heading.y
     var lean := bank - _heading.x * moving * (2.0 + 2.5 * run)
     height -= .046 * strafe + .025 * backward
+    height -= idle * .004 * (1.0 - support * support)
     _root = Vector3(weight_shift + sway * lerpf(.028, .013, run) - bank * .002, height, .008 * idle)
-    var twist := swing * (8.0 + 4.0 * run) + idle * (6.5 * _lead + 1.6 * breath)
+    var twist := swing * (8.0 + 4.0 * run) + idle * (4.5 * _lead + 2.0 * support + 1.25 * breath)
     var hip_yaw := -_heading.x * moving * 14.0
     _rotation[HIPS] = _angles(0, twist + hip_yaw, 2.0 * sway + 78.0 * weight_shift)
-    var drive := run * maxf(_heading.y, -.42)
-    _rotation[SPINE] = _angles(-2.0 - drive * 7.0, -twist - hip_yaw * .65, -sway * 2.0 + lean * .65)
-    _rotation[CHEST] = _angles(-1.0 - drive * 6.0 - sprint * 7.0 * drive + .7 * breath,
+    var drive := _effort.y * maxf(_heading.y, -.42)
+    _rotation[SPINE] = _angles(-2.0 - drive * 7.0 - 2.8 * _surge, -twist - hip_yaw * .65, -sway * 2.0 + lean * .65)
+    _rotation[CHEST] = _angles(-1.0 - drive * 6.0 - 1.6 * _surge - _effort.z * 7.0 * drive + .7 * breath,
             -twist * .87 - hip_yaw * .35, sway * (2.4 + run) - 137.0 * weight_shift + lean * .35)
-    _rotation[NECK] = _angles(1.0 + drive * 5.0, twist * .4, -lean * .36)
-    _rotation[HEAD] = _angles(2.0 + drive * 5.0 + sprint * 4.0 * drive - .7 * breath - 22.0 * _phone,
+    _rotation[NECK] = _angles(1.0 + drive * 5.0 + 2.6 * _surge, twist * .4, -lean * .36)
+    _rotation[HEAD] = _angles(2.0 + drive * 5.0 + _effort.z * 4.0 * drive - .7 * breath - 22.0 * _phone,
             twist * .40 + idle * (lerpf(2.2, 7.3, _phone) * sin(_clock * .69) - 1.5 * _lead) - _phone * 16.0,
             -sway * 2.0 - lean * .24)
     _step(LEFT_LEG, fposmod(_phase + .5, 1.0), contact, span, moving, run, sprint)
@@ -397,18 +547,15 @@ func _locomotion(delta: float) -> void:
     for arm in [LEFT_ARM, RIGHT_ARM]:
         var side := 1.0 if arm == RIGHT_ARM else -1.0
         var wave := swing * side
-        var pitch := -7.0 - 11.0 * run - (18.0 + run * 17.0 + sprint * 6.0) * wave
-        var bend := 9.0 + 5.5 * moving + run * 46.0 + sprint * 7.0 - wave * (6.0 + run * 17.0)
-        pitch += idle * (6.0 * side * _lead + 1.4 * breath)
+        var pitch := -7.0 - 11.0 * _effort.y - (18.0 + _effort.y * 17.0 + _effort.z * 6.0) * wave
+        var bend := 9.0 + 5.5 * _effort.x + _effort.y * 46.0 + _effort.z * 7.0 - wave * (6.0 + _effort.y * 17.0)
+        pitch += idle * (side * (4.0 * _lead + 2.0 * support) + 1.4 * breath) - 4.1 * _surge
         bend += idle * (2.5 - 3.0 * side * _lead)
-        _rotation[arm] = _angles(pitch, side * (3.0 + 8.0 * run),
-                side * (5.0 + 1.7 * run + 9.0 * strafe + breath * .45 - idle * side * _lead * .5))
+        _rotation[arm] = _angles(pitch, side * (3.0 + 8.0 * _effort.y),
+                side * (5.0 + 1.7 * _effort.y + 9.0 * strafe + breath * .45 - idle * side * _lead * .5))
         _rotation[arm + 1] = _angles(bend, side * 4.0, -2.1 * side)
         _rotation[arm + 2] = _angles(-4.0 + 3.0 * wave, side * 3.0, side * 1.0)
-        _rotation[arm + 3] = _angles(0, 0, -side * (5.0 + run * 26.0))
-
-    if idle > 0.0 and _phone < 1.0:
-        _settle(idle * (1.0 - _phone))
+        _rotation[arm + 3] = _angles(0, 0, -side * (5.0 + _effort.y * 26.0))
 
 
 func _step(leg: int, t: float, contact: float, span: float, moving: float,

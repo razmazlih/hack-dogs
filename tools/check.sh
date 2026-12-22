@@ -19,7 +19,7 @@ run() {
 printf 'Godot '
 "$godot" --version
 run --import
-for script in tests/grid_test tests/input_test tests/camera_test tests/shore_test tests/show_test tests/crowd_test tests/crossing_test characters/tests/pose_test characters/tests/mantle_test characters/tests/gaze_test characters/tests/umbrella_test \
+for script in tests/grid_test tests/input_test tests/camera_test tests/shore_test tests/show_test tests/crowd_test tests/crossing_test characters/tests/pose_test characters/tests/body_test characters/tests/mantle_test characters/tests/gaze_test characters/tests/umbrella_test \
     vehicles/tests/fleet_test vehicles/tests/wake_test vehicles/tests/lighting_test vehicles/tests/cabin_test vehicles/tests/boarding_test world/tests/harbour_test tests/door_test tests/play_test tests/resume_test tests/reel tests/after_hours tests/exit_test
 do
     fps=60
