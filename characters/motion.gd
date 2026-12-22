@@ -39,6 +39,10 @@ var _blend := 1.0
 var _elapsed := 0.0
 var _speed := 0.0
 var _phone := 0.0
+var _heading := Vector2(0.0, 1.0)
+var _target_heading := _heading
+var _turn := 0.0
+var _target_turn := 0.0
 var _device := -1
 var _mic := -1
 var _singer := false
@@ -58,6 +62,15 @@ func _init(skeleton: Skeleton3D, variant: int) -> void:
         _rotation.append(Quaternion.IDENTITY)
     _device = _rig.find_bone("Device")
     _mic = _rig.find_bone("Mic")
+
+
+func travel(local_dir: Vector2, yaw_speed: float) -> void:
+    # Keep the last heading while braking. Reorient freely once the feet are still.
+    if not local_dir.is_zero_approx():
+        _target_heading = local_dir
+        if _speed < .25:
+            _heading = local_dir
+    _target_turn = clampf(yaw_speed * .32, -1.0, 1.0)
 
 
 func animate(delta: float, speed: float, state: String, phone: bool) -> void:
@@ -133,41 +146,58 @@ func _reach(first: int, parent: Quaternion, target: Vector3, pole: Vector3,
     _rotation[first + 2] = next_pose.inverse() * end_basis
 
 
-func _foot(first: int, ankle: Vector3, pitch := 0.0, toe := 0.0) -> void:
+func _foot(first: int, ankle: Vector3, pitch := 0.0, toe := 0.0, yaw := 0.0) -> void:
     var side := -1.0 if first == LEFT_LEG else 1.0
     var hip := _root + _rotation[HIPS] * _rest[first]
-    _reach(first, _rotation[HIPS], ankle - hip, Vector3(.065 * side, 0, -1),
-            _angles(pitch, -side * 5.0))
+    _reach(first, _rotation[HIPS], ankle - hip, Vector3(.065 * side - yaw * .015, 0, -1),
+            _angles(pitch, yaw - side * 5.0))
     _rotation[first + 3] = _angles(toe)
 
 
 func _locomotion(delta: float) -> void:
+    # Cartesian damping lets a reversal pass through a short stride without a spin.
+    if _heading != _target_heading:
+        _heading = _heading.lerp(_target_heading, 1.0 - exp(-delta * 16.0))
+    if _turn != _target_turn:
+        _turn = lerpf(_turn, _target_turn, 1.0 - exp(-delta * 8.0))
     var moving := smoothstep(.01, .82, _speed)
+    var strafe := absf(_heading.x) * moving
+    var backward := maxf(-_heading.y, 0.0) * moving
     var run := smoothstep(1.8, 3.9, _speed)
     var sprint := smoothstep(4.0, 7.8, _speed)
     var cadence := lerpf(.71 + .176 * minf(_speed, 2.5), 1.23 + .072 * _speed, run)
+    cadence *= 1.0 + .60 * strafe + .12 * backward
     _phase = fposmod(_phase + cadence * minf(1.0, _speed / .38) * delta, 1.0)
     var cycle := _phase * TAU
     var breath := sin(_clock * 2.12)
-    var travel := _speed / cadence
-    var contact := minf(lerpf(.61, .36, run), lerpf(.79, .887, run) / maxf(.001, travel))
-    var span := travel * contact
+    var stride := _speed / cadence
+    # Shorten contact on a lateral shuffle. The foot still sweeps at ground speed.
+    var reach := lerpf(.79, .887, run) - .17 * backward
+    reach = minf(reach, lerpf(.290, .346, run) / maxf(.001, strafe))
+    var contact := minf(lerpf(.61, .36, run), reach / maxf(.001, stride))
+    var span := stride * contact
     var idle := 1.0 - moving
-    var swing := cos(cycle - .31) * moving
-    var sway := sin(cycle) * moving
+    var swing := cos(cycle - .31) * moving * (_heading.y + .26 * strafe)
+    var sway := sin(cycle) * moving + .56 * strafe * cos(cycle)
     var bounce := cos(2.0 * cycle)
     var weight_shift := (.023 * _lead + .012 * sin(_clock * 1.08)) * idle
     var height := lerpf(.947 + .002 * breath, .921 - .025 * bounce, moving)
     height = lerpf(height, .905 - .065 * cos(2.0 * cycle - 1.48), run)
-    _root = Vector3(weight_shift + sway * lerpf(.028, .013, run), height, .008 * idle)
+    # Shift weight into a turn. Counter-rotate the neck to keep the phone in view.
+    var bank := _turn * moving * (3.0 + 5.0 * run) * _heading.y
+    var lean := bank - _heading.x * moving * (2.0 + 2.5 * run)
+    height -= .046 * strafe + .025 * backward
+    _root = Vector3(weight_shift + sway * lerpf(.028, .013, run) - bank * .002, height, .008 * idle)
     var twist := swing * (8.0 + 4.0 * run) + idle * (6.5 * _lead + 1.6 * breath)
-    _rotation[HIPS] = _angles(0, twist, 2.0 * sway + 78.0 * weight_shift)
-    _rotation[SPINE] = _angles(-2.0 - run * 7.0, -twist, -sway * 2.0)
-    _rotation[CHEST] = _angles(-1.0 - run * 6.0 - sprint * 7.0 + .7 * breath,
-            -twist * .87, sway * (2.4 + run) - 137.0 * weight_shift)
-    _rotation[NECK] = _angles(1.0 + run * 5.0, twist * .4)
-    _rotation[HEAD] = _angles(2.0 + run * 5.0 + sprint * 4.0 - .7 * breath - 22.0 * _phone,
-            twist * .40 + idle * (7.3 * sin(_clock * .69) - 1.5 * _lead) - _phone * 16.0, -sway * 2.0)
+    var hip_yaw := -_heading.x * moving * 14.0
+    _rotation[HIPS] = _angles(0, twist + hip_yaw, 2.0 * sway + 78.0 * weight_shift)
+    var drive := run * maxf(_heading.y, -.42)
+    _rotation[SPINE] = _angles(-2.0 - drive * 7.0, -twist - hip_yaw * .65, -sway * 2.0 + lean * .65)
+    _rotation[CHEST] = _angles(-1.0 - drive * 6.0 - sprint * 7.0 * drive + .7 * breath,
+            -twist * .87 - hip_yaw * .35, sway * (2.4 + run) - 137.0 * weight_shift + lean * .35)
+    _rotation[NECK] = _angles(1.0 + drive * 5.0, twist * .4, -lean * .36)
+    _rotation[HEAD] = _angles(2.0 + drive * 5.0 + sprint * 4.0 * drive - .7 * breath - 22.0 * _phone,
+            twist * .40 + idle * (7.3 * sin(_clock * .69) - 1.5 * _lead) - _phone * 16.0, -sway * 2.0 - lean * .24)
     _step(LEFT_LEG, fposmod(_phase + .5, 1.0), contact, span, moving, run, sprint)
     _step(RIGHT_LEG, _phase, contact, span, moving, run, sprint)
     for arm in [LEFT_ARM, RIGHT_ARM]:
@@ -178,7 +208,7 @@ func _locomotion(delta: float) -> void:
         pitch += idle * (6.0 * side * _lead + 1.4 * breath)
         bend += idle * (2.5 - 3.0 * side * _lead)
         _rotation[arm] = _angles(pitch, side * (3.0 + 8.0 * run),
-                side * (5.0 + 1.7 * run + breath * .45 - idle * side * _lead * .5))
+                side * (5.0 + 1.7 * run + 9.0 * strafe + breath * .45 - idle * side * _lead * .5))
         _rotation[arm + 1] = _angles(bend, side * 4.0, -2.1 * side)
         _rotation[arm + 2] = _angles(-4.0 + 3.0 * wave, side * 3.0, side * 1.0)
         _rotation[arm + 3] = _angles(0, 0, -side * (5.0 + run * 26.0))
@@ -187,30 +217,46 @@ func _locomotion(delta: float) -> void:
 func _step(leg: int, t: float, contact: float, span: float, moving: float,
         run: float, sprint: float) -> void:
     var side := 1.0 if leg == RIGHT_LEG else -1.0
-    var front := -span * lerpf(.43, .36, run)
+    var lateral := absf(_heading.x) * moving
+    var forward := _heading.y
+    var front := -span * lerpf(.5, lerpf(.43, .36, run), maxf(0., forward))
     var back := front + span
-    var touchdown := lerpf(14.0, 5.0, run) * moving
-    var push := lerpf(32.0, 49.0, run) * moving
-    var z: float
+    # Backpedal on the ball of the foot, then lift the toe as the leg swings back.
+    var touchdown := lerpf(14.0, 5.0, run) * moving * forward
+    var push := lerpf(32.0, 49.0, run) * moving * forward
+    if forward < 0.0:
+        touchdown = (23.0 + 8.0 * run) * moving * forward
+        push = 12.0 * moving * forward
+    var along: float
     var lift := 0.0
     var pitch: float
     if t <= contact:
         var u := t / contact
-        z = lerpf(front, back, u)
+        along = lerpf(front, back, u)
         pitch = touchdown * (1.0 - smoothstep(0.0, .26, u)) - push * smoothstep(.58, 1.0, u)
     else:
         var u := (t - contact) / (1.0 - contact)
-        z = lerpf(back, front, smoothstep(.14, .93, u)) + .038 * moving * sin(u * TAU)
+        along = lerpf(back, front, smoothstep(.14, .93, u)) + (.038 - .025 * lateral) * moving * sin(u * TAU)
         lift = sin(u * PI) * moving * (.065 + run * .297 + sprint * .128) * (1.12 - .69 * u)
-        pitch = lerpf(-push, touchdown, smoothstep(.25, .93, u)) - run * 16.0 * sin(PI * u)
+        lift *= 1.0 - .47 * lateral - .26 * maxf(-forward, 0.0)
+        pitch = lerpf(-push, touchdown, smoothstep(.25, .93, u)) - run * 16.0 * sin(PI * u) * absf(forward)
+    # Offset the lanes so the trailing foot never passes through the leading shoe.
+    var width := lerpf(.119, .068, moving) + .028 * lateral
+    width += absf(_heading.x) * span * lerpf(.15, .50, moving)
+    var x := side * width - _heading.x * along
+    var z := forward * along + side * .076 * (1.0 - moving) * _lead
     # Roll about the supporting heel or ball, preserving contact while the ankle rises.
     var pivot := .050 if pitch > 0.0 else -.138 - .012 * smoothstep(32.0, 49.0, -pitch)
     var theta := pitch * DEG
     var y := .087 * cos(theta) + pivot * sin(theta) + lift
-    z += pivot * (1.0 - cos(theta)) + .087 * sin(theta)
-    z += side * .076 * (1.0 - moving) * _lead
-    var x := side * lerpf(.119, .068, moving)
-    _foot(leg, Vector3(x, y, z), pitch, maxf(0.0, -pitch * .69))
+    var roll := pivot * (1.0 - cos(theta)) + .087 * sin(theta)
+    var yaw := -_heading.x * moving * (11.0 + side * _heading.x * 8.0)
+    if not is_zero_approx(yaw):
+        var angle := (yaw - side * 5.0) * DEG
+        x += roll * sin(angle)
+        roll *= cos(angle)
+    z += roll
+    _foot(leg, Vector3(x, y, z), pitch, maxf(0.0, -pitch * .69), yaw)
 
 
 func _use_device() -> void:

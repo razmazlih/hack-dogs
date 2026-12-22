@@ -180,6 +180,7 @@ func step(dt: float, stick: Vector2, yaw: float, running: bool, phone: bool, sca
         wish_yaw = yaw
     elif move.length() > .078:
         wish_yaw = atan2(-move.x,-move.z)
+    var before_turn: float = actor.rotation.y
     actor.rotation.y = lerp_angle(actor.rotation.y,wish_yaw,1.-exp(-15.*dt))
     var falling_speed := velocity.y
     move_and_slide()
@@ -202,4 +203,7 @@ func step(dt: float, stick: Vector2, yaw: float, running: bool, phone: bool, sca
         if _footing > 1.:
             _footing = fmod(_footing,1.)
             footstep.emit(stride_speed>4.)
+    var local: Vector3 = actor.basis.inverse()*v
+    var yaw_speed := angle_difference(before_turn,actor.rotation.y)/maxf(.001,dt)
+    actor.travel(Vector2(local.x,-local.z).normalized(),yaw_speed)
     actor.animate(dt,stride_speed,state,phone)

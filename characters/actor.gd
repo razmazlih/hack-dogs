@@ -60,3 +60,9 @@ func setup(variant: int) -> void:
 
 func animate(delta: float, speed: float, state: String, phone: bool) -> void:
     _motion.animate(delta, speed / _size, state, phone)
+
+
+## Optional input before animate(). In the actor's frame, +x is right, +y forward.
+## Positive yaw speed turns left, in radians per second.
+func travel(local_dir: Vector2, yaw_speed: float) -> void:
+    _motion.travel(local_dir, yaw_speed)

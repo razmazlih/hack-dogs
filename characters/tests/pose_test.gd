@@ -50,6 +50,7 @@ func _run() -> void:
                         break
         if variant < 0:
             _check_shoes(actor, rig, surface.skin, arrays)
+            _check_travel(actor, rig)
         actor.free()
         if _failed:
             break
@@ -90,3 +91,39 @@ func _check_shoes(actor: Node3D, rig: Skeleton3D, skin: Skin, arrays: Array) -> 
             if lowest < .012:
                 contacts += 1
         _check(contacts >= 20, "No regular foot contact at %s m/s" % speed)
+
+
+## During stance the ankle travels opposite the character. Use the skeleton's
+## actual shoe positions to check both the direction and pace of the stride.
+func _check_travel(actor: Node3D, rig: Skeleton3D) -> void:
+    var left := rig.find_bone("FootL")
+    var right := rig.find_bone("FootR")
+    var neck := rig.find_bone("Neck")
+    var hips := rig.find_bone("Hips")
+    for heading in [Vector2(0, -1), Vector2.RIGHT, Vector2.LEFT, Vector2(-1, 1).normalized()]:
+        var previous := Vector3.ZERO
+        var contact_frames := 0
+        var distance := 0.0
+        for frame in 180:
+            actor.travel(heading, 0.0)
+            actor.animate(1.0 / 120.0, 3.04, "ground", true)
+            var shoe := rig.get_bone_global_pose(right).origin
+            var other := rig.get_bone_global_pose(left).origin
+            _check(shoe.is_finite() and shoe.x - other.x > .095, "Shoes crossed in motion")
+            if frame > 60 and shoe.y < .090 and previous.y < .090:
+                var sweep := previous - shoe
+                distance += Vector2(sweep.x, -sweep.z).dot(heading)
+                contact_frames += 1
+            previous = shoe
+        _check(contact_frames > 6, "Missing stance phase in direction %s" % heading)
+        var speed := distance * 120.0 / maxi(1, contact_frames)
+        _check(absf(speed - 3.04) < .4, "Foot slip in direction %s" % heading)
+
+    for turn in [3.0, -3.0]:
+        var lean := 0.0
+        for frame in 120:
+            actor.travel(Vector2(0, 1), turn)
+            actor.animate(1.0 / 60.0, 5.0, "ground", false)
+            if frame >= 60:
+                lean += rig.get_bone_global_pose(neck).origin.x - rig.get_bone_global_pose(hips).origin.x
+        _check(lean / 60.0 * signf(turn) < -.015, "Expected lean into the turn")
