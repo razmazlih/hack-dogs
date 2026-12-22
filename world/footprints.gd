@@ -1,5 +1,5 @@
 extends Node3D
-## Persistent, non-colliding sets for the six neighbourhood stories. All geometry is
+## Persistent sets for the six neighbourhood stories. All geometry is
 ## local to the set, so the same focus and viewing points also work on a moving ferry.
 const Geometry = preload("res://world/geometry.gd")
 const PANELS = preload("res://art/world/stories/panels.webp")
@@ -80,6 +80,9 @@ func build(anchors: Array) -> void:
 	# The moored, inactive ferry is already present during the investigation.
 	_replace(FERRY,-1)
 
+func stage_node(index: int) -> Node3D:
+	return _sites[index]
+
 func focus_point(index: int) -> Vector3:
 	if index<0 or index>=_sites.size(): return global_position
 	return _sites[index].to_global(LOOK[index])
@@ -128,10 +131,47 @@ func _replace(index: int, choice: int) -> void:
 		5: _music(choice)
 	_geometry.pop()
 	_geometry.finish()
+	_solid_props(index,choice)
 	for group: GeometryInstance3D in batch.get_children():
 		group.visibility_range_end = 138 if index==FERRY else 64
 		if group.material_override == _geometry.materials["neon"]:
 			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _solid_props(index: int, choice: int) -> void:
+	# Ground-level scenery has simple collision proxies. The greenhouse doorway stays clear.
+	match index:
+		0:
+			_solid(Vector3(0,.18,0),Vector3(4.72,.36,2.43))
+			_solid(Vector3(0,1.63,-.88),Vector3(4.36,2.89,.16))
+			if choice!=1:
+				for side in [-1,1]: _solid(Vector3(1.84*side,.98,.46),Vector3(.74,1.23,.59))
+		2:
+			if choice!=2:
+				_solid(Vector3(0,1.49,0),Vector3(4.76,2.99,.17))
+			else:
+				_solid(Vector3(.61,1.07,.4),Vector3(1.32,2.14,.56))
+		3:
+			if choice==0: _solid(Vector3(0,.5,0),Vector3(2.46,1.,.95))
+			else:
+				for j in [-1,0,1]: _solid(Vector3(j*1.24,1.15,0),Vector3(.73,2.3,.48))
+		4:
+			if choice==0:
+				for side in [-1,1]: _solid(Vector3(2.26*side,.41,.65),Vector3(1.49,.82,.55))
+			elif choice==2:
+				_solid(Vector3(-2.7,.95,.64),Vector3(.88,1.9,.88))
+		5:
+			_solid(Vector3(0,1.22,0),Vector3(3.29,2.45,.76))
+			for side in [-1,1]: _solid(Vector3(side*2.08,.7,.03),Vector3(.86,1.4,.68))
+
+func _solid(at: Vector3, dimensions: Vector3) -> void:
+	var prop := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var volume := BoxShape3D.new()
+	volume.size = dimensions
+	collider.shape = volume
+	prop.add_child(collider)
+	prop.position = at
+	_sites[_building].add_child(prop)
 
 func _luminous(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
@@ -285,7 +325,6 @@ func _stage(choice: int) -> void:
 	for side in [-1,1]:
 		g.rod(Vector3(1.31*side,3.728,-.86),Vector3(1.31*side,3.56,-.643),.059,METAL)
 	_sign(Vector3(0,3.162,-.638),3.48,choice)
-	_microphone(Vector3(.31,.366,.767))
 	if choice==0:
 		g.box(Vector3(0,1.57,-.922),Vector3(4.21,2.48,.097),NAVY,"alloy")
 		_equalizer(Vector3(0,.52,-.827),3.61,1.63,22,[AQUA,PINK,PURPLE])

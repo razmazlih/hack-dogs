@@ -36,6 +36,9 @@ func build(at: Vector3, options: Dictionary) -> void:
     _singer.max_distance = 27.
     levels(options)
 
+func place_singer(at: Vector3) -> void:
+    _singer.global_position = at
+
 func levels(options: Dictionary) -> void:
     _master = clampf(options.volume,0.,1.)
     _music = clampf(options.music,0.,1.)

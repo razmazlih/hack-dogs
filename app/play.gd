@@ -52,6 +52,7 @@ var _play_time := .0
 var _last_traffic_phase := -1
 var _restore_pos: Variant = null
 var _garage_pending: Dictionary = {}
+var _seat_pending := ""
 var _loading := true
 var _interactive := true
 var _window_mode := -1
@@ -65,7 +66,7 @@ var _closing := false
 func _ready() -> void:
     get_tree().auto_accept_quit = false
     _interactive = DisplayServer.get_name()!="headless" and not OS.get_cmdline_user_args().has("--qa")
-    _save_enabled = not OS.get_cmdline_user_args().has("--qa")
+    _save_enabled = not OS.get_cmdline_user_args().has("--qa") or archive.file_path != Archive.DEFAULT_PATH
     var data := archive.read() if _save_enabled else {}
     controls.build(data.get("settings",{}))
     commands.setup(self)
@@ -128,6 +129,7 @@ func _restore(data: Dictionary) -> void:
     if not progress is Dictionary: return
     if progress.get("parked",{}) is Dictionary:
         _garage_pending = progress.get("parked",{})
+        _seat_pending = str(progress.get("in_car",""))
     var pos = progress.get("feet",[])
     if pos is Array and pos.size()==3:
         _restore_pos=Vector3(float(pos[0]),float(pos[1]),float(pos[2]))
@@ -365,8 +367,9 @@ func _dark(on: bool) -> void:
         crowd.notice(player.position,27.)
 
 func _story(index: int, choice: int) -> void:
-    crowd.set_story(index,choice)
     footprints.resolve(index,choice)
+    crowd.set_story(index,choice,footprints.stage_node(index))
+    if index==0: sound.place_singer(grid.locate("person_00"))
     if not _loading:
         sound.cue("link",-8.,.85)
         controls.vibrate(.3,.24)
@@ -403,7 +406,7 @@ func save_game(manual:=false) -> void:
     var p := player.last_floor()
     var ok := archive.write(grid.snapshot(),controls.options,{"feet":[p.x,p.y,p.z],
         "yaw":camera.yaw if remote_id=="" else player.actor.rotation.y,"time":_play_time,
-        "parked":fleet.remember()})
+        "parked":fleet.remember(), "in_car":remote_id if mode=="drive" else ""})
     _dirty_at=-1.
     if ok:
         save_stamp=elapsed
@@ -433,6 +436,10 @@ func _physics_process(dt: float) -> void:
     if _restore_pos!=null:
         player.safe_start(_restore_pos)
         _restore_pos=null
+    if not _seat_pending.is_empty():
+        if fleet.remember().has(_seat_pending):
+            take_control(_seat_pending,true)
+        _seat_pending=""
     if phone.is_open():
         if phone.page not in ["pause","settings","help","mapping"] and not player.driving:
             player.actor.animate(dt,0.,"ground",true)
@@ -494,7 +501,7 @@ func _process(dt: float) -> void:
             scanner.survey(dt,camera,get_viewport().get_visible_rect().size,commands.scanning,remote_id)
     if _dirty_at>0 and elapsed>_dirty_at:
         save_game()
-    var singing: bool = grid.modes["person_00"]==0 and grid.outcomes.get("0",1)==1
+    var singing: bool = grid.modes["person_00"]==0
     var listening_at := story_lens.global_position if story_lens.active() else camera.global_position
     sound.mix_frame(dt,listening_at,grid.blackout,singing,chasing,INF if fleet.disruption_remaining()>0. else pursuit_distance,
         mode in ["car","drive"],drive_speed,mode=="drone",phone.is_open())

@@ -67,12 +67,39 @@ func _make_shadow() -> PlaneMesh:
     mesh.material = mat
     return mesh
 
-func set_story(i: int, choice: int) -> void:
-    _outcomes[i*5] = Cast.CASES[i].choices[choice][3]
-    _people[i*5].shock = 0.
-    for j in [i*5+1,i*5+2]:
-        _people[j].shock = 2.7
-        _people[j].looking = _people[i*5].body.global_position
+func set_story(i: int, choice: int, site: Node3D) -> void:
+    # Use the actual residents, so scanning still reaches the same person on stage or aboard.
+    var main_pose: String = Cast.CASES[i].choices[choice][3]
+    match i:
+        0:
+            _place(0,site,Vector3(.07,.375,.284),.06,main_pose)
+            _place(1,site,Vector3(-1.23,.024,1.81),2.43,"talk",true)
+            _place(2,site,Vector3(1.85,.024,2.02),-2.48,"dance" if choice==0 else "ground")
+        1:
+            var mark: Vector3 = [Vector3(-2.19,1.26,1.32),Vector3(-1.07,1.26,.03),Vector3(-2.42,1.26,.78)][choice]
+            _place(5,site,mark,.1,main_pose)
+            _place(6,site,Vector3(-4.58,1.26,1.29) if choice==0 else Vector3(-4.2,1.26,.02),
+                .79,"dance" if choice==0 else "ground")
+        2:
+            _place(10,site,Vector3(-1.79,.025,1.41),1.48,main_pose,choice==0)
+            _place(11,site,Vector3(1.98,.025,1.42),-2.16,"talk")
+        3:
+            _place(15,site,Vector3(-1.13,.025,1.24),1.24,main_pose)
+            _place(16,site,Vector3(1.12,.025,1.17),-1.38,"dance" if choice==0 else "talk")
+            _place(17,site,Vector3(-2.21,.025,1.49),2.07,"ground")
+        4:
+            _place(20,site,Vector3(-.92,.025,1.37),1.33,main_pose)
+            _place(21,site,Vector3(1.31,.025,1.48),-1.24,"talk")
+        5:
+            _place(25,site,Vector3(-1.41,.025,1.22),.94,main_pose)
+            _place(26,site,Vector3(1.73,.025,1.28),-1.71,"talk" if choice==2 else "dance",choice==2)
+
+func _place(i: int, site: Node3D, at: Vector3, yaw: float, pose: String, device:=false) -> void:
+    var p := _people[i]
+    p.shock = 0.
+    p.body.global_position = site.to_global(at)
+    p.actor.rotation.y = site.global_rotation.y + PI + yaw
+    _outcomes[i] = {"site":site, "at":at, "yaw":PI+yaw, "pose":pose, "device":device}
 
 func apply_device(id: String, mode: int) -> void:
     _modes[id] = mode
@@ -92,6 +119,10 @@ func tick(dt: float, camera_position: Vector3, observer: Vector3) -> void:
     for i in _people.size():
         var p := _people[i]
         var body: Node3D = p.body
+        var casting: Dictionary = _outcomes.get(i,{})
+        if not casting.is_empty():
+            body.global_position = casting.site.to_global(casting.at)
+            p.actor.rotation.y = casting.site.global_rotation.y + casting.yaw
         var distance := camera_position.distance_squared_to(body.position)
         var draw := distance < 185.*185.
         if body.visible != draw:
@@ -106,13 +137,17 @@ func tick(dt: float, camera_position: Vector3, observer: Vector3) -> void:
             pose = ["ground","talk","dance","react"][mode]
             cell = mode in [1,3]
             walking = false
+        elif not casting.is_empty():
+            walking = false
+            pose = casting.pose
+            cell = casting.device
         elif p.shock>0:
             pose = "react"
             walking = false
             if p.looking is Vector3:
                 look = p.looking-body.position
-        elif i==0 or _outcomes.has(i):
-            pose = str(_outcomes.get(i,"sing"))
+        elif i==0:
+            pose = "sing"
             walking = false
             look = Vector3(.17,0,1.)
         elif observer.distance_squared_to(body.position)<3.35:

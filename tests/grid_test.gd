@@ -74,6 +74,16 @@ func _run() -> void:
     bad.close()
     var backup := archive.read()
     verify(backup.has("grid"), "Recover last known good save")
+    # Well-formed JSON with invalid nested values should also use the previous file.
+    for edit in [{"modes":{"lamp":"off"}},{"chain":[{"id":"camera","mode":[]}]},{"trigger":-5},{"outcomes":{"0":9}}]:
+        var modified: Dictionary = backup.duplicate(true)
+        modified.grid.merge(edit,true)
+        bad = FileAccess.open(archive.file_path,FileAccess.WRITE)
+        bad.store_string(JSON.stringify(modified))
+        bad.close()
+        verify(archive.read()==backup,"Discard a malformed grid entry")
+    verify(not Archive._valid_settings({"keys":{"hack":[]}}),"Invalid custom binding")
+    verify(not Archive._valid_progress({"feet":[0.,{},0.]}),"Invalid checkpoint")
     var recovered = _fixture()
     recovered.restore(backup.grid)
     verify(recovered.modes == grid.modes and recovered.target=="lamp" and recovered.blackout,"Device state")
