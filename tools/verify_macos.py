@@ -38,6 +38,7 @@ CONTENT = {
     "vehicles/road_lighting.gdc", "vehicles/brake_wash.gdshader", "app/render_scale.gdc",
     "world/street_wear.gdc", "world/street_wear.gdshader", "world/pavement_marks.gdshader",
     "coast/light_show.gdc", "coast/light_show.gdshader", "audio/harbour_show.ogg.import",
+    "art/skies/kloofendal_48d_partly_cloudy_puresky_2k.hdr.import",
     "coast/port.gdc", "coast/yacht.gdc", "coast/gulls.gdc", "world/beach_props.gdc", "coast/dusk.gdshader", "coast/tide.gdshader",
     "art/skies/evening_road_01_puresky_2k.hdr.import", "art/interiors/comfy_cafe_1k.hdr.import",
     "vehicles/traffic.gdc", "vehicles/cockpit.gdc", "art/vehicles/coupe.res", "art/vehicles/quadcopter.res",

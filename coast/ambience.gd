@@ -2,6 +2,9 @@ extends Node3D
 ## Coastal light rig, water, sky and off-shore life. All coordinates in metres.
 
 const SUN := Vector3(-0.504, 0.173, -0.846)
+# Altitude 48 degrees, measured at the solar peak in the HDR panorama.
+const HIGH_SUN := Vector3(-.59,.743145,.315686)
+const MOON := Vector3(-.512,.375,-.821)
 const DUSK := preload("res://coast/dusk.gdshader")
 const TIDE := preload("res://coast/tide.gdshader")
 var environment := Environment.new()
@@ -19,6 +22,7 @@ var _flock := preload("res://coast/gulls.gd").new()
 var _elapsed := 0.0
 var _compat := false
 var night := false
+var noon := false
 var raining := false
 var _water_material: ShaderMaterial
 
@@ -39,6 +43,7 @@ func build() -> void:
     sky_mat.shader = DUSK
     sky_mat.set_shader_parameter("harbour",preload("res://art/skies/evening_road_01_puresky_2k.hdr"))
     sky_mat.set_shader_parameter("incoming",preload("res://art/skies/industrial_sunset_puresky_2k.hdr"))
+    sky_mat.set_shader_parameter("daylight",preload("res://art/skies/kloofendal_48d_partly_cloudy_puresky_2k.hdr"))
     sky_mat.set_shader_parameter("nightfall",preload("res://art/skies/qwantani_moonrise_puresky_2k.hdr"))
     sky_mat.set_shader_parameter("clouds",preload("res://art/skies/kloofendal_overcast_puresky_2k.hdr"))
     sky_mat.set_shader_parameter("sun_dir", SUN.normalized())
@@ -145,10 +150,14 @@ func set_quality(quality: bool, native: bool = false) -> void:
         sunlight.directional_shadow_max_distance = 58.0
         sunlight.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 
-func set_night(on: bool) -> void:
-    if on == night:
+func set_night(on: bool, midday := false) -> void:
+    midday = midday and not on
+    if on == night and midday == noon:
         return
     night = on
+    noon = midday
+    environment.sky.sky_material.set_shader_parameter("noon",noon)
+    _water_material.set_shader_parameter("noon",noon)
     environment.sky.sky_material.set_shader_parameter("after_hours",on)
     _water_material.set_shader_parameter("after_hours",on)
     _marine.set_shader_parameter("night",on)
@@ -169,7 +178,11 @@ func _atmosphere() -> void:
     _bounce.light_energy = .59 if on else 1.23
     sunlight.light_color = Color("a9c6ff") if on else Color("ffd1a6")
     sunlight.light_energy = (.55 if on else 2.56)*(.52 if raining else 1.)
-    sunlight.look_at(-Vector3(-.512,.375,-.821).normalized() if on else -SUN.normalized(),Vector3.UP)
+    var key: Vector3 = MOON if on else (HIGH_SUN if noon else SUN)
+    key=key.normalized()
+    sunlight.look_at(-key,Vector3.UP)
+    environment.sky.sky_material.set_shader_parameter("sun_dir",key)
+    _water_material.set_shader_parameter("key_light",key)
     environment.ambient_light_color = Color("a6bfea") if on else Color("c5cddd")
     environment.ambient_light_sky_contribution = .85 if on else .91
     environment.ambient_light_energy = .78 if on else (.84 if raining else .63)
@@ -180,6 +193,17 @@ func _atmosphere() -> void:
     environment.fog_density = (.0034 if on else .00235)*(1.63 if raining else 1.)
     environment.volumetric_fog_density = .0049 if raining else (.0025 if on else .00145)
     environment.volumetric_fog_albedo = Color("dedfee") if on or raining else Color("ffe7ca")
+    if noon:
+        sunlight.light_color=Color("fff2db")
+        sunlight.light_energy=1.07 if raining else 3.24
+        _bounce.light_energy=1.02
+        environment.fog_light_color=Color("abc3db" if raining else "b6dafa")
+        environment.fog_light_energy=.85
+        environment.fog_density=.0032 if raining else .00172
+        environment.volumetric_fog_albedo=Color("e4efff")
+        environment.volumetric_fog_density=.0048 if raining else .00088
+        environment.ambient_light_color=Color("d2e8ff")
+        environment.ambient_light_energy=.78 if raining else .709
 
 func _noise(seed_value: int, frequency: float, size_px: int) -> NoiseTexture2D:
     var noise := FastNoiseLite.new()
@@ -232,6 +256,7 @@ func _make_sailboats() -> void:
 
 func _process(delta: float) -> void:
     _elapsed += delta
+    _water_material.set_shader_parameter("sea_time",_elapsed)
     var eye := get_viewport().get_camera_3d()
     if eye: _bounce.global_position = eye.global_position+Vector3.UP*1.54-eye.global_basis.x*1.7
     for i in _boats.size():

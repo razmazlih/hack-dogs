@@ -130,7 +130,7 @@ func _settings() -> void:
     var preset := "איכות  ·  יעד 30" if o.quality else "ביצועים  ·  יעד 60"
     if o.native: preset = "מלא 1:1  ·  יעד 30"
     item("מצב תצוגה",preset,"screen","setting","quality")
-    item("שעת היום","לילה" if o.night else "שקיעה","lamp","setting","night")
+    item("שעת היום","לילה" if o.night else ("צהריים" if o.noon else "שקיעה"),"lamp","setting","night")
     item("גשם",_bool(o.rain),"lamp","setting","rain")
     item("מסך מלא",_bool(o.full_screen),"screen","setting","full_screen")
     item("מד ביצועים",_bool(o.metrics),"screen","setting","metrics")
@@ -275,6 +275,7 @@ func refresh() -> void:
                 item("שיבוש המרדף","עצירת הסיירת","chase","scramble")
             item("החזרת החשמל" if grid.blackout else "הפסקת חשמל","כל הרובע","power","power")
             item("חזרה לשקיעה" if game.coast.night else "אורות הלילה","שינוי שעת היום","lamp","hour")
+            item("שקיעה בים" if game.coast.noon else "שמש צהריים","שינוי שעת היום","lamp","noon")
             item("הפסקת גשם" if game.coast.raining else "גשם מעל הנמל","מזג האוויר","lamp","rain")
             item("מסיבת רחוב","מוזיקה, ריקודים ואור","speaker","batch","festival")
             item("מעבר לחדר הבקרה","שידורים חיים מהמוסך","camera","control_room")
@@ -335,6 +336,10 @@ func adjust(direction: int) -> void:
         "setting":
             var opt: Dictionary = rig.options
             match key:
+                "night":
+                    var hour := posmod((2 if opt.night else (0 if opt.noon else 1))+direction,3)
+                    opt.noon = hour==0
+                    opt.night = hour==2
                 "quality":
                     var preset := posmod((2 if opt.native else int(opt.quality)) + direction,3)
                     opt.quality = preset > 0
@@ -374,6 +379,9 @@ func choose() -> void:
             rig.reset_bindings()
             game.mark_dirty()
             refresh()
+        "noon":
+            close()
+            game.switch_noon()
         "sky_show":
             close()
             game.toggle_show()

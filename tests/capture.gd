@@ -4,12 +4,14 @@ var game
 var folder := "user://"
 var shots := "game,scan,home,map,profile"
 var frames := 5
+var select_frames := false
 func _init() -> void:
     var args := OS.get_cmdline_user_args()
     if not args.has("--qa"):
         push_error("Use --qa to isolate gameplay from normal saves.")
         quit(2)
         return
+    select_frames=args.has("--selected")
     for arg in args:
         if arg.begins_with("--out="): folder=arg.trim_prefix("--out=")
         if arg.begins_with("--shots="): shots=arg.trim_prefix("--shots=")
@@ -214,6 +216,19 @@ func run() -> void:
                 game.release_control()
                 game.player.stand(Vector3(-68,.03,6))
                 game.camera.yaw=-1.386
+            "sharp":
+                game.controls.options.metrics=true
+                game.apply_settings()
+            "noon":
+                if not game.coast.noon: game.switch_noon()
+            "main_street":
+                game.release_control()
+                game.player.stand(Vector3(-88,.03,24))
+                game.camera.reset()
+                game.camera.yaw=.105
+                game.camera.pitch=-.097
+                game.player.actor.rotation.y=game.camera.yaw
+                game.camera.follow(0.,game.player,false,false)
             "night":
                 game.switch_hour()
             "rain","shower": game.switch_rain()
@@ -233,6 +248,7 @@ func run() -> void:
                     game.photo.eye.fov=39.
             "sunset":
                 if game.coast.night: game.switch_hour()
+                elif game.coast.noon: game.switch_noon()
             "evening":
                 game.grid.batch("festival")
             "blackout":
@@ -245,6 +261,11 @@ func run() -> void:
             if game.photo.last_file=="":
                 quit(1)
                 return
+        if select_frames:
+            RenderingServer.force_draw(false)
+            if key in ["deck_hub","cabin","cabin_left","wall","den_signal"]:
+                await process_frame
+                RenderingServer.force_draw(false)
         var img:=root.get_texture().get_image()
         var path:=folder.path_join(key+".png")
         var status:=img.save_png(path)

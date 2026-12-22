@@ -186,7 +186,10 @@ func _radar() -> void:
     circle(center,radius+5,Color(WHITE,.34),1.3)
     draw_circle(center,radius,Color(.041,.13,.166,.91))
     var shore := (world.x+116.)*k
-    if shore<radius-.05:
+    if shore<=-radius+.12:
+        # At sea a 360° arc starts and ends on the same vertex.
+        draw_circle(center,radius,Color("155366"))
+    elif shore<radius-.12:
         var half := acos(clampf(shore/radius,-1.,1.))
         var ocean:=PackedVector2Array()
         for i in 41:

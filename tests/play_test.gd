@@ -230,7 +230,17 @@ func run() -> void:
     check(g.mode=="camera" and g.camera.position.distance_to(g.grid.locate(lens))<1.,"Security camera POV")
     g.grid.activate(lens,3)
     check(g.mode=="foot","Camera disabled while viewing")
+    g.phone.open("powers")
+    var high_sun: int=g.phone.rows.find_custom(func(row):return row.action=="noon")
+    check(high_sun>=0,"Noon on phone")
+    g.phone.cursor=high_sun
+    g.phone.choose()
+    check(g.coast.noon and not g.coast.night and g.clock_text().begins_with("12"),"Bright daylight")
+    var sun_axis: Vector3=g.coast.sunlight.global_basis.z
+    var glint: Vector3=g.coast._water_material.get_shader_parameter("key_light")
+    check(absf(rad_to_deg(asin(sun_axis.y))-48.)<.1 and sun_axis.dot(glint)>.999,"Match sky and sea to sun")
     g.switch_hour()
+    check(not g.coast.noon,"Night excludes daylight")
     check(g.coast.night and g.controls.options.night,"Night ambience")
     g.switch_rain()
     check(g.coast.raining and g.weather.visible and g.sound._rain,"Local rain enabled")
@@ -286,16 +296,20 @@ func run() -> void:
     await key(KEY_F2,true)
     await key(KEY_F2,false)
     check(g.photo.visible and g.photo.eye.current and not g.hud.visible,"Photo mode has its own camera")
+    var afloat: Transform3D=g.deck.global_transform
     await axis(JOY_AXIS_LEFT_Y,-1.)
     await frames(15)
     await axis(JOY_AXIS_LEFT_Y,0.)
     await tap(JOY_BUTTON_DPAD_RIGHT)
     check(still==g.player.position and pose==g.camera.global_transform,"Photo movement leaves the player still")
+    check(afloat==g.deck.global_transform,"No drifting ship while composing photo")
     check(g.photo.eye.position.distance_to(pose.origin)>.18 and g.photo.exposure>0.,"Travel and expose")
     await tap(JOY_BUTTON_Y)
     check(g.photo.eye.global_transform.is_equal_approx(pose) and g.photo.exposure==0.,"Restore framing")
     await tap(JOY_BUTTON_B)
     check(g.hud.visible and g.camera.current and not g.photo.visible,"Return from viewfinder")
+    await frames(3)
+    check(afloat!=g.deck.global_transform,"Ferry moves after leaving photo mode")
     g.phone.open("powers")
     var jump := -1
     for i in g.phone.rows.size():

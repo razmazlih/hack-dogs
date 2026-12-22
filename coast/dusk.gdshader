@@ -1,6 +1,8 @@
 shader_type sky;
-// Linear radiance at four different hours. The main sun in Evening Road is
+// Radiance at three times of day and under rain. The sun in Evening Road is
 // ten degrees above the horizon. Align its longitude to the direct key.
+uniform sampler2D daylight : filter_linear_mipmap, repeat_enable;
+uniform bool noon = false;
 uniform sampler2D harbour : filter_linear_mipmap, repeat_enable;
 uniform sampler2D incoming : filter_linear_mipmap, repeat_enable;
 uniform sampler2D nightfall : filter_linear_mipmap, repeat_enable;
@@ -26,7 +28,13 @@ void sky() {
     base += vec3(1.,.366,.063)*pow(sun,35.)*.34;
     base += vec3(1.4,.77,.35)*pow(sun,490.);
     base += vec3(9.,6.4,4.1)*smoothstep(.99996,.999984,sun);
-    if (after_hours) {
+    if (noon) {
+        // Panorama peak at u=.595 and 48 degrees elevation. Match the
+        // physical sun and the direction sampled by water highlights.
+        vec3 radiance=texture(daylight,vec2(.595+longitude,.5-angle/PI)).rgb;
+        base=min(radiance,vec3(22.))*vec3(1.23,1.35,1.52);
+        base+=vec3(.15,.17,.21)*edge;
+    } else if (after_hours) {
         float lunar_az = atan(-.512,.821)/(2.*PI);
         vec2 moon_uv = vec2(.60+azimuth-lunar_az,.5-(angle-.134)/PI);
         vec3 moon = min(vec3(45.),texture(nightfall,moon_uv).rgb);
@@ -34,7 +42,7 @@ void sky() {
         base += vec3(.08,.028,.014)*edge*edge;
     }
     if (raining) {
-        if (!after_hours) {
+        if (!after_hours && !noon) {
             // Clouds rolling in from the bay.
             vec3 low=texture(incoming,vec2(.601+longitude,.5-angle/PI)).rgb;
             base = min(low,vec3(4.3))*vec3(.64,.53,.49);

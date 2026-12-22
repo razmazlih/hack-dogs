@@ -55,6 +55,7 @@ func tick(elapsed: float) -> void:
 	_launch.basis = Basis(forward,Vector3.UP,forward.cross(Vector3.UP))*Basis(Vector3.RIGHT,roll)*Basis(Vector3.BACK,trim)
 	_launch.position.y = .057*sin(1.21*elapsed)+.028*cos(1.81*elapsed)
 	_foam.set_shader_parameter("phase",t)
+	_foam.set_shader_parameter("sea_time",elapsed)
 
 # Each transverse station gives longitudinal position, sheer, half-beam.
 func _hull() -> void:

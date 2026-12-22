@@ -36,6 +36,8 @@ func open() -> void:
     _time_left = 0.
     guides = true
     _reset()
+    game.coast.set_process(false)
+    game.footprints.set_process(false)
     game.hud.hide()
     eye.make_current()
     show()
@@ -51,6 +53,8 @@ func _reset() -> void:
 func close() -> void:
     if not visible: return
     hide()
+    game.coast.set_process(true)
+    game.footprints.set_process(true)
     game.hud.show()
     game.camera.make_current()
     game.commands.neutral()

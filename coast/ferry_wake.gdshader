@@ -5,6 +5,7 @@ uniform vec4 first;
 uniform vec4 third;
 uniform float rate;
 uniform float phase;
+uniform float sea_time = 0.0;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 
 varying vec2 water;
@@ -24,9 +25,9 @@ vec2 tangent(float t) {
 
 // Match the underlying swells at the wake vertices.
 float swell(vec2 p) {
-	float h = sin(dot(p,vec2(.615,-.19))-TIME*1.13)*.076;
-	h += sin(dot(p,vec2(.416,.253))-TIME*.926)*.059;
-	h += cos(dot(p,vec2(.353,.108))-TIME*.799)*.034;
+	float h = sin(dot(p,vec2(.615,-.19))-sea_time*1.13)*.076;
+	h += sin(dot(p,vec2(.416,.253))-sea_time*.926)*.059;
+	h += cos(dot(p,vec2(.353,.108))-sea_time*.799)*.034;
 	return h*(1.-smoothstep(68.,284.,-p.x-115.));
 }
 
@@ -38,7 +39,7 @@ void vertex() {
 	vec2 ahead = normalize(v);
 	vec2 starboard = vec2(-ahead.y,ahead.x);
 	throttle = smoothstep(1.3,7.5,rate*length(v));
-	float life = fract(TIME*1.94+UV.y);
+	float life = fract(sea_time*1.94+UV.y);
 	float dist = drop ? .48+3.04*abs(UV.x)+life*2.62 : min(0.,UV.y)+18.3;
 	float lateral = dist*.94/(1.+.21*dist)+dist*.065+lag*1.06;
 	lateral += .725*smoothstep(0.,1.32,dist)*(1.-smoothstep(2.,7.,dist));
@@ -57,7 +58,7 @@ void vertex() {
 		spray = 1.-life;
 	} else {
 		float d = abs(z)-lateral;
-		float ruffle = .74+.22*sin(TIME*6.+.34*dist+4.63*z-8.*lag)+.18*sin(TIME*3.6-dist*2.23+lag*16.);
+		float ruffle = .74+.22*sin(sea_time*6.+.34*dist+4.63*z-8.*lag)+.18*sin(sea_time*3.6-dist*2.23+lag*16.);
 		float bow = exp(-.057*(dist-3.8)*(dist-3.8));
 		float ridge = exp(-d*d/(.24+.07*lag));
 		float boils = exp(-.276*z*z)*smoothstep(15.,19.,dist+lag*7.);
@@ -87,9 +88,9 @@ float cells(vec2 p) {
 
 void fragment() {
 	float lag = max(0.,UV.y);
-	vec2 p = water+vec2(.218,-.08)*TIME;
+	vec2 p = water+vec2(.218,-.08)*sea_time;
 	float lumps = cells(p*.91);
-	float breakup = cells(p*3.18+vec2(-.18,.49)*TIME);
+	float breakup = cells(p*3.18+vec2(-.18,.49)*sea_time);
 	float bubbles = (texture(grain,p*.086).g-.5)*2.;
 	float foam = clamp(.5+(lumps-.5)*.91+(breakup-.5)*1.14+bubbles,.0,1.);
 	float width = .65+.16*lag;

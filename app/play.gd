@@ -165,7 +165,7 @@ func apply_settings() -> void:
     var settings := controls.options
     sound.levels(settings)
     camera.motion.enabled=settings.motion
-    coast.set_night(settings.night)
+    coast.set_night(settings.night,settings.noon)
     city.set_night(settings.night)
     coast.set_rain(settings.rain)
     weather.set_rain(settings.rain)
@@ -280,7 +280,15 @@ func toggle_show() -> void:
     notify("מופע הזיקוקים  ·  חוף גלים")
     mark_dirty()
 
+func switch_noon() -> void:
+    controls.options.noon = not coast.noon
+    controls.options.night = false
+    apply_settings()
+    sound.cue("power",-12.,1.21)
+    notify("נמל גלים  ·  שמש צהריים" if coast.noon else "נמל גלים  ·  שקיעה")
+
 func switch_hour() -> void:
+    controls.options.noon = false
     controls.options.night = not controls.options.night
     apply_settings()
     sound.cue("power",-12.,1.21)
@@ -306,7 +314,7 @@ func pilot_position() -> Vector3:
     return player.global_position
 
 func clock_text() -> String:
-    var minutes := (22 if coast.night else 19)*60+7+int(_play_time/60.)%46
+    var minutes := (22 if coast.night else (12 if coast.noon else 19))*60+7+int(_play_time/60.)%46
     return "%02d:%02d" % [floori(minutes/60.),minutes%60]
 
 func active_count() -> int:
