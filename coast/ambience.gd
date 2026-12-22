@@ -10,6 +10,8 @@ var _boats: Array[Node3D] = []
 var _flock := Node3D.new()
 var _elapsed := 0.0
 var _compat := false
+var night := false
+var _water_material: ShaderMaterial
 
 func build() -> void:
     name = "GoldenHour"
@@ -75,6 +77,8 @@ func build() -> void:
 
 func set_quality(quality: bool) -> void:
     var plus := RenderingServer.get_current_rendering_method() == "forward_plus"
+    if plus and OS.get_name() != "macOS":
+        get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
     environment.ssao_enabled = plus
     environment.ssil_enabled = plus and quality
     environment.ssr_enabled = plus and quality
@@ -82,6 +86,24 @@ func set_quality(quality: bool) -> void:
     if _compat:
         sunlight.directional_shadow_max_distance = 58.0
         sunlight.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+
+func set_night(on: bool) -> void:
+    if on == night:
+        return
+    night = on
+    environment.sky.sky_material.set_shader_parameter("after_hours",on)
+    _water_material.set_shader_parameter("after_hours",on)
+    sunlight.light_color = Color("9dbeff") if on else Color("ffcc97")
+    sunlight.light_energy = .68 if on else 2.15
+    sunlight.look_at(-Vector3(-.512,.375,-.821).normalized() if on else -SUN.normalized(),Vector3.UP)
+    environment.ambient_light_color = Color("adc4fe") if on else Color("ffdec5")
+    environment.ambient_light_sky_contribution = .69 if on else .84
+    environment.ambient_light_energy = .73 if on else .69
+    environment.fog_light_color = Color("6377af") if on else Color("f2c0a5")
+    environment.fog_light_energy = .54 if on else .81
+    environment.glow_intensity = .99 if on else .44
+    environment.glow_bloom = .065 if on else .025
+    environment.fog_density = .0039 if on else .0033
 
 func _noise(seed_value: int, frequency: float, size_px: int) -> NoiseTexture2D:
     var noise := FastNoiseLite.new()
@@ -106,6 +128,7 @@ func _make_water() -> void:
     ocean.mesh = plane
     ocean.position = Vector3(-345,-.62,0)
     var material := ShaderMaterial.new()
+    _water_material = material
     material.shader = TIDE
     material.set_shader_parameter("surface",_noise(902,.039,256))
     ocean.material_override = material

@@ -10,8 +10,12 @@ var _master := 1.
 var _music := 1.
 var _step := 0
 var _last_ring := -1000
+var _silent := false
 
 func build(at: Vector3, options: Dictionary) -> void:
+    # A headless export verifier may use a null driver without a mixing thread.
+    # Still load every resource to verify the pack and allow explicit audio QA.
+    _silent = AudioServer.get_driver_name()=="Dummy" and not OS.get_cmdline_user_args().has("--exercise-audio")
     for label in BEDS:
         var stream := load("res://audio/"+label+".ogg") as AudioStreamOggVorbis
         stream.loop = true
@@ -19,7 +23,7 @@ func build(at: Vector3, options: Dictionary) -> void:
         track.stream = stream
         track.volume_db = -65.
         add_child(track)
-        track.play()
+        if not _silent: track.play()
         _tracks[label] = track
     for label in FOLEY:
         var player := AudioStreamPlayer.new()
@@ -51,14 +55,17 @@ func _spatial(label: String, at: Vector3, loop: bool) -> AudioStreamPlayer3D:
     add_child(voice)
     if not loop:
         voice.finished.connect(voice.queue_free)
-    voice.play()
+    if not _silent:
+        voice.play()
+    elif not loop:
+        voice.queue_free()
     return voice
 
 func cue(label: String, volume := -10., pitch := 1.) -> void:
     var player: AudioStreamPlayer = _effects[label]
     player.volume_db = volume
     player.pitch_scale = pitch
-    player.play()
+    if not _silent: player.play()
 
 func step(running: bool) -> void:
     _step = (_step + 1) % 4

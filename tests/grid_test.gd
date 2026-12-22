@@ -56,6 +56,11 @@ func _run() -> void:
         grid.tick(1.0,Vector3.ZERO)
         verify(grid.modes.shutter==2, "Trigger %d" % j)
         grid.undo_last()
+    grid.condition = 4
+    grid.arm()
+    grid.activate("lamp",3)
+    grid.tick(1.,Vector3.ZERO)
+    verify(grid.modes.lamp==3 and grid.modes.shutter==2 and grid.timers.is_empty(),"Switch fires only once")
     grid.batch("freeze")
     verify(grid.modes.car == 1 and grid.modes.traffic==2, "Halt")
     grid.toggle_power()
@@ -75,5 +80,5 @@ func _run() -> void:
     verify(recovered.outcomes.size()==6 and recovered.chain.size()==3,"Persistent investigation + chain")
     for suffix in ["",".previous"]:
         DirAccess.remove_absolute(ProjectSettings.globalize_path(archive.file_path)+suffix)
-    print("GRID  |  30 biographies · 18 outcomes · 4 triggers · save recovery  |  errors = ",errors)
+    print("GRID  |  30 biographies · 18 outcomes · 5 triggers · save recovery  |  errors = ",errors)
     quit(1 if errors else 0)

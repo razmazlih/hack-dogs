@@ -17,7 +17,6 @@ var subtitle := ""
 var text := ""
 var note := ""
 var pending_key := ""
-var last_page := 0.
 var _repeat := .0
 var _held := 0
 var _side := 0
@@ -49,7 +48,6 @@ func _set_page(to: String, data, selection := 0, start := 0) -> void:
     arg = data
     cursor = selection
     first = start
-    last_page = game.elapsed
     pending_key = ""
     refresh()
 
@@ -111,6 +109,10 @@ func _guide() -> void:
         ["פתיחת הטלפון",rig.glyph("phone")],
         ["כניסה לרכב ויציאה",rig.glyph("use")],
         ["גז ובלם",triggers],
+        ["טורבו בנהיגה",rig.glyph("sprint")],
+        ["צופר בנהיגה",rig.glyph("focus")],
+        ["בלם יד",rig.glyph("jump")],
+        ["שיבוש הסיירת במרדף",rig.glyph("previous")],
         ["גובה רחפן",triggers if pad else "Space / Shift"],
         ["הפסקת שליטה מרחוק",rig.glyph("back")],
         ["התחלה וסיום מרדף",rig.glyph("chase")],
@@ -124,6 +126,7 @@ func _settings() -> void:
     subtitle = "שינויים נשמרים אוטומטית"
     var o: Dictionary = rig.options
     item("מצב תצוגה","איכות  ·  יעד 30" if o.quality else "ביצועים  ·  יעד 60","screen","setting","quality")
+    item("שעת היום","לילה" if o.night else "שקיעה","lamp","setting","night")
     item("מסך מלא",_bool(o.full_screen),"screen","setting","full_screen")
     item("רגישות מצלמה","%d%%" % roundi(o.sensitivity*100.),"focus","setting","sensitivity")
     item("היפוך מבט אנכי",_bool(o.invert),"swap","setting","invert")
@@ -164,6 +167,9 @@ func _device(id: String) -> void:
     elif dev.kind in ["camera","drone","car"]:
         var takeover := {"camera":"צפייה דרך המצלמה","drone":"הטסת רחפן","car":"נהיגה מרחוק"}
         item(takeover[dev.kind],"שליטה חיה","focus","control",id)
+        if dev.kind=="car":
+            item("הפעלת צופר","הסחת דעת","speaker","horn",id)
+            item("האצת טורבו","פרץ מהירות","pulse","boost",id)
     for i in grid.clues.size():
         if id == grid.clues[i].back():
             note = Cast.CASES[i].title+"   ·   ראיה בתיק"
@@ -196,6 +202,9 @@ func _chain() -> void:
     title = "שרשרת פעולות"
     subtitle = "%d פעולות   /   %d בהמתנה" % [grid.chain.size(),grid.timers.size()]
     text = "בזמן הסריקה אפשר להוסיף כל מטרה. מעבר ימינה ושמאלה מחליף את הפעולה בכל שלב. לחיצה על שלב מסירה אותו."
+    if grid.condition>=2 and not grid.chain.is_empty():
+        var source_name: String = grid.devices[grid.chain[0].id].name
+        text = "המקור הוא " + source_name + ". השלב הראשון משמש כמתג. פריצה אחת למקור תפעיל את שאר השלבים." if grid.condition==4 else "המקור הוא "+source_name+". השרשרת תופעל לידו לפי התנאי שנבחר."
     item("תנאי להפעלה",Grid.TRIGGERS[grid.condition],"timer","condition")
     item("הפעלת השרשרת",rig.glyph("trigger"),"play","run")
     if not grid.timers.is_empty() or not grid.scheduled.is_empty():
@@ -239,7 +248,10 @@ func refresh() -> void:
         "powers":
             title = "שליטה בעיר"
             subtitle = "חופשי   /   כל המערכות זמינות"
+            if game.chasing:
+                item("שיבוש המרדף","עצירת הסיירת","chase","scramble")
             item("החזרת החשמל" if grid.blackout else "הפסקת חשמל","כל הרובע","power","power")
+            item("חזרה לשקיעה" if game.coast.night else "אורות הלילה","שינוי שעת היום","lamp","hour")
             item("מסיבת רחוב","מוזיקה, ריקודים ואור","speaker","batch","festival")
             item("דממה בכבישים","עצירת התנועה","traffic","batch","freeze")
             item("דרך פתוחה","מחסומים, שערים ורמזורים","barrier","batch","open")
@@ -301,7 +313,7 @@ func adjust(direction: int) -> void:
                 "prompts": opt[key] = posmod(int(opt[key])+direction,3)
                 _: opt[key] = not opt[key]
             game.apply_settings()
-        "condition": grid.condition = posmod(grid.condition+direction,4)
+        "condition": grid.condition = posmod(grid.condition+direction,Grid.TRIGGERS.size())
         "remove":
             var step: Dictionary = grid.chain[key]
             step.mode = posmod(step.mode+direction,4)
@@ -367,12 +379,24 @@ func choose() -> void:
         "batch":
             grid.batch(value)
             close()
+        "hour":
+            game.switch_hour()
+            close()
         "power":
             grid.toggle_power()
             close()
         "undo":
             grid.undo_last()
             refresh()
+        "horn":
+            close()
+            game.horn(value)
+        "boost":
+            close()
+            game.boost(value)
+        "scramble":
+            close()
+            game.scramble()
         "chase":
             game.toggle_chase()
             close()
@@ -419,7 +443,7 @@ func handle(e: InputEvent) -> void:
                     close()
 
 func stick(dt: float) -> void:
-    if not pending_key.is_empty(): return
+    if not pending_key.is_empty() or rig.family=="keyboard": return
     var v: Vector2 = rig.motion()
     var dir := 0 if absf(v.y)<.46 else int(-signf(v.y))
     var x := 0 if absf(v.x)<.61 or dir!=0 else int(signf(v.x))

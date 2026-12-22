@@ -37,7 +37,7 @@ func survey(dt: float, cam: Camera3D, canvas: Vector2, scanning: bool, exclude: 
     if _refresh > 0 and not force:
         _try_scan(scanning,dt)
         return
-    _refresh = .033 if scanning else .079
+    _refresh = .025 if scanning else .054
     var middle := canvas*.5
     var scores := {}
     var source := cam.global_position
@@ -59,6 +59,11 @@ func survey(dt: float, cam: Camera3D, canvas: Vector2, scanning: bool, exclude: 
         if absf(delta.x)>half_width or absf(delta.y)>half_height: continue
         var score := delta.length()/canvas.y
         if not scanning and score>.308 and id!=grid.target: continue
+        if not scanning and id!=grid.target:
+            # Normal view respects solid walls. The scanner deliberately sees through them.
+            var ray := PhysicsRayQueryParameters3D.create(source,at-offset.normalized()*.33,1)
+            if not cam.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+                continue
         var priority := score+sqrt(far)*.0049
         if id==grid.target: priority-=.091
         if grid.devices[id].kind=="person":

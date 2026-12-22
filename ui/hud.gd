@@ -56,7 +56,8 @@ func _objectives() -> void:
         var r:=Rect2(x-305,36,305,81)
         box(r,DARK,13,Color(RED,.59))
         icon("chase",Vector2(x-34,76),34.,RED)
-        right("סיירת הנמל בעקבותיך",x-65,61,21,WHITE,bold)
+        var delay: float = game.fleet.disruption_remaining()
+        right(("שיבוש פעיל   ·   %.1f" % delay) if delay>0. else "סיירת הנמל בעקבותיך",x-65,61,21,WHITE,bold)
         right("הפסקת מרדף",x-65,91,17,SLATE)
         left("%02d:%02d" % [floori(time/60.),time%60],r.position.x+14,90,17,RED,number)
         pill(game.controls.glyph("chase"),x-217,91,INK_2,WHITE,14)
@@ -102,8 +103,10 @@ func _hint_bar() -> void:
     if game.mode!="foot":
         prompts=[["back","חזרה"],["scan","סריקה"],["hack","פריצה"]]
         if game.mode in ["car","drive"]:
-            var mph:=roundi(game.drive_speed*3.6)
-            right("%03d" % mph,x,y-83,56,WHITE,number,0,true)
+            prompts.append(["sprint","טורבו"])
+            prompts.append(["focus","צופר"])
+            var kmh:=roundi(game.drive_speed*3.6)
+            right("%03d" % kmh,x,y-83,56,WHITE,number,0,true)
             right("קמ״ש",x-108,y-74,17,MINT,bold,0,true)
         if game.mode=="drone":
             prompts.append(["Space / Shift" if c.family=="keyboard" else ("R2 / L2" if c.family=="sony" else "RT / LT"),"גובה"])
@@ -111,6 +114,8 @@ func _hint_bar() -> void:
         prompts=[["use","פרטים"],["link","לשרשרת"],["hack","החזקה לפעולות"],["← →","מטרה"]]
     elif game.close_car!="" and game.mode=="foot":
         prompts.append(["use","כניסה לרכב"])
+    if game.chasing and not game.commands.scanning:
+        prompts.append(["previous","שיבוש סיירת"])
     if not game.controls.options.hints: prompts=[]
     for key in prompts:
         var text: String = key[1]
@@ -146,8 +151,13 @@ func _radar() -> void:
     draw_circle(center,radius+6,Color(.015,.039,.062,.82),true,-1,true)
     circle(center,radius+5,Color(WHITE,.34),1.3)
     draw_circle(center,radius,Color(.041,.13,.166,.91))
-    for x in range(-168,-115,4):
-        _map_line(center,Vector2.RIGHT,(x-world.x)*k,4.1*k,Color("155366"),yaw,radius)
+    var shore := (world.x+116.)*k
+    if shore<radius-.05:
+        var half := acos(clampf(shore/radius,-1.,1.))
+        var ocean:=PackedVector2Array()
+        for i in 41:
+            ocean.append(center+Vector2.LEFT.rotated(yaw-half+2.*half*i/40.)*radius)
+        draw_colored_polygon(ocean,Color("155366"))
     for x in [-104,-88,-68,0,68,136]:
         _map_line(center,Vector2.RIGHT,(x-world.x)*k,(4.7 if x < -68 else 9.5)*k,Color("3f5960"),yaw,radius)
     for z in [-132,-66,0,66,132]:
@@ -171,6 +181,12 @@ func _radar() -> void:
             draw_rect(Rect2(dot-Vector2(2,3),Vector2(4,6)),Color(MINT,.76))
         else:
             draw_circle(dot,2.39,Color(WHITE,.83))
+    if game.chasing:
+        for patrol in game.fleet.pursuit_positions():
+            var off: Vector2 = (Vector2(patrol.x,patrol.z)-adjusted).rotated(yaw)*k
+            var dot := center+off.limit_length(radius-9.)
+            draw_circle(dot,4.5,RED,true,-1,true)
+            circle(dot,7.3,Color(RED,.68),1.33)
     var fan:=PackedVector2Array([center])
     for i in 15:
         fan.append(center+Vector2.UP.rotated(-.788+i*.1125)*radius)

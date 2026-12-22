@@ -5,6 +5,7 @@ shader_type sky;
 uniform vec3 sun_dir = vec3(-0.504, 0.173, -0.846);
 uniform sampler2D clouds : filter_linear_mipmap, repeat_enable;
 uniform bool linear_output = true;
+uniform bool after_hours = false;
 
 void sky() {
     vec3 ray = normalize(EYEDIR);
@@ -31,6 +32,20 @@ void sky() {
     float disk = smoothstep(.99985,.99991,toward_sun);
     base += disk*vec3(12.,9.,5.);
     base = mix(vec3(.149,.143,.18),base, smoothstep(-.26,.01,ray.y));
+    if (after_hours) {
+        float moon_axis = max(0.,dot(ray, normalize(vec3(-.512,.375,-.821))));
+        vec3 midnight = mix(vec3(.095,.065,.153),vec3(.008,.026,.086),smoothstep(-.016,.25,alt));
+        midnight = mix(midnight, vec3(.002,.006,.032),smoothstep(.17,.82,alt));
+        vec3 stars = floor(ray * 242.);
+        float seed = fract(sin(dot(stars,vec3(1.7,7.78,2.83))) * 43758.54);
+        float distance_from_core = length(fract(ray * 242.)-.5);
+        float glimmer = (1.-smoothstep(.055,.266,distance_from_core)) * step(.977,seed) * smoothstep(.08,.33,alt);
+        midnight += vec3(.62,.83,1.24)*glimmer;
+        midnight += vec3(.116,.224,.488)*pow(moon_axis,54.);
+        midnight += vec3(2.36,2.56,2.76)*smoothstep(.99971,.99981,moon_axis);
+        midnight = mix(midnight,vec3(.035,.052,.118)+.14*pow(moon_axis,24.),amount*.54);
+        base = mix(vec3(.009,.029,.064),midnight,smoothstep(-.18,.025,ray.y));
+    }
     if (!linear_output) {
         base = pow(base,vec3(.4545));
     }

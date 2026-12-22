@@ -28,7 +28,7 @@ const GROUPS := {
     "ring":{"person":1},
     "quiet":{"camera":3,"speaker":3,"lamp":1,"billboard":3}
 }
-const TRIGGERS := ["מייד","בעוד חמש שניות","כשאתקרב למקור","כשרכב יחלוף ליד המקור"]
+const TRIGGERS := ["מייד","בעוד חמש שניות","כשאתקרב למקור","כשרכב יחלוף ליד המקור","בפריצה הבאה למקור"]
 signal switched(id: String, mode: int)
 signal pulse(id: String)
 signal power_changed(blackout: bool)
@@ -150,6 +150,7 @@ func activate(id: String, mode: int, announce := true) -> void:
     pulse.emit(id)
     if announce:
         message.emit(devices[id].name + "  ·  " + ACTIONS[devices[id].kind][mode])
+    _trigger_on_hack(id)
     dirty.emit()
 
 func quick(id: String) -> void:
@@ -229,12 +230,23 @@ func arm() -> bool:
         message.emit("כדי להתחיל, הוסף פעולה לשרשרת")
         return false
     var steps := chain.duplicate(true)
+    if condition==4 and steps.size()<2:
+        message.emit("יש להוסיף יעד אחרי המקור")
+        return false
     if condition == 0:
         _launch(steps)
     else:
         timers.append({"condition":condition, "source":steps[0].id, "steps":steps, "when":_time+5.0})
         message.emit("השרשרת מוכנה  ·  " + TRIGGERS[condition])
     return true
+
+func _trigger_on_hack(id: String) -> void:
+    for i in range(timers.size()-1,-1,-1):
+        if timers[i].condition==4 and timers[i].source==id:
+            # Consume before applying the remaining steps. The source is the switch.
+            var steps: Array = timers.pop_at(i).steps
+            if steps.size()>1:
+                _launch(steps.slice(1))
 
 func _launch(steps: Array) -> void:
     var undo := {}
@@ -305,7 +317,7 @@ func restore(data: Dictionary) -> void:
     for step in data.get("chain",[]):
         if step is Dictionary and devices.has(step.get("id","")) and int(step.get("mode",-1)) in [0,1,2,3]:
             chain.append({"id":step.id,"mode":int(step.mode)})
-    condition = clampi(int(data.get("trigger",0)),0,3)
+    condition = clampi(int(data.get("trigger",0)),0,TRIGGERS.size()-1)
     if devices.has(data.get("target","")):
         target = str(data.target)
     blackout = bool(data.get("blackout",false))

@@ -41,7 +41,7 @@ func build(actor_type: Script) -> void:
         _people.append({"id":id, "body":parent,"actor":actor, "home":parent.position,
             "direction":_route(home), "sign":1 if i%2==0 else -1,
             "reach":8.+fmod(i*6.7,14.), "wait":float(i%5)*.82, "step":0.,
-            "shock":0., "rest":0., "looking":null, "unseen":0.0})
+            "shock":0., "looking":null, "unseen":0.0})
 
 func _route(home: Vector2) -> Vector3:
     if home.x < -75 or home.x in [-61.,-7.,7.,61.,75.,129.]:
@@ -122,7 +122,7 @@ func tick(dt: float, camera_position: Vector3, observer: Vector3) -> void:
                 if look.length_squared()>.001:
                     var offset := -Vector3(look.x,0,look.z).normalized()*.79*dt
                     var proposed := body.position + offset
-                    if proposed.distance_squared_to(p.home+p.direction*p.step)<.45:
+                    if proposed.distance_squared_to(p.home+p.direction*p.step)<.14:
                         body.position = proposed
         elif p.wait > 0:
             walking = false

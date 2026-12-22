@@ -3,7 +3,6 @@ extends SceneTree
 var g
 var checked := 0
 var problems := 0
-var completed := false
 
 func _init() -> void:
     if not OS.get_cmdline_user_args().has("--qa"):
@@ -118,6 +117,9 @@ func run() -> void:
     check(not g.commands.wheel_open,"Select on release")
     await tap(JOY_BUTTON_BACK)
     check(g.chasing and g.fleet.is_chasing(),"Optional pursuit")
+    check(g.fleet.pursuit_positions().size()==2,"Patrol and aircraft")
+    await tap(JOY_BUTTON_DPAD_LEFT)
+    check(g.fleet.disruption_remaining()>5.,"Disrupt the patrol from the gamepad")
     await tap(JOY_BUTTON_BACK)
     check(not g.chasing and not g.fleet.is_chasing(),"Instant pursuit cancellation")
     g.return_home()
@@ -141,8 +143,13 @@ func run() -> void:
     await frames(55)
     await axis(JOY_AXIS_TRIGGER_RIGHT,0.)
     check(g.pilot_position().distance_to(pos)>1.,"Throttle")
+    await tap(JOY_BUTTON_RIGHT_STICK)
+    check(g.fleet._cars[g.remote_id].horn_elapsed<.25,"Horn via R3")
+    await tap(JOY_BUTTON_LEFT_STICK)
+    check(g.fleet.boost_remaining(g.remote_id)>0.,"Turbo via L3")
     await tap(JOY_BUTTON_Y)
     check(g.mode=="foot" and g.player.visible,"Exit with body restored")
+    check(g.fleet.remember().has("car_00"),"Player parking recorded")
     var feet: Vector3=g.player.position
     g.take_control("drone_00",false)
     await frames(5)
@@ -159,6 +166,9 @@ func run() -> void:
     check(g.mode=="camera" and g.camera.position.distance_to(g.grid.locate(lens))<1.,"Security camera POV")
     g.grid.activate(lens,3)
     check(g.mode=="foot","Camera disabled while viewing")
+    g.switch_hour()
+    check(g.coast.night and g.controls.options.night,"Night ambience")
+    g.switch_hour()
     g.grid.toggle_power()
     check(g.grid.blackout,"Block-wide outage")
     g.grid.toggle_power()
@@ -196,8 +206,8 @@ func run() -> void:
     await frames(7)
     print("PLAY  |  %d controls, physical and story assertions  |  errors = %d" % [checked,problems])
     g.sound.silence()
-    await frames(18)
+    g.fleet.silence()
+    await frames(22)
     g.queue_free()
     await process_frame
-    completed=true
     quit(1 if problems else 0)

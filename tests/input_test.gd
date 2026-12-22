@@ -12,6 +12,13 @@ func check(value: bool, label: String) -> void:
         failures += 1
 
 func run() -> void:
+    var scale := preload("res://app/render_scale.gd").new()
+    check(scale.use_limits(500000,1000000),"MetalFX fixed point")
+    check(is_equal_approx(scale.scale_for(Vector2i(3456,2234),false),1200./2234.),"M3 Max performance")
+    check(is_equal_approx(scale.scale_for(Vector2i(3024,1964),true),1600./1964.),"M3 Max quality")
+    check(scale.scale_for(Vector2i(1600,900),false)==1.,"No oversampling small windows")
+    check(scale.scale_for(Vector2i(5120,2880),false)==.5,"Metal lower bound")
+    check(not scale.use_limits(0,0),"Unsupported temporal upscaler")
     var rig := Rig.new()
     rig.build({})
     check(Rig.family_from_name("DualSense Wireless Controller",0)=="sony","PS5")

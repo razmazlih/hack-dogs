@@ -56,6 +56,10 @@ func run() -> void:
                 game.release_control()
                 game.player.stand(Vector3(-68,.03,6))
                 game.camera.yaw=-1.386
+            "night":
+                game.switch_hour()
+            "sunset":
+                if game.coast.night: game.switch_hour()
             "evening":
                 game.grid.batch("festival")
             "blackout":
@@ -69,6 +73,8 @@ func run() -> void:
         if status!=OK:
             quit(1)
             return
+    game.sound.silence()
+    if game.fleet.has_method("silence"): game.fleet.silence()
     game.queue_free()
     await process_frame
     quit()

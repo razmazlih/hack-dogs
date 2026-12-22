@@ -49,13 +49,15 @@ var _dirty_at := -1.
 var _play_time := .0
 var _last_traffic_phase := -1
 var _restore_pos: Variant = null
+var _garage_pending: Dictionary = {}
 var _loading := true
 var _interactive := true
 var _window_mode := -1
 var _quality := -1
+var _resolution := preload("res://app/render_scale.gd").new()
 var _save_enabled := true
 var _signal_state := {}
-var _last_move := 0.
+var _last_move := -1001.
 var _closing := false
 
 func _ready() -> void:
@@ -105,6 +107,7 @@ func _ready() -> void:
     camera.follow(0.,player,false,false)
     Input.joy_connection_changed.connect(_controller_changed)
     if _interactive: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+    save_stamp = -1.
     _loading = false
     ready_to_play = true
     refresh_aim()
@@ -114,6 +117,8 @@ func _restore(data: Dictionary) -> void:
     grid.restore(data.get("grid",{}))
     var progress = data.get("progress",{})
     if not progress is Dictionary: return
+    if progress.get("parked",{}) is Dictionary:
+        _garage_pending = progress.get("parked",{})
     var pos = progress.get("feet",[])
     if pos is Array and pos.size()==3:
         _restore_pos=Vector3(float(pos[0]),float(pos[1]),float(pos[2]))
@@ -124,35 +129,20 @@ func _restore(data: Dictionary) -> void:
 func apply_settings() -> void:
     var settings := controls.options
     sound.levels(settings)
+    coast.set_night(settings.night)
+    fleet.set_night(settings.night)
     var quality := bool(settings.quality)
     if _quality!=int(quality):
         _quality=int(quality)
         coast.set_quality(quality)
         if _interactive: Engine.max_fps=30 if quality else 60
-        if OS.get_name()=="macOS" and RenderingServer.get_current_rendering_method()=="forward_plus":
-            var viewport := get_viewport()
-            var device := RenderingServer.get_rendering_device()
-            if device and device.get_device_name().contains("Apple") and device.limit_get(RenderingDevice.LIMIT_METALFX_TEMPORAL_SCALER_MIN_SCALE)>0.:
-                viewport.scaling_3d_mode=Viewport.SCALING_3D_MODE_METALFX_TEMPORAL
-            else:
-                viewport.scaling_3d_mode=Viewport.SCALING_3D_MODE_FSR2
-            _scale_screen()
-            if not viewport.size_changed.is_connected(_scale_screen):
-                viewport.size_changed.connect(_scale_screen)
+        if OS.get_name()=="macOS":
+            _resolution.configure(get_window(),quality)
     if _interactive and _window_mode!=int(settings.full_screen):
         _window_mode=int(settings.full_screen)
         if not _loading or settings.full_screen:
             DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if settings.full_screen else DisplayServer.WINDOW_MODE_WINDOWED)
     if not _loading: mark_dirty()
-
-func _scale_screen() -> void:
-    var max_width := 2560. if _quality==1 else 1920.
-    var viewport := get_viewport()
-    var width := get_window().size.x
-    var min_scale := .51
-    if viewport.scaling_3d_mode==Viewport.SCALING_3D_MODE_METALFX_TEMPORAL:
-        min_scale = maxf(min_scale,RenderingServer.get_rendering_device().limit_get(RenderingDevice.LIMIT_METALFX_TEMPORAL_SCALER_MIN_SCALE))
-    viewport.scaling_3d_scale = clampf(max_width/maxi(1,width),min_scale,1.)
 
 func _land() -> void:
     sound.step(true)
@@ -203,6 +193,12 @@ func return_home() -> void:
     notify("חזרה לשוק המפרץ")
     mark_dirty()
 
+func switch_hour() -> void:
+    controls.options.night = not controls.options.night
+    apply_settings()
+    sound.cue("power",-12.,1.21)
+    notify("נמל גלים  ·  אורות הלילה" if coast.night else "נמל גלים  ·  שקיעה")
+
 func area() -> String:
     return city.area_name(pilot_position())
 
@@ -212,7 +208,7 @@ func pilot_position() -> Vector3:
     return player.global_position
 
 func clock_text() -> String:
-    var minutes := 19*60+7+int(_play_time/60.)%46
+    var minutes := (22 if coast.night else 19)*60+7+int(_play_time/60.)%46
     return "%02d:%02d" % [floori(minutes/60.),minutes%60]
 
 func active_count() -> int:
@@ -272,6 +268,26 @@ func release_control() -> void:
     commands.neutral()
     sound.cue("toggle",-15.,.85)
     mark_dirty()
+
+func horn(id: String) -> void:
+    fleet.horn(id)
+    crowd.notice(grid.locate(id),14.)
+    controls.vibrate(.23,.1)
+    if controls.options.subtitles:
+        hud.caption("צופר רכב")
+
+func boost(id: String) -> void:
+    fleet.boost_car(id)
+    sound.cue("power",-12.,1.41)
+    controls.vibrate(.47,.18)
+    notify("האצת טורבו")
+
+func scramble() -> void:
+    if not chasing: return
+    fleet.disrupt_pursuit(6.)
+    sound.cue("scan",-9.,.67)
+    controls.vibrate(.48,.19)
+    notify("שידורי הסיירת שובשו לשש שניות")
 
 func toggle_chase() -> void:
     chasing=not chasing
@@ -362,7 +378,8 @@ func save_game(manual:=false) -> void:
     if not ready_to_play or not _save_enabled: return
     var p := player.last_floor()
     var ok := archive.write(grid.snapshot(),controls.options,{"feet":[p.x,p.y,p.z],
-        "yaw":camera.yaw if remote_id=="" else player.actor.rotation.y,"time":_play_time})
+        "yaw":camera.yaw if remote_id=="" else player.actor.rotation.y,"time":_play_time,
+        "parked":fleet.remember()})
     _dirty_at=-1.
     if ok:
         save_stamp=elapsed
@@ -376,6 +393,7 @@ func finish() -> void:
     save_game()
     ready_to_play = false
     sound.silence()
+    fleet.silence()
     Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
     # Allow the audio thread to finish its current buffer before releasing streams.
     await get_tree().create_timer(.12,true,false,true).timeout
@@ -383,6 +401,11 @@ func finish() -> void:
 
 func _physics_process(dt: float) -> void:
     if not ready_to_play: return
+    if not _garage_pending.is_empty():
+        fleet.restore(_garage_pending)
+        for id in fleet.remember():
+            grid.modes[id] = 0
+        _garage_pending = {}
     if _restore_pos!=null:
         player.safe_start(_restore_pos)
         _restore_pos=null
@@ -440,7 +463,7 @@ func _process(dt: float) -> void:
     if _dirty_at>0 and elapsed>_dirty_at:
         save_game()
     var singing: bool = grid.modes["person_00"]==0 and grid.outcomes.get("0",1)==1
-    sound.mix_frame(dt,camera.global_position,grid.blackout,singing,chasing,pursuit_distance,
+    sound.mix_frame(dt,camera.global_position,grid.blackout,singing,chasing,INF if fleet.disruption_remaining()>0. else pursuit_distance,
         mode in ["car","drive"],drive_speed,mode=="drone",phone.is_open())
     hud.queue_redraw()
     handset.queue_redraw()

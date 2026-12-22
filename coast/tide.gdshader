@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D surface : repeat_enable, filter_linear_mipmap;
+uniform bool after_hours = false;
 varying vec3 sea;
 varying float slope;
 
@@ -37,5 +38,6 @@ void fragment() {
     ROUGHNESS = .139 + a.r*.1 + foam*.45;
     SPECULAR = .79;
     METALLIC = .247;
-    EMISSION = vec3(1.,.447,.149)*glitter*1.33 + vec3(.085,.087,.117)*fresnel;
+    EMISSION = after_hours ? vec3(.134,.312,.593)*glitter + vec3(.012,.029,.058)*fresnel :
+        vec3(1.,.447,.149)*glitter*1.33 + vec3(.085,.087,.117)*fresnel;
 }

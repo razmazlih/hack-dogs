@@ -11,7 +11,6 @@ var wheel_target := ""
 var _hold := -1.
 var _cursor := Vector2.ZERO
 var _neutral := false
-var _cycle_cooldown := 0.
 
 func setup(g) -> void:
     game = g
@@ -90,6 +89,12 @@ func receive(e: InputEvent) -> void:
         game.phone.open()
     elif e.is_action_pressed("r_chase"):
         game.toggle_chase()
+    elif game.mode in ["car","drive"] and not scanning and e.is_action_pressed("r_sprint"):
+        game.boost(game.remote_id)
+    elif game.mode in ["car","drive"] and not scanning and e.is_action_pressed("r_focus"):
+        game.horn(game.remote_id)
+    elif game.chasing and not scanning and e.is_action_pressed("r_previous"):
+        game.scramble()
     elif e.is_action_pressed("r_scan"):
         _scan(not scanning if rig.options.toggle_scan else true)
     elif e.is_action_pressed("r_hack"):
