@@ -1,0 +1,104 @@
+extends Node3D
+## Distance-based stems occupy the scene, while music and interface clicks stay wide.
+const BEDS := ["waves","crowd","score","escape","siren","rotor","motor"]
+const FOLEY := ["sole0","sole1","sole2","sole3","power","alert","scan","blip","toggle","link","ring"]
+var _tracks := {}
+var _effects := {}
+var _party := {}
+var _singer: AudioStreamPlayer3D
+var _master := 1.
+var _music := 1.
+var _step := 0
+var _last_ring := -1000
+
+func build(at: Vector3, options: Dictionary) -> void:
+    for label in BEDS:
+        var stream := load("res://audio/"+label+".ogg") as AudioStreamOggVorbis
+        stream.loop = true
+        var track := AudioStreamPlayer.new()
+        track.stream = stream
+        track.volume_db = -65.
+        add_child(track)
+        track.play()
+        _tracks[label] = track
+    for label in FOLEY:
+        var player := AudioStreamPlayer.new()
+        player.stream = load("res://audio/"+label+".ogg")
+        player.max_polyphony = 3
+        add_child(player)
+        _effects[label] = player
+    _singer = _spatial("singer", at, true)
+    _singer.unit_size = 5.9
+    _singer.max_distance = 27.
+    levels(options)
+
+func levels(options: Dictionary) -> void:
+    _master = clampf(options.volume,0.,1.)
+    _music = clampf(options.music,0.,1.)
+    AudioServer.set_bus_volume_db(0,linear_to_db(maxf(.00001,_master)))
+    AudioServer.set_bus_mute(0,_master<.01)
+
+func _spatial(label: String, at: Vector3, loop: bool) -> AudioStreamPlayer3D:
+    var voice := AudioStreamPlayer3D.new()
+    voice.stream = load("res://audio/"+label+".ogg")
+    if loop:
+        voice.stream.loop = true
+    voice.volume_db = -10.
+    voice.unit_size = 5.
+    voice.max_distance = 37.
+    voice.max_db = -6.
+    voice.position = at
+    add_child(voice)
+    if not loop:
+        voice.finished.connect(voice.queue_free)
+    voice.play()
+    return voice
+
+func cue(label: String, volume := -10., pitch := 1.) -> void:
+    var player: AudioStreamPlayer = _effects[label]
+    player.volume_db = volume
+    player.pitch_scale = pitch
+    player.play()
+
+func step(running: bool) -> void:
+    _step = (_step + 1) % 4
+    cue("sole"+str(_step),-17. if running else -21.,randf_range(.92,1.09))
+
+func device(id: String, kind: String, mode: int, at: Vector3) -> void:
+    if kind == "speaker":
+        if _party.has(id):
+            _party[id].queue_free()
+            _party.erase(id)
+        if mode==1:
+            _party[id] = _spatial("party",at,true)
+        if mode==2:
+            _spatial("alert",at,false)
+    if kind=="person" and mode==1:
+        if Time.get_ticks_msec()-_last_ring>160:
+            _last_ring = Time.get_ticks_msec()
+            _spatial("ring",at,false)
+
+func _fade(label: String, db: float, weight: float) -> void:
+    var track: AudioStreamPlayer = _tracks[label]
+    track.volume_db = lerpf(track.volume_db,db,weight)
+
+func mix_frame(dt: float, listener: Vector3, city_silent: bool, singing: bool, chase: bool,
+        patrol_distance: float, driving: bool, vehicle_speed: float, drone: bool, quiet: bool) -> void:
+    var factor := 1.-exp(-dt*3.5)
+    var score_db := linear_to_db(maxf(.0001,_music))
+    var near_singer := singing and listener.distance_to(_singer.position)<18.
+    var coastal := clampf((-listener.x-18.)/97.,0.,1.)
+    var party_near := false
+    for party in _party.values():
+        party.volume_db = -72. if city_silent else score_db-10.
+        if listener.distance_to(party.position)<28. and not city_silent:
+            party_near = true
+    _singer.volume_db = (-7. + score_db) if singing and not party_near else -72.
+    _fade("score",(-63. if chase or party_near or near_singer else (-22. if quiet else -12.))+score_db,factor)
+    _fade("escape",(-9.+score_db if chase else -69.),factor)
+    _fade("waves",lerpf(-37.,-15.,coastal),factor)
+    _fade("crowd",-30. if city_silent else -22.,factor)
+    _fade("siren",(-20.-minf(40.,patrol_distance*.63)) if chase else -69.,factor)
+    _fade("rotor",-22. if drone else -70.,factor)
+    _fade("motor",-19.+minf(6.,vehicle_speed*.3) if driving else -70.,factor)
+    _tracks.motor.pitch_scale = .73+minf(1.75,vehicle_speed*.058)
