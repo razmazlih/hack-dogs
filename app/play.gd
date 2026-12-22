@@ -144,6 +144,7 @@ func apply_settings() -> void:
     var settings := controls.options
     sound.levels(settings)
     coast.set_night(settings.night)
+    city.set_night(settings.night)
     coast.set_rain(settings.rain)
     weather.set_rain(settings.rain)
     fleet.set_night(settings.night)

@@ -10,10 +10,18 @@ const Furniture = preload("res://world/street_furniture.gd")
 
 var devices: Array[Dictionary] = []
 var _network: Devices
+var _windows := ShaderMaterial.new()
 
 func build() -> void:
 	if _network: return
 	var geometry := Geometry.new(self)
+	_windows.shader=preload("res://world/shop_glass.gdshader")
+	for room in [["cafe","comfy_cafe"],["decor","decor_shop"],["gear","gear_store"],
+		["studio","artist_workshop"],["suite","hotel_room"],["lounge","reading_room"]]:
+		_windows.set_shader_parameter(room[0],load("res://art/interiors/%s_1k.hdr" % room[1]))
+	_windows.set_shader_parameter("grain",load("res://art/world/sand.webp"))
+	_windows.set_shader_parameter("facades",load("res://art/world/windows.webp"))
+	geometry.materials["window"]=_windows
 	_network = Devices.new(geometry)
 	Streets.new().build(geometry,_network)
 	Waterfront.new().build(geometry,_network)
@@ -28,6 +36,9 @@ func area_name(p: Vector3) -> String:
 
 func apply_device(id: String, mode: int) -> void:
 	_network.apply(id,mode)
+
+func set_night(on: bool) -> void:
+	_windows.set_shader_parameter("night",on)
 
 func set_blackout(on: bool) -> void:
 	_network.blackout(on)
