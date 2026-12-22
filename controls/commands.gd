@@ -145,6 +145,7 @@ func receive(e: InputEvent) -> void:
         scanner.cycle(-1)
     elif e is InputEventKey:
         match e.physical_keycode:
+            KEY_F2: game.photo.open()
             KEY_Z: game.grid.undo_last()
             KEY_M: game.phone.open("categories")
             KEY_H: game.phone.open("help")

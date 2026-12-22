@@ -220,6 +220,21 @@ func run() -> void:
     check(not g.phone.is_open() and g.grid.target=="person_01","Find the contact on the street")
     g.grid.undo_last()
     check(g.grid.modes.person_01==0,"Undo dialogue effect")
+    var still: Vector3 = g.player.position
+    var pose: Transform3D = g.camera.global_transform
+    await key(KEY_F2,true)
+    await key(KEY_F2,false)
+    check(g.photo.visible and g.photo.eye.current and not g.hud.visible,"Photo mode has its own camera")
+    await axis(JOY_AXIS_LEFT_Y,-1.)
+    await frames(15)
+    await axis(JOY_AXIS_LEFT_Y,0.)
+    await tap(JOY_BUTTON_DPAD_RIGHT)
+    check(still==g.player.position and pose==g.camera.global_transform,"Photo movement leaves the player still")
+    check(g.photo.eye.position.distance_to(pose.origin)>.18 and g.photo.exposure>0.,"Travel and expose")
+    await tap(JOY_BUTTON_Y)
+    check(g.photo.eye.global_transform.is_equal_approx(pose) and g.photo.exposure==0.,"Restore framing")
+    await tap(JOY_BUTTON_B)
+    check(g.hud.visible and g.camera.current and not g.photo.visible,"Return from viewfinder")
     for k in ["home","categories","help","settings","powers","mapping","chain","cases","pause"]:
         g.phone.open(k)
         check(g.phone.rows.size()>0,"Menu "+k)

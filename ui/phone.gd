@@ -256,6 +256,7 @@ func refresh() -> void:
             item("חזרה למשחק","","play","close")
             item("איך משחקים","מקלדת ושלט","help","help")
             item("הגדרות","תצוגה, שמע ושליטה","settings","settings")
+            item("מצב צילום","מצלמה חופשית","focus","photo")
             item("חזרה לשוק","נקודת מוצא בטוחה","pin","home_spawn")
             item("שמירה עכשיו","","case","save")
             item("שמירה ויציאה","","exit","quit")
@@ -352,6 +353,7 @@ func choose() -> void:
     match row.action:
         "close": close()
         "quit": game.finish()
+        "photo": game.photo.open()
         "save": game.save_game(true)
         "bind":
             pending_key = value

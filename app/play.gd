@@ -34,6 +34,7 @@ var sound := Mixer.new()
 var handset := Handset.new()
 var phone := Phone.new()
 var hud := HUD.new()
+var photo := preload("res://ui/photo.gd").new()
 var footprints := preload("res://world/footprints.gd").new()
 var story_lens := preload("res://app/story_lens.gd").new()
 var elapsed := 0.
@@ -120,6 +121,8 @@ func _ready() -> void:
     handset.setup(self)
     canvas.add_child(hud)
     hud.setup(self)
+    canvas.add_child(photo)
+    photo.setup(self)
     apply_settings()
     camera.follow(0.,player,false,false)
     Input.joy_connection_changed.connect(_controller_changed)
@@ -175,6 +178,7 @@ func _controller_changed(device: int, connected: bool) -> void:
         controls.set_pad(device)
         notify("שלט מחובר  ·  "+Input.get_joy_name(device))
     elif controls.last_pad==device:
+        if photo.visible: photo.close()
         controls.release()
         controls.family="keyboard"
         controls.last_pad=-1
@@ -189,6 +193,7 @@ func _notification(what: int) -> void:
     if what==NOTIFICATION_WM_CLOSE_REQUEST:
         finish()
     if what==NOTIFICATION_APPLICATION_FOCUS_OUT and _interactive:
+        if photo.visible: photo.close()
         controls.release()
         commands.neutral()
         if not phone.is_open(): phone.open("pause")
@@ -196,6 +201,9 @@ func _notification(what: int) -> void:
 
 func _input(e: InputEvent) -> void:
     if not ready_to_play: return
+    if photo.visible:
+        photo.handle(e)
+        return
     if story_lens.active() and not phone.is_open():
         if story_lens.skip_pressed(e):
             controls.observe(e)
@@ -444,6 +452,7 @@ func finish() -> void:
 
 func _physics_process(dt: float) -> void:
     if not ready_to_play: return
+    if photo.visible: return
     if not _garage_pending.is_empty():
         fleet.restore(_garage_pending)
         for id in fleet.remember():
@@ -505,6 +514,10 @@ func _physics_process(dt: float) -> void:
 
 func _process(dt: float) -> void:
     if not ready_to_play: return
+    if photo.visible:
+        photo.tick(dt)
+        weather.tick(0.,photo.eye.global_position)
+        return
     elapsed+=dt
     while not flash.is_empty() and elapsed-flash[0].at>1.2:
         flash.pop_front()

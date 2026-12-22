@@ -23,6 +23,7 @@ func run() -> void:
     for _i in frames: await process_frame
     print("Viewport ",root.get_visible_rect().size," initial aim ",game.scanner.aimed)
     for key in shots.split(","):
+        if game.photo.visible: game.photo.close()
         game.story_lens.stop()
         if game.phone.is_open(): game.phone.close()
         game.commands.cancel()
@@ -103,6 +104,13 @@ func run() -> void:
                 game.camera.yaw=1.68
                 game.camera.pitch=-.11
                 game.player.actor.rotation.y=game.camera.yaw
+            "photo","shutter":
+                game.photo.open()
+                if key=="shutter":
+                    game.photo.eye.fov=38.
+                    game.photo.focus=3.
+                    game.photo._aperture()
+                    game.photo.shutter()
             "coast":
                 game.release_control()
                 game.player.stand(Vector3(-88,.03,18))
@@ -127,6 +135,11 @@ func run() -> void:
                 game.grid.toggle_power()
         game.toast_until = -2.
         for _i in 3: await process_frame
+        if key=="shutter":
+            print("Saved ",game.photo.last_file)
+            if game.photo.last_file=="":
+                quit(1)
+                return
         var img:=root.get_texture().get_image()
         var path:=folder.path_join(key+".png")
         var status:=img.save_png(path)

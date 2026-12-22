@@ -102,7 +102,7 @@ func bind(action: String, e: InputEvent) -> bool:
     if not pad and not e is InputEventKey:
         return false
     var code := int(e.button_index if pad else e.physical_keycode)
-    if not pad and code in [KEY_ESCAPE,KEY_TAB,KEY_ENTER,KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_W,KEY_S,KEY_A,KEY_D,KEY_Z,KEY_M,0]:
+    if not pad and code in [KEY_ESCAPE,KEY_TAB,KEY_ENTER,KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_W,KEY_S,KEY_A,KEY_D,KEY_Z,KEY_M,KEY_F2,KEY_V,0]:
         return false
     if pad and (code<0 or code>=XBOX.size() or code in [JOY_BUTTON_START,JOY_BUTTON_GUIDE,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]):
         return false
