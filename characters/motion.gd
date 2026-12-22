@@ -45,6 +45,8 @@ var _turn := 0.0
 var _target_turn := 0.0
 var _device := -1
 var _mic := -1
+var _sling := -1
+var _swing := Vector3.ZERO
 var _singer := false
 var _lead := 1.0
 
@@ -62,6 +64,7 @@ func _init(skeleton: Skeleton3D, variant: int) -> void:
         _rotation.append(Quaternion.IDENTITY)
     _device = _rig.find_bone("Device")
     _mic = _rig.find_bone("Mic")
+    _sling = _rig.find_bone("Sling")
 
 
 func travel(local_dir: Vector2, yaw_speed: float) -> void:
@@ -118,6 +121,18 @@ func animate(delta: float, speed: float, state: String, phone: bool) -> void:
         _rig.set_bone_pose_rotation(_index[i], _rotation[i])
     if _mic >= 0:
         _rig.set_bone_pose_scale(_mic, Vector3.ONE * maxf(.001, 1.0 - smoothstep(.0, .36, _phone)))
+    if _sling >= 0:
+        # The webbing is secured over the right shoulder. Let the free lower
+        # end trail chest rotation, with a short rebound after each footfall.
+        var load := Vector3.ZERO
+        if state == "ground":
+            var jog := smoothstep(.15, 5.5, _speed)
+            var cycle := TAU * _phase
+            load.x = -jog * (1.1 + sin(cycle * 2.0 - 1.83) * 1.4)
+            load.y = jog * sin(cycle - .73) * 2.2
+            load.z = jog * (cos(cycle - 1.4) * 2.45 + _turn * 1.55)
+        _swing = _swing.lerp(load, 1.0 - exp(-delta * 18.0))
+        _rig.set_bone_pose_rotation(_sling, Quaternion.from_euler(_swing * DEG))
     if _device >= 0:
         _rig.set_bone_pose_scale(_device, Vector3.ONE * maxf(.001, smoothstep(.40, .84, _phone)))
 
