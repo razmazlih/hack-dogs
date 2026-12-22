@@ -204,6 +204,23 @@ def terrain():
     save("splash", spray)
 
 
+def harbour_show():
+    """Synthesize a low impact with a diffuse, decaying tail over the bay."""
+    local = np.random.default_rng(710553)
+    t = time(2.67)
+    def band(low, high):
+        raw = local.normal(0., 1., t.shape)
+        filtered=sosfilt(butter(3, (low, high), btype="bandpass", fs=RATE, output="sos"), raw)
+        return filtered / (np.std(filtered)+1e-7)
+    thud = (.34*band(39, 128)+.25*sine(51*t + .08*(1.-np.exp(-31*t)))) * np.exp(-t*5.1)
+    snap = (.32*band(510, 3400) + .36*band(147, 688)) * np.exp(-t*19)
+    tail = band(170, 1800)*.065*np.exp(-t*2.19)
+    sound = thud + snap + tail
+    for delay, weight in [(.149,.16),(.235,.134),(.426,.095),(.818,.063)]:
+        sound += np.roll(thud+snap, round(delay*RATE))*weight
+    save("harbour_show", sound, .91)
+
+
 def cab_doors():
     """Layer a sprung latch click over a damping door panel and body cavity."""
     local = np.random.default_rng(71521)
@@ -227,6 +244,7 @@ def cab_doors():
 
 if __name__ == "__main__":
     cab_doors()
+    harbour_show()
     terrain()
     rain()
     sounds()

@@ -34,6 +34,7 @@ CONTENT = {
     "app/remote.tscn.remap", "app/play.gdc", "app/control_room.gdc", "ui/control_room.gdc", "world/monitor.gdshader", "world/city.gdc", "ui/phone.gdc", "ui/photo.gdc",
     "controls/input_rig.gdc", "gameplay/signal_grid.gdc", "characters/actor.gdc",
     "world/weather.gdc", "world/avenues.gdc", "world/showcases.gdc", "world/workshops.gdc", "world/display_case.gdshader", "world/street_life.gdc", "gameplay/conversations.gdc",
+    "coast/light_show.gdc", "coast/light_show.gdshader", "audio/harbour_show.ogg.import",
     "coast/port.gdc", "coast/yacht.gdc", "coast/gulls.gdc", "world/beach_props.gdc", "coast/dusk.gdshader", "coast/tide.gdshader",
     "art/skies/evening_road_01_puresky_2k.hdr.import", "art/interiors/comfy_cafe_1k.hdr.import",
     "vehicles/traffic.gdc", "vehicles/cockpit.gdc", "art/vehicles/coupe.res", "art/vehicles/quadcopter.res",

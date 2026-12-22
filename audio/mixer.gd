@@ -67,6 +67,14 @@ func _spatial(label: String, at: Vector3, loop: bool) -> AudioStreamPlayer3D:
         voice.queue_free()
     return voice
 
+func harbour_boom(at: Vector3, rate: float) -> void:
+    if _silent or _closing: return
+    var echo := _spatial("harbour_show",at,false)
+    echo.unit_size=92.
+    echo.max_distance=416.
+    echo.volume_db=-6.
+    echo.pitch_scale=rate
+
 func cue(label: String, volume := -10., pitch := 1.) -> void:
     if _closing: return
     var player: AudioStreamPlayer = _effects[label]

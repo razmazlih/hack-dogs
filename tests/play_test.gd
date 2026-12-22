@@ -326,6 +326,22 @@ func run() -> void:
     g.return_home()
     await frames(5)
     check(not room.can_use(),"Room controls released at the market")
+    g.phone.open("powers")
+    var fireworks: int=g.phone.rows.find_custom(func(row):return row.action=="sky_show")
+    check(fireworks>=0,"Sky show trigger in city controls")
+    g.phone.cursor=fireworks
+    g.phone.choose()
+    await frames(52)
+    check(g.sky_show.active and g.coast.night and g.player.position.x< -109.,"Show at the beach")
+    check(g.sky_show.sounds==1,"Hear the opening burst")
+    g.phone.open("powers")
+    var paused_show: float=g.sky_show.elapsed
+    await frames(4)
+    check(paused_show==g.sky_show.elapsed,"Pause display when on the phone")
+    g.phone.cursor=fireworks
+    g.phone.choose()
+    check(not g.sky_show.active and not g.sky_show.visible,"End the show")
+    g.return_home()
     for i in range(30,42):
         var local_id: String = "person_%02d"%i
         g.phone.open("device",local_id)

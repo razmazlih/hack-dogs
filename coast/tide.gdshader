@@ -4,6 +4,10 @@ uniform sampler2D surface : repeat_enable, filter_linear_mipmap;
 uniform sampler2D local : repeat_enable, filter_linear_mipmap;
 uniform bool after_hours = false;
 uniform bool shower = false;
+uniform vec4 fire_a;
+uniform vec4 fire_b;
+uniform vec3 fire_color_a;
+uniform vec3 fire_color_b;
 varying vec3 sea;
 varying float slope;
 
@@ -31,6 +35,20 @@ vec2 disturbance(vec2 p, float level) {
     float h0 = textureLod(surface,p,level).r;
     return (vec2(textureLod(surface,p+step_uv,level).r,
                  textureLod(surface,p+step_uv.yx,level).r) - h0);
+}
+
+// Broaden the broken vertical reflection in choppy water. Each glint
+// follows both the actual offshore point and the current viewing direction.
+vec3 display_glint(vec4 light, vec3 tint, vec3 surface_ray, float crest) {
+    vec3 target=light.xyz-sea;
+    float dist=length(target);
+    vec3 ideal=normalize(target);
+    float width=1.-clamp(dot(normalize(surface_ray.xz),normalize(target.xz)),0.,1.);
+    float strip=exp(-107.*width);
+    float spread=clamp(dot(surface_ray,ideal),0.,1.);
+    float flicker=.087+.63*smoothstep(.34,.82,crest)+1.65*pow(spread,32.);
+    float attenuation=(1.-smoothstep(12.,254.,dist))*smoothstep(-.3,.083,surface_ray.y);
+    return tint*light.w*strip*flicker*attenuation;
 }
 
 void fragment() {
@@ -73,4 +91,10 @@ void fragment() {
     METALLIC = .24;
     EMISSION = after_hours ? vec3(.137,.288,.519)*glint + vec3(.009,.027,.048)*fresnel :
         vec3(1.,.514,.189)*glint + vec3(.126,.138,.159)*fresnel;
+    if (fire_a.w>.001) {
+        vec3 world_ray=mat3(INV_VIEW_MATRIX)*reflected;
+        vec3 glow=display_glint(fire_a,fire_color_a,world_ray,flecks.g);
+        if (fire_b.w>.001) glow+=display_glint(fire_b,fire_color_b,world_ray,flecks.g);
+        EMISSION+=glow;
+    }
 }

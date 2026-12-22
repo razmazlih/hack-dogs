@@ -38,6 +38,7 @@ var phone := Phone.new()
 var hud := HUD.new()
 var photo := preload("res://ui/photo.gd").new()
 var footprints := preload("res://world/footprints.gd").new()
+var sky_show := preload("res://coast/light_show.gd").new()
 var control_room := preload("res://app/control_room.gd").new()
 var story_lens := preload("res://app/story_lens.gd").new()
 var elapsed := 0.
@@ -79,6 +80,7 @@ func _ready() -> void:
     access.setup(self)
     add_child(coast)
     coast.build()
+    add_child(sky_show)
     add_child(city)
     city.build()
     add_child(weather)
@@ -243,6 +245,24 @@ func return_home() -> void:
     player.actor.rotation.y=0.
     camera.reset()
     notify("חזרה לשוק המפרץ")
+    mark_dirty()
+
+func toggle_show() -> void:
+    if sky_show.active:
+        sky_show.stop()
+        notify("מופע הזיקוקים הסתיים")
+        return
+    if remote_id!="": release_control()
+    if not coast.night: switch_hour()
+    commands.neutral()
+    player.safe_start(Vector3(-111.4,.07,3.1))
+    player.actor.rotation.y=PI*.5
+    camera.reset()
+    camera.yaw=PI*.5
+    camera.pitch=.257
+    camera.follow(0.,player,false,false)
+    sky_show.start(coast._water_material,sound)
+    notify("מופע הזיקוקים  ·  חוף גלים")
     mark_dirty()
 
 func switch_hour() -> void:
@@ -515,6 +535,7 @@ func _physics_process(dt: float) -> void:
     if commands.wheel_open:
         dt*=.18
     _play_time+=dt
+    sky_show.tick(dt,camera.global_position)
     footfalls.tick(dt)
     _traffic_phase()
     var stick := controls.motion()

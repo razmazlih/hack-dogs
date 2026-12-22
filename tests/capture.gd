@@ -157,6 +157,12 @@ func run() -> void:
                 game.release_control()
                 game.player.stand(Vector3(-88,.03,18))
                 game.camera.yaw=1.29
+            "fire1","fire2","fire3","fire4","fire5","fire6":
+                if not game.sky_show.active: game.toggle_show()
+                var clock: float = {"fire1":.821,"fire2":1.92,"fire3":2.71,"fire4":5.39,"fire5":9.06,"fire6":12.62}[key]
+                game.sky_show.elapsed=clock-.13
+                game.sky_show.tick(0.,game.camera.global_position)
+                print("Fireworks: ",game.player.position," count ",game.sky_show.multimesh.visible_instance_count)
             "garage","wall","den_signal","no_signal":
                 game.control_room.visit()
                 if key=="den_signal":
