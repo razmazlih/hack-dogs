@@ -25,6 +25,7 @@ func run() -> void:
     for _i in frames: await process_frame
     print("Viewport ",root.get_visible_rect().size," initial aim ",game.scanner.aimed)
     for key in shots.split(","):
+        if game.arrival.active(): game.arrival.stop()
         if game.photo.visible: game.photo.close()
         game.story_lens.stop()
         if game.phone.is_open(): game.phone.close()
@@ -38,6 +39,29 @@ func run() -> void:
             game.replay(index)
             game.story_lens.tick(1.7)
         match key:
+            "opening":
+                game.arrival.start()
+                for i in 27: await process_frame
+            "crossing":
+                game.release_control()
+                game.player.stand(Vector3(-61.,.03,10.66))
+                game.camera.yaw=.112
+                game.camera.pitch=-.071
+                game.player.actor.rotation.y=.112
+                var lane=game.crowd.crossings.route(25)
+                for i in 670:
+                    if lane.entering and absf(game.grid.locate("person_25").z)<1.: break
+                    await process_frame
+            "surf":
+                game.release_control()
+                game.player.stand(Vector3(-114.85,-.43,8.04))
+                game.camera.yaw=.49
+                game.camera.pitch=-.27
+                game.player.actor.rotation.y=game.camera.yaw
+                for i in 16: await process_frame
+                Input.action_press("r_north")
+                for i in 28: await process_frame
+                Input.action_release("r_north")
             "clean":
                 game.hud.visible=false
             "interface":
@@ -68,6 +92,14 @@ func run() -> void:
                 game.phone.open("chain")
             "car":
                 game.take_control("car_00",true)
+            "spray":
+                if not game.coast.raining: game.switch_rain()
+                if game.mode!="drive": game.take_control("car_00",true)
+                if game.camera.in_cabin: game.toggle_cabin()
+                for i in 4: await process_frame
+                Input.action_press("r_gas")
+                for i in 52: await process_frame
+                Input.action_release("r_gas")
             "cabin","cabin_left","exterior":
                 if game.mode!="drive": game.take_control("car_00",true)
                 if game.camera.in_cabin!=(key!="exterior"): game.toggle_cabin()
@@ -269,7 +301,13 @@ func run() -> void:
         var img:=root.get_texture().get_image()
         var path:=folder.path_join(key+".png")
         var status:=img.save_png(path)
-        print(path,"  ",img.get_size(),"  ",error_string(status))
+        var direct:=Viewport.RENDER_INFO_TYPE_VISIBLE
+        var shadow:=Viewport.RENDER_INFO_TYPE_SHADOW
+        var count:=Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME
+        var draws:=Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME
+        print(path,"  ",img.get_size(),"  ",error_string(status),
+            " · draws ",root.get_render_info(direct,draws),"/",root.get_render_info(shadow,draws),
+            " · primitives ",root.get_render_info(direct,count),"/",root.get_render_info(shadow,count))
         if status!=OK:
             quit(1)
             return
