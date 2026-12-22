@@ -176,8 +176,10 @@ func apply_settings() -> void:
         coast.set_quality(quality, native)
         fleet.set_live_mirror(quality)
         if _interactive: Engine.max_fps=30 if quality else 60
-        if OS.get_name()=="macOS" or native or get_window().use_taa:
+        if OS.get_name()=="macOS" or native:
             _resolution.configure(get_window(),quality,native)
+        elif get_window().use_taa:
+            get_window().use_taa=false
     if _interactive and _window_mode!=int(settings.full_screen):
         _window_mode=int(settings.full_screen)
         if not _loading or settings.full_screen:

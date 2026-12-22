@@ -27,12 +27,14 @@ func play() -> void:
     for i in 4: await process_frame
     var initial := root.size
     for profile in [2,0,1,2]:
+        print("Switch to ",profile," at ",Time.get_ticks_msec())
         game.controls.options.quality = profile != 0
         game.controls.options.native = profile == 2
         game.apply_settings()
         if profile==2: root.size = initial - Vector2i(16,9)
         else: root.size = initial
         for i in 5: await process_frame
+        print("Ready: ",profile," at ",Time.get_ticks_msec())
         check(root.use_taa==(profile==2),"Independent TAA for native resolution")
         check(game.coast.environment.ssr_enabled==(profile!=0),"Quality reflections")
         if profile==2:
