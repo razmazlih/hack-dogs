@@ -481,6 +481,10 @@ func finish() -> void:
     control_room.close()
     Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
     await sound.drain()
+    # Flush the detached camera textures before destroying their viewports.
+    if DisplayServer.get_name()!="headless":
+        await get_tree().process_frame
+        await get_tree().process_frame
     get_tree().quit()
 
 func _physics_process(dt: float) -> void:

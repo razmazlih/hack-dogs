@@ -167,6 +167,7 @@ func tick(delta: float, target: Vector3, controlled: String, move: Vector2, vert
 
 func silence() -> void:
 	_audio.silence()
+	_rear_view.close()
 
 
 func remember() -> Dictionary:

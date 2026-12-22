@@ -16,6 +16,8 @@ func run() -> void:
     game.grid.activate("person_00",1)
     game.take_control("car_00",true)
     game.horn("car_00")
+    game.toggle_cabin()
+    game.switch_rain()
     for i in 50: await physics_frame
     game.phone.open("pause")
     for i in game.phone.rows.size():

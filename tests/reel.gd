@@ -54,7 +54,12 @@ func _record() -> void:
             var out := contact_sheet.path_join("%04d.png"%frame)
             _check(img.save_png(out)==OK,"Capture failed")
             print(out,"  ",game.mode,"  ",game.pilot_position())
-    if DisplayServer.get_name()=="headless": await game.sound.drain()
+    if DisplayServer.get_name()=="headless":
+        game.ready_to_play=false
+        await game.sound.drain()
+        game.queue_free()
+        await process_frame
+    print("REEL  |  ",LENGTH," frames at ",FPS," fps · ", "interrupted" if failed else "OK")
     quit(1 if failed else 0)
 
 

@@ -11,6 +11,7 @@ var _music := 1.
 var _step := 0
 var _last_ring := -1000
 var _silent := false
+var _closing := false
 var _rain := false
 
 func build(at: Vector3, options: Dictionary) -> void:
@@ -67,6 +68,7 @@ func _spatial(label: String, at: Vector3, loop: bool) -> AudioStreamPlayer3D:
     return voice
 
 func cue(label: String, volume := -10., pitch := 1.) -> void:
+    if _closing: return
     var player: AudioStreamPlayer = _effects[label]
     player.volume_db = volume
     player.pitch_scale = pitch
@@ -81,6 +83,7 @@ func step(running: bool, surface: String = "") -> void:
         cue(surface,db+1.,randf_range(.88,1.14))
 
 func device(id: String, kind: String, mode: int, at: Vector3) -> void:
+    if _closing: return
     if kind == "speaker":
         if _party.has(id):
             _party[id].queue_free()
@@ -121,10 +124,10 @@ func mix_frame(dt: float, listener: Vector3, city_silent: bool, singing: bool, c
     _tracks.motor.pitch_scale = .73+minf(1.75,vehicle_speed*.058)
 
 func silence() -> void:
+    _closing=true
     for channel in get_children():
         if channel is AudioStreamPlayer or channel is AudioStreamPlayer3D:
             channel.stop()
-            channel.stream = null
 
 func drain() -> void:
     # A fixed-timestep simulation can advance 0.1 s in a few milliseconds.
@@ -135,3 +138,7 @@ func drain() -> void:
     while Time.get_ticks_msec()<end:
         if DisplayServer.get_name()=="headless": OS.delay_msec(4)
         await get_tree().process_frame
+    # Retain the resources while the driver is finishing its previous mix.
+    for channel in get_children():
+        if channel is AudioStreamPlayer or channel is AudioStreamPlayer3D:
+            channel.stream = null

@@ -137,7 +137,5 @@ func silence() -> void:
 	_muted = true
 	for voice in _engines:
 		voice.stop()
-		voice.stream = null
 	for voice in _shots:
 		voice.stop()
-		voice.stream = null

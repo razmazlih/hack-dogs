@@ -96,9 +96,13 @@ func _run() -> void:
     verify(cab._mirror.get_shader_parameter("live_feed") and view._sky==3,"Rain and night feed")
     game.release_control()
     verify(not cab._mirror.get_shader_parameter("live_feed"),"Close rear view on exit")
-    game.sound.silence()
-    game.fleet.silence()
-    game.queue_free()
-    await process_frame
+    # Close through the same path as the app, with a feed still attached.
+    game.take_control("car_00",true)
+    game.toggle_cabin()
+    for i in 4: await process_frame
+    verify(cab._mirror.get_shader_parameter("live_feed"),"Re-entered driver camera")
     print("REAR VIEW  |  errors = ",failures)
-    quit(1 if failures else 0)
+    if failures:
+        quit(1)
+    else:
+        game.finish()
