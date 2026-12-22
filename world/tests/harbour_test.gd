@@ -13,6 +13,7 @@ const STEP := 1.0/60.0
 class VisualStub:
 	extends Node3D
 	func setup(_index: int) -> void: pass
+	func travel(_direction: Vector2, _yaw_speed: float) -> void: pass
 	func animate(_dt: float, _speed: float, _state: String, _phone: bool) -> void: pass
 
 var city := City.new()

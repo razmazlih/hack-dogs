@@ -209,7 +209,7 @@ func finish() -> void:
 		group.visibility_range_end = batch[2]
 		if mat in ["shade", "glow", "sign", "lit_sign", "window", "mural", "paint"]:
 			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		elif mat in ["palm", "shrub"]:
+		elif mat in ["palm", "shrub", "laurel", "ivy"]:
 			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 		root.add_child(group)
 	_batches.clear()

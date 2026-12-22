@@ -18,6 +18,8 @@ var entries: Array[Dictionary] = []
 var _parts: Dictionary = {}
 var _lights: Array[Light3D] = []
 var _blackout := false
+var _night := false
+var _nominal: Array[float] = []
 
 func _init(builder: Geometry) -> void:
 	g = builder
@@ -115,8 +117,8 @@ func lamp(p: Vector3, yaw: float, tall := true) -> void:
 	light.omni_range = h+2.95
 	light.omni_attenuation = 1.16
 	light.distance_fade_enabled = true
-	light.distance_fade_begin = 19
-	light.distance_fade_length = 11
+	light.distance_fade_begin = 29
+	light.distance_fade_length = 18
 	state.entry.node.add_child(light)
 	state.light = light
 	g.pop()
@@ -250,6 +252,7 @@ func add_light(p: Vector3, energy: float, radius: float, color := WARM) -> void:
 	light.distance_fade_enabled = true
 	light.distance_fade_begin = 17
 	light.distance_fade_length = 14
+	_nominal.append(energy)
 	_lights.append(light)
 	g.root.add_child(light)
 
@@ -258,6 +261,14 @@ func apply(id: String, mode: int) -> void:
 	var state: Dictionary = _parts[id]
 	state.mode = clampi(mode,0,3)
 	_update(state,true)
+
+func light_after_dark(on: bool) -> void:
+	if on==_night: return
+	_night = on
+	for i in _lights.size():
+		_lights[i].light_energy = _nominal[i]*(3.8 if on else 1.0)
+	for state: Dictionary in _parts.values():
+		if state.entry.kind=="lamp": _update(state,false)
 
 func blackout(on: bool) -> void:
 	_blackout = on
@@ -280,7 +291,7 @@ func _update(state: Dictionary, move: bool) -> void:
 			var color: Color = [WARM,OFF,CYAN,RED][mode]
 			_light(lights[0],color)
 			state.light.light_color = color
-			state.light.light_energy = 1.3 if mode==0 else 3.0
+			state.light.light_energy = (1.42 if mode==0 else 3.0)*(4.21 if _night else 1.0)
 			state.light.visible = not _blackout and mode != 1
 		"billboard":
 			state.screen.set_shader_parameter("panel",float([state.tile,36,37,0][mode]))

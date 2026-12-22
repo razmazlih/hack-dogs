@@ -1,6 +1,7 @@
 extends RefCounted
 ## Mixed-use blocks with recessed storefronts, apartment balconies, service yards,
 ## workshops, roof boilers, exterior lifts and an unplayable distant skyline.
+const Facades = preload("res://world/facades.gd")
 const Geometry = preload("res://world/geometry.gd")
 const Devices = preload("res://world/devices.gd")
 const SAND := Color("d5c09d")
@@ -19,6 +20,7 @@ const HIGH_RISE := 1
 const WALKUP := 2
 const WORKSHOP := 3
 const HOTEL := 4
+var detail: Facades
 var g: Geometry
 var d: Devices
 var _recent_shops: Array[int] = []
@@ -26,6 +28,7 @@ var _recent_shops: Array[int] = []
 func build(builder: Geometry, devices: Devices) -> void:
 	g = builder
 	d = devices
+	detail = Facades.new(g,d)
 	g.rng.seed = 185107
 	for x in [-34,34,102]:
 		for z in [-99,-33,33,99]:
@@ -103,6 +106,7 @@ func _building(w: float, depth: float, floors: int, style: int, side: int) -> vo
 		g.push(Basis(Vector3.UP,yaw).z*offset,yaw)
 		var street := face==0 or (face==1 and side==1) or (face==3 and side==-1)
 		if style!=WORKSHOP: _shopfront(span,street,accent,face==0)
+		if style==WALKUP and street: detail.pipes(span,height)
 		if style==HIGH_RISE:
 			_tower(span,floors,street)
 		else:
@@ -148,7 +152,7 @@ func _shopfront(span: float, street: bool, accent: Color, main: bool) -> void:
 			g.face(Vector3(x,1.48,-.048),width,2.83,interior,"window")
 			for j in [-1,1]:
 				g.box(Vector3(x+width*j*.196,1.43,.042),Vector3(.079,2.83,.145),IRON,"alloy",Basis.IDENTITY,105)
-			g.box(Vector3(x,.196,.051),Vector3(width,.392,.162),accent,"timber")
+			detail.shop(x,width,accent,tile)
 			g.box(Vector3(x,2.87,.103),Vector3(width,.13,.245),accent,"timber")
 			g.box(Vector3(x,3.34,.112),Vector3(width,.874,.246),accent,"timber")
 			g.face(Vector3(x,3.34,.242),minf(width-.19,4.45),.82,tile,"lit_sign")
@@ -160,6 +164,7 @@ func _shopfront(span: float, street: bool, accent: Color, main: bool) -> void:
 					var ox: float = x+side*(width/2-.19)
 					g.rod(Vector3(ox,2.11,0),Vector3(ox,2.57,1.42),.049,IRON,"alloy",89)
 		else:
+			detail.shutters(x,width)
 			g.box(Vector3(x,1.83,.039),Vector3(width,3.66,.167),Color("9b968c"),"roller")
 			g.box(Vector3(x,3.44,.118),Vector3(width,.54,.222),IRON,"alloy")
 			g.box(Vector3(x,.24,.132),Vector3(width,.092,.071),IRON,"alloy")
@@ -203,8 +208,12 @@ func _apartments(span: float, floors: int, street: bool, style: int, wall: Color
 			var tile: int = g.pick([4,7,2,7,4,8,10]) if balcony else g.rng.randi_range(0,11)
 			g.face(Vector3(x,y,.027),width,h,tile,"window")
 			g.box(Vector3(x,y-h/2-.055,.082),Vector3(width+.18,.122,.275),CREAM,"cement",Basis.IDENTITY,132)
+			if street: detail.sill(x,y,width,h,balcony)
 			if balcony:
+				detail.balcony_detail(x,floor_y,step-.31,accent)
 				_balcony(x,floor_y,step-.31,wall,accent,balcony_type)
+			elif street and style==WALKUP and detail.rng.randf()<.36:
+				_ac(Vector3(x-width*.266,floor_y+.317,.014))
 			elif not street and g.rng.randf()<.32:
 				_ac(Vector3(x+.33,floor_y+.28,.0))
 		if hotel or balcony_type==1:

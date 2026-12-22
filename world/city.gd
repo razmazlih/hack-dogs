@@ -6,6 +6,7 @@ const Devices = preload("res://world/devices.gd")
 const Streets = preload("res://world/streets.gd")
 const Waterfront = preload("res://world/waterfront.gd")
 const Districts = preload("res://world/districts.gd")
+const Avenues = preload("res://world/avenues.gd")
 const Furniture = preload("res://world/street_furniture.gd")
 
 var devices: Array[Dictionary] = []
@@ -27,6 +28,7 @@ func build() -> void:
 	Waterfront.new().build(geometry,_network)
 	Districts.new().build(geometry,_network)
 	Furniture.new().build(geometry)
+	Avenues.new().build(geometry)
 	geometry.finish()
 	devices = _network.entries
 	_network.blackout(false)
@@ -39,6 +41,7 @@ func apply_device(id: String, mode: int) -> void:
 
 func set_night(on: bool) -> void:
 	_windows.set_shader_parameter("night",on)
+	_network.light_after_dark(on)
 
 func set_blackout(on: bool) -> void:
 	_network.blackout(on)

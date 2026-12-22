@@ -1,6 +1,6 @@
 # העיר נמל גלים
 
-השלטים, האיורים והמרקמים הבסיסיים בתיקייה הראשית נוצרו עבור המשחק. נוספו [חומרים מצולמים](../materials/README.md), [צילומי שמיים](../skies/README.md) ו[עלי צמחייה וחומרי שוק](market/SOURCES.md) ברישיון CC0. כל הקבצים נשמרים מקומית.
+השלטים, האיורים והמרקמים הבסיסיים בתיקייה הראשית נוצרו עבור המשחק. נוספו [חומרים מצולמים](../materials/README.md), [צילומי שמיים](../skies/README.md) [חללי פנים](../interiors/README.md) ו[עלי צמחייה וחומרי שוק](market/SOURCES.md) ברישיון CC0. כל הקבצים נשמרים מקומית.
 
 הכיתוב בשלטים נשמר כחלק מהתמונה. הגופנים Noto Sans Hebrew ו־Noto Serif Hebrew מופצים לפי [SIL Open Font License 1.1](https://openfontlicense.org/open-font-license-official-text/). לכיתוב הלועזי ולסימנים נוספים שימש [DejaVu Sans](https://dejavu-fonts.github.io/License.html). בתיקייה הזאת אין קובצי גופן.
 
@@ -19,6 +19,7 @@
 - [geometry.gd](../../world/geometry.gd) בונה גאומטריה, מקבץ מופעים לפי אזור ומרחק ומוסיף צורות התנגשות.
 - [waterfront.gd](../../world/waterfront.gd) בונה את השוק, הטיילת, החוף, המדרגות ומגדל השעון.
 - [districts.gd](../../world/districts.gd), [streets.gd](../../world/streets.gd) ו־[street_furniture.gd](../../world/street_furniture.gd) בונים את הרבעים, הכבישים וריהוט הרחוב.
+- [avenues.gd](../../world/avenues.gd) בונה את עצי הרחוב ותעלות הניקוז. [facades.gd](../../world/facades.gd) מוסיף דלתות, תריסים, מרזבים, צמחייה ותאורת חנויות. [shop_glass.gdshader](../../world/shop_glass.gdshader) מקרין פנורמות על חדרים מדומים מאחורי הזגוגיות לפי זווית המבט.
 - [devices.gd](../../world/devices.gd) מנהל את המצלמות, התאורה, השלטים, הרמקולים, הרמזורים, התריסים, המחסומים והמעליות. מזהה המכשיר נגזר מסוגו וממיקום נקודת ההפעלה. הזזה של נקודה קיימת משפיעה על הזיהוי בשמירות קודמות.
 
 ## שינויים בעיר בעקבות בחירות השחקן
