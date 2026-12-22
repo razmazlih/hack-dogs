@@ -213,7 +213,7 @@ static func _sling() -> ArrayMesh:
 	for j in 6:
 		var t := j/5.
 		for i in 7:
-			var u := i/6.
+			var u := 1.-i/6. # Keep the upper fabric face toward the sun.
 			var sag := sin(u*PI)*sin(t*PI)
 			var crease := .004*sin(t*22.+u*25.)+.003*sin(u*43.)
 			st.set_uv(Vector2(t*.292,.28*u))
