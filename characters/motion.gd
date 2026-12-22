@@ -65,6 +65,14 @@ var steering_angle := 0.0
 
 var _singer := false
 var _lead := 1.0
+const EYES := Vector3(0, 1.677, -.094)
+var _focus := Vector3.ZERO
+var _interest := 0.0
+var _contact := 0.0
+var _dwell := 1.0
+var _intent := Vector2.ZERO
+var _aim := Vector2.ZERO
+var _shoulder := 0.0
 
 
 func _init(skeleton: Skeleton3D, variant: int) -> void:
@@ -83,6 +91,7 @@ func _init(skeleton: Skeleton3D, variant: int) -> void:
     _sling = _rig.find_bone("Sling")
     _lid_l = _rig.find_bone("LidL")
     _lid_r = _rig.find_bone("LidR")
+    _dwell = 1.10 + .36 * sin(variant * 2.43)
     _blink_period = 3.82 + .72 * sin(variant * 1.14)
 
 
@@ -93,6 +102,96 @@ func travel(local_dir: Vector2, yaw_speed: float) -> void:
         if _speed < .25:
             _heading = local_dir
     _target_turn = clampf(yaw_speed * .32, -1.0, 1.0)
+
+
+func gaze(world_point: Vector3, weight: float) -> void:
+    if not world_point.is_finite() or not is_finite(weight):
+        _interest = 0.0
+        return
+    if _focus.distance_squared_to(world_point) > .49:
+        _contact = 0.0 # Start a fresh glance when attention switches between people.
+    _focus = world_point
+    _interest = clampf(weight, 0.0, 1.0)
+
+
+## Add only the part of the turn missing from this frame's authored pose.
+## Return pitch and yaw in degrees. Fade peripheral targets before they pass.
+func _glance(delta: float) -> Vector2:
+    var to_face := _rig.to_local(_focus) - EYES
+    var range_xz := Vector2(to_face.x, to_face.z).length()
+    var yaw := atan2(-to_face.x, -to_face.z) / DEG
+    var weight := _interest * smoothstep(.21, .55, range_xz) * (1.0 - smoothstep(56., 95., absf(yaw)))
+    weight *= 1.0 - smoothstep(1.65, 4.3, _speed)
+    if weight < .001:
+        _contact = 0.0
+        return Vector2.ZERO
+    _contact += delta
+    # Look up, acknowledge, then occasionally look away. Talkers stay engaged
+    # longer, while a working vendor soon returns attention to the counter.
+    var phase := fposmod(_contact, _blink_period + .47)
+    var hold := _dwell
+    if _state == "talk":
+        hold *= 1.38
+    elif _state == "serve":
+        hold *= .64
+    var release := smoothstep(hold, hold + .38, phase) * (1.0 - smoothstep(2.68, 3.18, phase))
+    var pitch := atan2(to_face.y, range_xz) / DEG
+    var target := Vector2(clampf(pitch, -18., 16.), clampf(yaw, -53., 53.))
+    target.x -= release * 6.0
+    target.y = lerpf(target.y, _lead * 9.0, release * .67)
+    var body := _rotation[HIPS] * _rotation[SPINE] * _rotation[CHEST]
+    var facing := (body * _rotation[NECK] * _rotation[HEAD]) * Vector3.FORWARD
+    var base := Vector2(asin(clampf(facing.y, -1., 1.)), atan2(-facing.x, -facing.z)) / DEG
+    weight *= smoothstep(.04, .14 * _dwell, _contact)
+    if _state == "serve":
+        weight *= .68 * (1.0 - release)
+    return (target - base) * weight
+
+
+func _attention(delta: float) -> void:
+    var desired := Vector2.ZERO
+    if _interest > 0.0 and _phone == 0.0:
+        desired = _glance(delta)
+    else:
+        _contact = 0.0
+    var turn := _target_turn if _state == "ground" and _phone == 0.0 else 0.0
+    if absf(turn) > .001:
+        # Lead with the head as a turn starts, before the torso banks.
+        desired.y += 15.0 * turn * (1.0 - smoothstep(.0, .25, _contact))
+    elif desired.is_zero_approx() and _aim.is_zero_approx() and _intent.is_zero_approx() and absf(_shoulder) < .01:
+        return
+    # Two damped stages soften changes of target. Cap angular speed even when
+    # the target switches from one extreme to the other in a single update.
+    var rate := 2.1 if absf(turn) > .15 and _contact == 0.0 else 1.0
+    _intent = _intent.lerp(desired, 1.0 - exp(-delta * 17. * rate))
+    _aim = _aim.move_toward(_aim.lerp(_intent, 1.0 - exp(-delta * 14. * rate)), 185. * delta)
+    _shoulder = lerpf(_shoulder, _aim.y * .16, 1.0 - exp(-delta * 7.))
+    var available := 1.0 - _phone * _phone
+    var follow := _shoulder * available if _state == "ground" else 0.0
+    var yaw := _aim.y * available - follow
+    var pitch := _aim.x * available
+    _rotation[CHEST] *= _angles(0, follow)
+    _rotation[NECK] *= _angles(pitch * .33, yaw * .39)
+    _rotation[HEAD] *= _angles(pitch * .67, yaw * .61, -yaw * .045)
+
+
+## Shift a shoulder, loosen the wrist and flex the fingers on one side.
+## Keep all motion above the hips so both planted soles stay fixed.
+func _settle(amount: float) -> void:
+    var phase := fposmod(_clock, 4.8 + _blink_period)
+    var stretch := amount * smoothstep(1.15, 1.68, phase) * (1.0 - smoothstep(2.06, 2.92, phase))
+    var glance := amount * smoothstep(4.0, 4.56, phase) * (1.0 - smoothstep(5.54, 6.34, phase))
+    if stretch > .0:
+        var arm := RIGHT_ARM if _lead > 0.0 else LEFT_ARM
+        var fingers := stretch * (1.0 + .34 * sin(phase * 9.0))
+        _rotation[CHEST] *= _angles(.85 * stretch, -1.9 * stretch * _lead, 1.45 * stretch * _lead)
+        _rotation[arm] *= _angles(-5.0 * stretch, 0, 2.7 * stretch * _lead)
+        _rotation[arm + 1] *= _angles(10.0 * stretch)
+        _rotation[arm + 2] *= _angles(-6.0 * fingers, 7.0 * _lead * stretch)
+        _rotation[arm + 3] *= _angles(0, 0, -16.0 * fingers * _lead)
+    if glance > .0:
+        _rotation[NECK] *= _angles(-1.4 * glance, 3.1 * glance * _lead)
+        _rotation[HEAD] *= _angles(-2.1 * glance, 5.9 * glance * _lead, -2.5 * glance * _lead)
 
 
 func animate(delta: float, speed: float, state: String, phone: bool) -> void:
@@ -123,6 +222,14 @@ func animate(delta: float, speed: float, state: String, phone: bool) -> void:
             _performance(state)
         _:
             _locomotion(delta)
+    if state == "ground" or state == "talk" or state == "serve":
+        _attention(delta)
+    else:
+        _intent = Vector2.ZERO
+        _aim = Vector2.ZERO
+        _contact = 0.0
+        _shoulder = 0.0
+    _interest = 0.0
     if _phone > 0.0 and state in ["ground", "talk", "react"]:
         _use_device()
     for i in 2:
@@ -257,7 +364,8 @@ func _locomotion(delta: float) -> void:
             -twist * .87 - hip_yaw * .35, sway * (2.4 + run) - 137.0 * weight_shift + lean * .35)
     _rotation[NECK] = _angles(1.0 + drive * 5.0, twist * .4, -lean * .36)
     _rotation[HEAD] = _angles(2.0 + drive * 5.0 + sprint * 4.0 * drive - .7 * breath - 22.0 * _phone,
-            twist * .40 + idle * (7.3 * sin(_clock * .69) - 1.5 * _lead) - _phone * 16.0, -sway * 2.0 - lean * .24)
+            twist * .40 + idle * (lerpf(2.2, 7.3, _phone) * sin(_clock * .69) - 1.5 * _lead) - _phone * 16.0,
+            -sway * 2.0 - lean * .24)
     _step(LEFT_LEG, fposmod(_phase + .5, 1.0), contact, span, moving, run, sprint)
     _step(RIGHT_LEG, _phase, contact, span, moving, run, sprint)
     for arm in [LEFT_ARM, RIGHT_ARM]:
@@ -272,6 +380,9 @@ func _locomotion(delta: float) -> void:
         _rotation[arm + 1] = _angles(bend, side * 4.0, -2.1 * side)
         _rotation[arm + 2] = _angles(-4.0 + 3.0 * wave, side * 3.0, side * 1.0)
         _rotation[arm + 3] = _angles(0, 0, -side * (5.0 + run * 26.0))
+
+    if idle > 0.0 and _phone < 1.0:
+        _settle(idle * (1.0 - _phone))
 
 
 func _step(leg: int, t: float, contact: float, span: float, moving: float,

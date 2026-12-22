@@ -23,6 +23,7 @@ var _outcomes := {}
 var _shadow: PlaneMesh
 var _time := 0.
 var _frame := 0
+var _last_glance := ""
 
 func build(actor_type: Script) -> void:
     _shadow = _make_shadow()
@@ -121,6 +122,40 @@ func notice(at: Vector3, radius := 9.) -> void:
             p.shock = 1.4+.6*absf(sin(at.x))
             p.looking = at
 
+## Exchange glances only with people in the same physical space. The camera can
+## peek around a corner, so scanner visibility alone cannot establish sight.
+func meet_eyes(visitor, preferred: String) -> String:
+    var origin: Vector3 = visitor.eye_position()
+    var forward: Vector3 = -visitor.global_basis.z
+    var best := 999.
+    var target := ""
+    var point := Vector3.ZERO
+    for p in _people:
+        var body: Node3D = p.body
+        if origin.distance_squared_to(body.position)>48.: continue
+        var eye: Vector3 = p.actor.eye_position()
+        var distance := origin.distance_to(eye)
+        if distance<.27 or distance>6.5: continue
+        var ray := (eye-origin)/distance
+        var score := distance + 2.2*(1.-ray.dot(forward))
+        if p.id==preferred: score-=1.48
+        if p.id==_last_glance: score-=.74
+        var watches := distance < 4.3 and ray.dot(p.actor.global_basis.z) > -.035
+        var noticed := score < best and ray.dot(forward) > .09
+        if not (watches or noticed): continue
+        var query := PhysicsRayQueryParameters3D.create(origin,eye,3)
+        if not get_world_3d().direct_space_state.intersect_ray(query).is_empty(): continue
+        if watches:
+            p.actor.gaze(origin,1.-smoothstep(2.1,4.3,distance))
+        if noticed:
+            point=eye
+            best=score
+            target=p.id
+    _last_glance=target
+    if target!="":
+        visitor.gaze(point,1.-smoothstep(3.1,6.5,origin.distance_to(point)))
+    return target
+
 func tick(dt: float, camera_position: Vector3, observer: Vector3) -> void:
     _time += dt
     _frame += 1
@@ -206,11 +241,14 @@ func tick(dt: float, camera_position: Vector3, observer: Vector3) -> void:
             var dodge := _pass_people(body,look)
             p.swerve = p.swerve.lerp(dodge,1.-exp(-5.2*dt))
             body.position = body.position.move_toward(dest+p.swerve,pace*dt*1.16)
+        var old_yaw: float = p.actor.rotation.y
         if look.length_squared()>.0005:
             p.actor.rotation.y = lerp_angle(p.actor.rotation.y,atan2(-look.x,-look.z),1.-exp(-7.*dt))
         p.unseen += dt
         var every := 1 if distance<846. else (3 if distance<4650. else 9)
         if draw and (_frame+i)%every==0:
+            var steer := angle_difference(old_yaw,p.actor.rotation.y)/maxf(dt,.001)
+            p.actor.travel(Vector2(0,1),steer)
             p.actor.animate(minf(.17,p.unseen),pace,pose,cell)
             p.unseen=0.
 

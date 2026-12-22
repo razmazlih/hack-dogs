@@ -30,9 +30,12 @@ After importing the project, run the following from its root.
 ```sh
 godot --headless --script res://characters/tests/pose_test.gd
 godot --headless --fixed-fps 60 --script res://characters/tests/mantle_test.gd
+godot --headless --script res://characters/tests/gaze_test.gd
 ```
 
 The pose test checks the skeleton, skin weights and pose transforms for every character. It also measures the courier’s skinned soles against the ground over idle, walking, running and sprinting cycles. It checks turn lean and measures the velocity of planted ankles while walking backward, sideways and diagonally. It covers sling motion and the singer’s blink timing. The mantle test checks hand and foot placement on ledges of different heights.
+
+The gaze test checks the rate and range of head turns at 8, 24, 60 and 120 Hz. Street encounters use [crowd.gd](../../gameplay/crowd.gd) to test sight lines at eye height. The rig carries the gaze with the head, neck and shoulders. It has no independent eye rotation.
 
 ## Skin and hair
 

@@ -6,7 +6,11 @@ const Residents := preload("res://gameplay/residents.gd")
 class StandIn:
     extends Node3D
     var state := ""
+    var glances := 0
     func setup(_id: int) -> void: pass
+    func eye_position() -> Vector3: return global_position+Vector3.UP*1.65
+    func gaze(_at: Vector3, _weight: float) -> void: glances+=1
+    func travel(_direction: Vector2, _yaw_speed: float) -> void: pass
     func animate(_dt: float, _speed: float, pose: String, _phone: bool) -> void:
         state = pose
 
@@ -36,6 +40,30 @@ func _run() -> void:
     probe.collision_mask=1
     var state := root.world_3d.direct_space_state
     _check(people.devices.size()==Residents.PEOPLE.size(),"Every resident is registered")
+    var visitor := StandIn.new()
+    root.add_child(visitor)
+    var seller = people._people[31].actor
+    visitor.global_position = seller.global_position+Vector3.LEFT*2.6
+    visitor.rotation.y = -PI*.5
+    _check(people.meet_eyes(visitor, "person_31")=="person_31" and seller.glances==1,
+        "Baker and shopper notice each other")
+    visitor.rotation.y = PI*.5
+    _check(people.meet_eyes(visitor,"person_31")!="person_31", "No backward look")
+    visitor.rotation.y=-PI*.5
+    var screen := StaticBody3D.new()
+    var panel := CollisionShape3D.new()
+    panel.shape=BoxShape3D.new()
+    panel.shape.size=Vector3(.12,2.8,1.86)
+    screen.add_child(panel)
+    root.add_child(screen)
+    screen.position=visitor.position+Vector3(1.,1.41,0.)
+    var looks: int=seller.glances
+    await physics_frame
+    _check(people.meet_eyes(visitor,"person_31")!="person_31" and seller.glances==looks,
+        "Sight line blocked by wall")
+    screen.queue_free()
+    visitor.queue_free()
+    await physics_frame
     var working := {}
     var traveled := {}
     for step in 1200:

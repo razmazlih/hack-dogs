@@ -513,6 +513,8 @@ func _physics_process(dt: float) -> void:
     fleet.tick(dt,pilot_position(),remote_id,movement,up,brake)
     if not commands.wheel_open:
         camera.turn(dt,controls.camera_delta(dt))
+    if mode=="foot" and not commands.scanning and not commands.wheel_open:
+        crowd.meet_eyes(player.actor,scanner.aimed)
     if not player.driving:
         var sprint := commands.run_latched or Input.is_action_pressed("r_sprint")
         player.step(dt,stick if remote_id=="" else Vector2.ZERO,camera.yaw,sprint,

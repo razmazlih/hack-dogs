@@ -74,6 +74,16 @@ func setup(variant: int) -> void:
     animate(0.0, 0.0, "ground", false)
 
 
+## A stable eye-height target for other characters. Ignore the bob of a stride.
+func eye_position() -> Vector3:
+    return to_global(Motion.EYES * _size)
+
+
+## Optional, before each animate(). Omit to release the glance smoothly.
+func gaze(world_point: Vector3, weight := 1.0) -> void:
+    _motion.gaze(world_point, weight)
+
+
 ## All ledge points are in actor space. +Z is the outward wall normal.
 func mantle(t: float, start: Vector3, edge: Vector3, landing: Vector3,
         normal: Vector3, grip_offset: Vector3) -> void:
