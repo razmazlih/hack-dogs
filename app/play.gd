@@ -30,6 +30,7 @@ var archive := Archive.new()
 var scanner := Scanner.new(grid)
 var player := Walker.new()
 var camera := Lens.new()
+var arrival := preload("res://app/arrival.gd").new()
 var access := preload("res://controls/car_access.gd").new()
 var controls := Controls.new()
 var commands := Commands.new()
@@ -99,6 +100,8 @@ func _ready() -> void:
     player.build(Actor.new())
     add_child(camera)
     camera.configure()
+    add_child(arrival)
+    arrival.setup(camera)
     var anchors: Array = []
     for i in Grid.Residents.CASES.size():
         anchors.append(crowd.devices[i*5].node.global_position)
@@ -145,6 +148,8 @@ func _ready() -> void:
     _loading = false
     ready_to_play = true
     refresh_aim()
+    if _interactive and data.is_empty() and controls.options.motion:
+        arrival.start()
     print("REMOTE | %d linked · %d people · %d cases" % [grid.devices.size(),crowd.devices.size(),grid.clues.size()])
 
 func _restore(data: Dictionary) -> void:
@@ -232,6 +237,13 @@ func _notification(what: int) -> void:
 
 func _input(e: InputEvent) -> void:
     if not ready_to_play: return
+    if arrival.active():
+        if not arrival.skip_pressed(e): return
+        arrival.stop()
+        controls.observe(e)
+        # Space, confirm and clicks skip without also jumping or firing a hack.
+        if e is InputEventMouseButton or e.is_action_pressed("r_jump") or e.is_action_pressed("ui_accept"):
+            return
     if photo.visible:
         photo.handle(e)
         return
@@ -244,6 +256,7 @@ func _input(e: InputEvent) -> void:
     commands.receive(e)
 
 func ui_focus(open: bool) -> void:
+    if open: arrival.stop()
     commands.neutral()
     if _interactive: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
     if open:
@@ -586,7 +599,7 @@ func _physics_process(dt: float) -> void:
     sky_show.tick(dt,camera.global_position)
     footfalls.tick(dt)
     _traffic_phase()
-    var stick := controls.motion()
+    var stick := Vector2.ZERO if arrival.active() else controls.motion()
     var car := mode in ["car","drive"]
     var movement := Vector2(stick.x,commands.driving_pedals()) if car else stick
     var up := 0.
@@ -602,7 +615,7 @@ func _physics_process(dt: float) -> void:
     _simulate(dt,stick)
 
 func _navigate(dt: float, stick: Vector2) -> void:
-    if not commands.wheel_open:
+    if not commands.wheel_open and not arrival.active():
         camera.turn(dt,controls.camera_delta(dt))
     if mode=="foot" and not commands.scanning and not commands.wheel_open:
         crowd.meet_eyes(player.actor,scanner.aimed)
@@ -629,8 +642,9 @@ func _simulate(dt: float, stick: Vector2) -> void:
         chase_duration+=dt
         pursuit_distance=fleet.closest_pursuer(road_target())
     grid.tick(dt,pos)
-    crowd.tick(dt,camera.global_position,pos)
-    street_life.tick(dt,pos,camera.global_position)
+    var eye := arrival.global_position if arrival.active() else camera.global_position
+    crowd.tick(dt,eye,pos)
+    street_life.tick(dt,pos,eye)
     if stick.length_squared()>.04: _last_move=elapsed
     if _last_move>save_stamp and elapsed-save_stamp>18.:
         mark_dirty()
@@ -646,7 +660,9 @@ func _process(dt: float) -> void:
     elapsed+=dt
     while not flash.is_empty() and elapsed-flash[0].at>1.2:
         flash.pop_front()
-    if phone.is_open():
+    if arrival.active():
+        arrival.tick(dt)
+    elif phone.is_open():
         phone.stick(dt)
     elif story_lens.active():
         story_lens.tick(dt)
@@ -657,9 +673,10 @@ func _process(dt: float) -> void:
             scanner.survey(dt,camera,get_viewport().get_visible_rect().size,commands.scanning,remote_id)
     if _dirty_at>0 and elapsed>_dirty_at:
         save_game()
-    control_room.tick(dt,story_lens if story_lens.active() else camera,phone.is_open())
+    var eye: Camera3D=arrival if arrival.active() else (story_lens if story_lens.active() else camera)
+    control_room.tick(dt,eye,phone.is_open())
     var singing: bool = grid.modes["person_00"]==0
-    var listening_at := story_lens.global_position if story_lens.active() else camera.global_position
+    var listening_at := eye.global_position
     weather.tick(dt,listening_at,camera.in_cabin and not story_lens.active())
     sound.mix_frame(dt,listening_at,grid.blackout,singing,chasing,INF if fleet.disruption_remaining()>0. else pursuit_distance,
         mode in ["car","drive"],drive_speed,mode=="drone",phone.is_open())

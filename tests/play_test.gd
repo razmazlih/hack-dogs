@@ -70,6 +70,14 @@ func run() -> void:
     check(g.grid.by_kind.person.size()==42 and g.grid.by_kind.car.size()==42, "Cast and vehicles")
     check(g.scanner.aimed=="person_00","Opening selection · "+g.scanner.aimed)
     check(g.player.is_on_floor() and g.player.position.distance_to(g.player.START)<.25,"Spawn on ground")
+    check(g.camera.current and not g.arrival.active(),"QA starts on foot")
+    g.arrival.start()
+    await frames(21)
+    check(g.arrival.active() and g.arrival.progress>0. and g.arrival.global_position.distance_to(g.camera.global_position)>12.,
+        "Arrival starts over the live harbour")
+    await tap(JOY_BUTTON_A)
+    await frames(3)
+    check(g.camera.current and not g.arrival.active() and g.player.is_on_floor(),"Confirm skips without jumping")
     for i in g.grid.clues.size():
         for id in g.grid.clues[i]:
             check(g.grid.devices.has(id),"Missing clue in world")

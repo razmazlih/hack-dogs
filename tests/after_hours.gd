@@ -1,16 +1,48 @@
 extends "reel.gd"
-## From the commuter ferry to a night in the port. The opening camera is a
-## tracking shot. After it, use the player's own camera, animations and input.
+## The real opening, a tracking shot of the ferry, then the player's deck
+## camera, wet market, drive, control room and fireworks. One continuous world.
 var bay: Camera3D
+const OPENING := 6*FPS
+# At the following boarding request a southbound hatchback is passing the door.
+const DECK := 2*FPS
 
-func _duration() -> int: return 27*FPS
+func _duration() -> int: return OPENING+DECK+27*FPS
 func _keys() -> Array:
-    return [2,32,59,68,94,124,139,160,181,191,199,207,214,223,240,272,295,
-        323,350,371,395,415,446,470,498,516,543,567,596,619,637]
+    var result := [2,20,42,61,80,92,101,109,117,129,137,143,205,220,238,250]
+    for key in [2,32,59,68,94,124,139,160,181,191,199,207,214,223,240,272,295,
+        323,350,371,395,415,446,470,498,516,543,567,596,619,637]:
+        result.append(key+OPENING+(DECK if key>=60 else 0))
+    return result
 
 func _direct(frame: int) -> void:
     if frame==0:
         game.controls.options.prompts=2
+        game.arrival.start()
+    if frame<OPENING: return
+    if frame==OPENING:
+        _check(not game.arrival.active() and game.camera.current,"Arrival did not release the camera")
+        game.switch_noon()
+    var aboard := frame-OPENING-60
+    if aboard<0:
+        _port(frame-OPENING)
+        return
+    if aboard==0:
+        game.take_control(game.deck.ID,false)
+        game.camera.make_current()
+        bay.queue_free()
+        game.hud.show()
+        game.toast_until=-2.
+    if aboard<DECK:
+        _axis(JOY_AXIS_RIGHT_X,-.28*sin(PI*aboard/DECK))
+        return
+    if aboard==DECK:
+        _check(game.mode=="camera" and game.remote_id==game.deck.ID,"Deck feed unavailable")
+        _axis(JOY_AXIS_RIGHT_X,0.)
+        game.release_control()
+    _port(frame-OPENING-DECK)
+
+func _port(frame: int) -> void:
+    if frame==0:
         game.coast._elapsed=3.58
         game.coast._ferry.tick(game.coast._elapsed)
         bay=Camera3D.new()
@@ -27,9 +59,6 @@ func _direct(frame: int) -> void:
         return
     match frame:
         60:
-            game.camera.make_current()
-            bay.queue_free()
-            game.hud.show()
             game.switch_rain()
             game.player.stand(Vector3(-87.24,.027,23.95))
             game.camera.yaw=-.205
@@ -49,9 +78,14 @@ func _direct(frame: int) -> void:
             game.camera.follow(0.,game.player,false,false)
             game.toast_until=-2.
         139:
+            var coupe=game.grid.devices.car_00.node
+            _check(not game.access.Motion.clear(coupe) and game.access.Motion.clear(coupe,false),
+                "Expected traffic beside the driver door")
             _tap(JOY_BUTTON_Y)
         148:
             _check(game.access.active(),"Driver's door approach not active")
+        199:
+            _check(game.access.phase==game.access.Phase.ENTER,"No door swing after passing traffic")
         224:
             _check(game.mode=="drive" and game.remote_id=="car_00","Not seated in coupe")
         229:

@@ -31,7 +31,7 @@ NOTICES = {
     "ui/fonts/SpaceGrotesk-OFL.txt", "ui/fonts/Symbols-license.txt",
 }
 CONTENT = {
-    "app/remote.tscn.remap", "app/play.gdc", "app/control_room.gdc", "ui/control_room.gdc", "world/monitor.gdshader", "world/city.gdc", "ui/phone.gdc", "ui/photo.gdc",
+    "app/remote.tscn.remap", "app/play.gdc", "app/arrival.gdc", "app/control_room.gdc", "ui/control_room.gdc", "world/monitor.gdshader", "world/city.gdc", "ui/phone.gdc", "ui/photo.gdc",
     "controls/input_rig.gdc", "gameplay/signal_grid.gdc", "characters/actor.gdc",
     "world/weather.gdc", "world/avenues.gdc", "world/showcases.gdc", "world/workshops.gdc", "world/display_case.gdshader", "world/street_life.gdc", "gameplay/conversations.gdc",
     "coast/ferry.gdc", "coast/deck_camera.gdc", "controls/camera_motion.gdc", "coast/ferry_wake.gdshader", "characters/umbrella.gdc", "characters/umbrella.gdshader",

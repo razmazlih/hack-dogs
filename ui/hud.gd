@@ -12,6 +12,9 @@ func caption(t: String) -> void:
 
 func _draw() -> void:
     if not game or not game.ready_to_play: return
+    if game.arrival.active():
+        _arrival()
+        return
     if not game.phone.is_open():
         if game.story_lens.active():
             _story()
@@ -38,6 +41,31 @@ func _draw() -> void:
             _banner("♪   "+_subtitle,size.y-143,Color("d6ebea"),16)
     if game.elapsed<game.toast_until:
         _banner(game.toast,70 if not game.phone.is_open() else size.y-52,MINT,19)
+
+func _arrival() -> void:
+    var p: float=game.arrival.progress
+    var mix := 1.-smoothstep(.76,.995,p)
+    var bands := ceilf(size.y*.067*mix)
+    var ink := Color(.009,.017,.022,mix)
+    draw_rect(Rect2(0,0,size.x,bands),ink)
+    draw_rect(Rect2(0,size.y-bands,size.x,bands),ink)
+    var fade := smoothstep(.035,.18,p)*(1.-smoothstep(.48,.652,p))
+    if fade<=0.: return
+    var shade := Color(.012,.024,.048,.84*fade)
+    var clear := Color(shade,0.)
+    var bottom := size.y-bands
+    draw_polygon(PackedVector2Array([Vector2(0,bottom-362),Vector2(1110,bottom-362),
+        Vector2(1110,bottom),Vector2(0,bottom)]),PackedColorArray([clear,clear,clear,shade]))
+    var top:=bottom-132.+9.*(1.-fade)
+    var x:=size.x*.062
+    var start := x
+    for letter in "REMOTE":
+        left(letter,x,top,82,Color(WHITE,fade),number)
+        x+=px(letter,82,number)+5.+4.*p
+    draw_rect(Rect2(start+4.,top+63.,43.,3.),Color(MINT,fade))
+    left("נמל גלים   /   שוק המפרץ",start+64.,top+64.,22,Color(WHITE,fade),bold)
+    if game.controls.options.hints:
+        right("לחיצה לדילוג",size.x-68.,size.y-bands*.5,17,Color(WHITE,.82*fade),medium)
 
 func _story() -> void:
     var lens = game.story_lens
