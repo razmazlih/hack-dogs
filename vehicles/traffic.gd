@@ -21,6 +21,7 @@ var _reservations: Dictionary[Vector2i, Motorcar] = {}
 var _signals: Dictionary[Vector2i, int] = {}
 var _pursuit := Pursuit.new()
 var _night := false
+var _rain := false
 var _blackout := false
 var _time := 0.0
 var _occupied := ""
@@ -37,6 +38,9 @@ func _ready() -> void:
 func build() -> void:
 	if not devices.is_empty():
 		return
+	# Shared finishes persist if the screen is reloaded in the same process.
+	Motorcar.FleetArt.night_probes(_night)
+	Motorcar.FleetArt.wet_finish(_rain)
 	_park("coupe", 0, -72.0, 23.0, PI)
 	_park("hatch", 1, -72.0, -39.0, PI)
 	_park("suv", 4, 4.03, -22.0, 0.0)
@@ -222,6 +226,7 @@ func set_blackout(on: bool) -> void:
 
 
 func set_rain(on: bool) -> void:
+	_rain = on
 	Motorcar.FleetArt.wet_finish(on)
 
 

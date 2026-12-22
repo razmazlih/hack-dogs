@@ -2,16 +2,19 @@
 // reflection volume shifts nearby shop fronts as the body and camera move.
 uniform sampler2D quay : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D avenue : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D beads : filter_linear_mipmap, repeat_enable;
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 uniform bool night = false;
 uniform bool rain = false;
 
 varying vec3 panel;
+varying vec3 panel_normal;
 varying vec3 on_street;
 varying vec3 origin;
 
 void vertex() {
 	panel = VERTEX;
+	panel_normal = NORMAL;
 	on_street = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	origin = MODEL_MATRIX[3].xyz;
 }
@@ -49,13 +52,12 @@ vec4 imperfections(float scale) {
 // Water follows local panels. On the windscreen, the longer streaks
 // drift downward while the small beads stay pinned to the paint.
 vec3 droplets(float scale, float streaks) {
-	vec2 uv = vec2(panel.x + panel.z * 0.71, panel.y + panel.z*0.19);
-	vec2 offset = vec2(0.0, TIME * 0.071);
-	vec2 drift = uv * vec2(3.68, 0.192) + offset;
+	vec2 uv = abs(panel_normal.x) > 0.69 ? panel.zy : panel.xy;
+	uv = abs(panel_normal.y) > 0.73 ? panel.xz : uv;
+	vec2 drift = uv * vec2(2.6, 0.169) + vec2(0.0, TIME*0.051);
 	vec4 film = texture(grain,drift);
-	vec4 beads = texture(grain,uv*scale);
-	float drop = smoothstep(0.72,0.92,beads.r);
-	float drip = smoothstep(0.73,0.93,film.r)*streaks;
-	vec2 refraction = (beads.gb-0.5)*drop*0.91 + (film.gb-0.5)*drip*0.49;
-	return vec3(refraction, drop + drip);
+	vec3 water = texture(beads,uv*scale).rgb;
+	float drip = smoothstep(0.66,0.84,film.r)*streaks;
+	vec2 refraction = (water.rg-0.5)*water.b*0.74 + (film.gb-0.5)*drip*0.41;
+	return vec3(refraction, water.b + drip);
 }

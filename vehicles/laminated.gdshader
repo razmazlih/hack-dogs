@@ -10,7 +10,7 @@ void fragment() {
 	vec3 n = normalize(NORMAL + vec3(grime.rg-0.5,0.0)*0.005);
 	vec3 water = vec3(0.0);
 	if (rain) {
-		water = droplets(1.36,0.92);
+		water = droplets(0.89,0.92);
 		n = normalize(n + vec3(water.xy,0.0));
 	}
 	vec3 ray = normalize(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,n));

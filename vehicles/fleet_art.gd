@@ -43,6 +43,7 @@ const SEATS := {
 	"patrol": Vector4(-0.392, 0.226, 0.073, 0.948)
 }
 const QUAD: ArrayMesh = preload("res://art/vehicles/quadcopter.res")
+const ROTOR_BLUR: ArrayMesh = preload("res://art/vehicles/rotor_blur.res")
 const ROTOR: ArrayMesh = preload("res://art/vehicles/rotor.res")
 const TOURING: ArrayMesh = preload("res://art/vehicles/touring.res")
 
@@ -52,6 +53,7 @@ var shell: MeshInstance3D
 var driver: MeshInstance3D
 var wheels: Array[MeshInstance3D] = []
 var brakes_fixed: Array[MeshInstance3D] = []
+var rotors_blur: Array[MeshInstance3D] = []
 var headlamp: SpotLight3D
 var beacon: OmniLight3D
 var radius: float
@@ -61,6 +63,7 @@ var _state: Dictionary[String, bool] = {}
 const PAINT_SHADER := preload("res://vehicles/enamel.gdshader")
 const GLASS_SHADER := preload("res://vehicles/laminated.gdshader")
 const RUBBER_SHADER := preload("res://vehicles/rubber.gdshader")
+const BEADS := preload("res://art/vehicles/beads.res")
 const GRAIN := preload("res://art/vehicles/finish.res")
 const QUAY := preload("res://art/vehicles/quay.res")
 const AVENUE := preload("res://art/vehicles/avenue.res")
@@ -107,6 +110,7 @@ static func _finish(slot: String, pigment := Color.WHITE, active := false) -> Ma
 			finish.set_shader_parameter("pigment", pigment)
 			finish.set_shader_parameter("alloy", slot == "metal")
 		if slot != "rubber":
+			finish.set_shader_parameter("beads", BEADS)
 			_reflections(finish)
 		_materials[key] = finish
 		return finish
@@ -117,6 +121,11 @@ static func _finish(slot: String, pigment := Color.WHITE, active := false) -> Ma
 	mat.roughness = 0.63
 	var intensity := 0.0
 	match slot:
+		"spin":
+			mat.albedo_color = Color(0.1, 0.108, 0.133, 0.11)
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		"lens":
 			mat.albedo_color = Color(0.52, 0.63, 0.77, 0.22)
 			mat.roughness = 0.058
@@ -339,6 +348,9 @@ func drone(parent: Node3D, paint: Color, police: bool) -> void:
 			var blade := _part(shell, ROTOR, Color.WHITE, 35.0)
 			blade.position = Vector3(x, 0.11, z)
 			wheels.append(blade)
+			var veil := _part(blade, ROTOR_BLUR, Color.WHITE, 16.0)
+			veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			rotors_blur.append(veil)
 	headlamp = SpotLight3D.new()
 	headlamp.spot_range = 24.0 if police else 16.0
 	headlamp.spot_angle = 15.0 if police else 24.0
@@ -356,6 +368,9 @@ func fly(delta: float, time: float, local: Vector3, police: bool, landed: bool, 
 	var bank := clampf(-local.x * 0.024, -0.24, 0.24)
 	shell.rotation.x = lerpf(shell.rotation.x, pitch, blend)
 	shell.rotation.z = lerpf(shell.rotation.z, bank, blend)
+	if rotors_blur[0].visible == landed:
+		for veil in rotors_blur:
+			veil.visible = not landed
 	if not landed:
 		for n in wheels.size():
 			wheels[n].rotate_y(delta * (99.0 if n == 0 or n == 3 else -99.0))

@@ -24,6 +24,29 @@ func _step(count: int, id := "", move := Vector2.ZERO, vertical := 0.0, boost :=
 		fleet.tick(DT, SPAWN, id, move, vertical, boost)
 
 
+func _finishes() -> void:
+	var art := fleet._cars["car_00"].art
+	var paint := art.shell.get_surface_override_material(art._slots.body) as ShaderMaterial
+	var glass := art.shell.get_surface_override_material(art._slots.glass) as ShaderMaterial
+	var tire := art.wheels[0].get_surface_override_material(0) as ShaderMaterial
+	var day: Texture2D = paint.get_shader_parameter("quay")
+	fleet.set_night(true)
+	_check(day != paint.get_shader_parameter("quay") and day != glass.get_shader_parameter("quay"),
+		"Night street probes replace daytime paint and glass reflections")
+	fleet.set_night(false)
+	fleet.set_blackout(true)
+	_check(day == paint.get_shader_parameter("quay"), "Blackout keeps daylight reflections")
+	fleet.set_blackout(false)
+	fleet.set_rain(true)
+	_check(paint.get_shader_parameter("rain") and glass.get_shader_parameter("rain")
+			and tire.get_shader_parameter("rain"), "Weather changes paint, glass and rubber")
+	fleet.set_rain(false)
+	_check(not glass.get_shader_parameter("rain"), "Rain effects stop with the weather")
+	art.roll(1.35, 0.15, 0.0, 0.0)
+	_check(is_equal_approx(art.brakes_fixed[1].rotation.y, 0.15) and
+			is_zero_approx(art.brakes_fixed[1].rotation.x), "Front caliper steers without rolling")
+
+
 func _driving() -> void:
 	var car := fleet._cars["car_00"]
 	var start := car.position
@@ -77,9 +100,11 @@ func _flight() -> void:
 	_check(quad.position.distance_to(SPAWN) < 8.0, "Follow command reaches target")
 	fleet.apply_device("drone_00", 3)
 	await _step(173)
+	_check(not quad.art.rotors_blur[0].visible, "Blade motion blur stops on landing")
 	_check(quad.position.y < 0.32, "Drone settles onto its skids")
 	fleet.apply_device("drone_00", 0)
 	await _step(80)
+	_check(quad.art.rotors_blur[0].visible, "Blade motion blur returns on takeoff")
 	_check(quad.position.y > 2.5, "Release command restarts local patrol")
 
 
@@ -223,6 +248,7 @@ func _run() -> void:
 	fleet.build()
 	fleet.build()
 	_check(fleet.devices.size() == fleet._cars.size() + fleet._drones.size(), "Unique vehicle IDs")
+	_finishes()
 	await _driving()
 	await _flight()
 	await _power_and_parking()
