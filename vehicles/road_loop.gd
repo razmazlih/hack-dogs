@@ -15,6 +15,7 @@ var _stops := PackedFloat32Array()
 var _lights: Array[Vector2i] = []
 var _axis := PackedInt32Array()
 var _turn := PackedInt32Array()
+var _direction := PackedInt32Array()
 
 
 func _init(left: int, top: int, right: int, bottom: int, clockwise: bool) -> void:
@@ -40,6 +41,7 @@ func _init(left: int, top: int, right: int, bottom: int, clockwise: bool) -> voi
 		_lights.append(Vector2i(roundi(center.x), roundi(center.z)))
 		_axis.append(0 if absf(incoming.x) > 0.5 else 1)
 		_turn.append(-roundi(incoming.cross(outgoing).y))
+		_direction.append(roundi(incoming.x + 2.0 * incoming.z))
 		if bend:
 			var b := center + outgoing.cross(Vector3.UP) * LANE + outgoing * TURN_START
 			var control := center + (incoming + outgoing).cross(Vector3.UP) * LANE
@@ -102,6 +104,12 @@ func crossing(i: int) -> Vector2i:
 func may_enter(i: int, signals: Dictionary, blackout: bool) -> bool:
 	var mode: int = signals.get(_lights[i], -1)
 	return blackout or mode == -1 or mode == 3 or mode == _axis[i]
+
+
+## Opposing through lanes can clear together. A left turn still reserves
+## the full junction, and crossing traffic never shares that reservation.
+func compatible(i: int, other: RefCounted, j: int) -> bool:
+	return _direction[i] == -other._direction[j] and _turn[i] >= 0 and other._turn[j] >= 0
 
 
 func indicator(i: int, distance: float) -> int:

@@ -46,6 +46,18 @@ func _run() -> void:
     verify(grid.modes.billboard == 2 and grid.modes.shutter == 2,"Cross-device execution")
     grid.undo_last()
     verify(grid.modes.lamp == 0 and grid.modes.shutter == 0,"Atomic undo")
+    var original: Array = grid.chain.duplicate(true)
+    grid.chain.clear()
+    grid.append_link("lamp")
+    grid.append_link("lamp")
+    grid.arm()
+    grid.tick(.05,Vector3.ZERO)
+    verify(grid.modes.lamp==1,"First link on a repeated target")
+    grid.tick(.33,Vector3.ZERO)
+    verify(grid.modes.lamp==2,"Second link on the same target")
+    grid.undo_last()
+    verify(grid.modes.lamp==0,"Undo restores the original state once")
+    grid.chain.assign(original)
     for j in [1,2,3]:
         grid.condition = j
         grid.arm()

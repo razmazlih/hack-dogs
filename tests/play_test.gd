@@ -56,7 +56,7 @@ func run() -> void:
     root.add_child(g)
     await frames(9)
     check(g.ready_to_play and g.grid.devices.size()>=200, "City registration")
-    check(g.grid.by_kind.person.size()==30 and g.grid.by_kind.car.size()==26, "Cast and vehicles")
+    check(g.grid.by_kind.person.size()==30 and g.grid.by_kind.car.size()==42, "Cast and vehicles")
     check(g.scanner.aimed=="person_00","Opening selection · "+g.scanner.aimed)
     check(g.player.is_on_floor() and g.player.position.distance_to(g.player.START)<.25,"Spawn on ground")
     for i in g.grid.clues.size():
@@ -107,11 +107,20 @@ func run() -> void:
     await tap(JOY_BUTTON_DPAD_RIGHT)
     await tap(JOY_BUTTON_X)
     check(g.grid.chain.size()==3,"Build 3 links")
+    # Moving people can replace a departing target between D-pad events.
+    # Verify each transition in order, even if two steps address the same device.
+    var observed: Array = []
+    var collect := func(id, mode): observed.append({"id":id, "mode":mode})
+    g.grid.switched.connect(collect)
     await tap(JOY_BUTTON_DPAD_DOWN)
     await frames(60)
+    g.grid.switched.disconnect(collect)
     check(g.grid.scheduled.is_empty(),"Chain finished")
-    for step in g.grid.chain:
-        check(g.grid.modes[step.id]==step.mode,"Applied step "+str(step.id))
+    check(observed==g.grid.chain,"Every chained action fired in order")
+    var final_modes := {}
+    for step in g.grid.chain: final_modes[step.id]=step.mode
+    for id in final_modes:
+        check(g.grid.modes[id]==final_modes[id],"Final chained state "+str(id))
     await pad(JOY_BUTTON_RIGHT_SHOULDER,true)
     await frames(24)
     check(g.commands.wheel_open,"Long press wheel")

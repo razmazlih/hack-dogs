@@ -77,11 +77,17 @@ func _driving() -> void:
 	fleet.set_occupied("car_00")
 	_check(fleet._hero.visible and fleet._hero.get_parent() == car.art.shell and not car.art.driver.visible,
 		"Occupied car shows the seated courier and hides the original driver")
+	fleet.set_rain(true)
 	await _step(125, "car_00", Vector2(-0.25, 1.0))
+	_check(fleet._effects._spray.size() > 0 and fleet._effects._spray.size() <= 6,
+		"Rain tire spray operates in a bounded pool")
+	fleet.set_rain(false)
 	_check(car.position.x > start.x + 1.0 and fleet.speed_of("car_00") > 9.0,
 		"Piloted car changes direction and accelerates")
 	await _step(75, "car_00", Vector2.ZERO, 0.0, true)
 	_check(fleet.speed_of("car_00") < 0.1, "Handbrake stops the car")
+	for mist in fleet._effects._spray:
+		_check(not mist.visible, "Dry weather hides all spray")
 	fleet.set_occupied("")
 	_check(not car.art.driver.visible and not fleet._hero.visible, "Exiting clears the driver's seat")
 
@@ -215,6 +221,9 @@ func _junctions() -> void:
 	await _step(202)
 	_check(a.speed < 0.1 and b.speed < 0.1, "Both drivers obey all-red at night")
 	_check(a.art._state.get("beam", false), "Evening lights work without a power outage")
+	_check(a.art._state.get("tail", false) and b.art._state.get("tail", false),
+		"Brake lights remain on at a red light")
+	_check(a.art._state.get("running", false), "Running lights remain on at night")
 	_check(a.position.z > 77.6 and b.position.z < 54.4, "Drivers stop before the junction")
 	fleet.set_signal(center, 1)
 	await _step(67)
@@ -248,6 +257,13 @@ func _run() -> void:
 	fleet.build()
 	fleet.build()
 	_check(fleet.devices.size() == fleet._cars.size() + fleet._drones.size(), "Unique vehicle IDs")
+	_check(fleet._cars.size() == 42 and fleet._drones.size() == 5, "All street vehicles registered")
+	var cruising := 0
+	for car: Traffic.Motorcar in fleet._cars.values():
+		if car.cruising:
+			cruising += 1
+		_check(car.art.distant.mesh.get_surface_count() == 4, "Distant traffic surface budget")
+	_check(cruising == 27, "27 drivers and 15 curbside cars")
 	_finishes()
 	await _driving()
 	await _flight()

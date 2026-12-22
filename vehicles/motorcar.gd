@@ -34,6 +34,10 @@ var _collision := KinematicCollision3D.new()
 var _indicator_phase := 0.0
 var _approach := 0
 var _distance := 0.0
+var _ready_to_enter := false
+var _waiting := 0.0
+var _starting := false
+var _rank := 0.0
 var _cautious := false
 var _resume := false
 var _merge_offset := Vector3.ZERO
@@ -107,6 +111,7 @@ func _forward_clearance(range_m: float, backwards := false) -> float:
 
 
 func request_entry(signals: Dictionary, occupied: Dictionary, blackout: bool, piloted: bool) -> void:
+	_ready_to_enter = false
 	if piloted:
 		player_car = true
 	if piloted or turbo > 0.0 or mode in [2, 3]:
@@ -128,12 +133,30 @@ func request_entry(signals: Dictionary, occupied: Dictionary, blackout: bool, pi
 	if _distance > 28.0 or (_distance >= -1.3 and not route.may_enter(_approach, signals, blackout)):
 		return
 	var key := route.crossing(_approach)
-	if not occupied.has(key) or occupied[key]._distance > _distance:
+	_ready_to_enter = true
+	# When distances differ by centimetres, grant green to the driver
+	# waiting longest. A car past the line always keeps right of way.
+	_rank = _distance - minf(5.0, _waiting * 1.5)
+	if _starting and _distance < 1.1:
+		_rank = -8.0
+	if _distance < -1.3:
+		_rank = _distance - 30.0
+	if not occupied.has(key) or occupied[key]._rank > _rank:
 		occupied[key] = self
 
 
 func _traffic(delta: float, occupied: Dictionary) -> Vector3:
-	var priority: bool = occupied.get(route.crossing(_approach)) == self or _distance > 28.0
+	var lead: CharacterBody3D = occupied.get(route.crossing(_approach))
+	var priority := lead == self or _distance > 28.0
+	if _ready_to_enter and lead and lead != self:
+		priority = route.compatible(_approach, lead.route, lead._approach)
+	# Keep a grant through the first few centimetres of acceleration.
+	# Otherwise equally patient drivers can alternate braking every tick.
+	_starting = priority and _distance >= -1.3 and _distance < 1.1
+	if _distance > -1.3 and _distance < 1.1 and speed < 1.5 and not priority:
+		_waiting += delta
+	elif _distance < -1.3 or _distance > 2.0:
+		_waiting = 0.0
 	var limit := route.speed_limit(_approach, _distance, _cruise, priority)
 	if mode == 1:
 		limit = 0.0
@@ -141,6 +164,7 @@ func _traffic(delta: float, occupied: Dictionary) -> Vector3:
 		limit = minf(limit, 7.0 + maxf(0.0, _distance * 0.29))
 	var clear := _forward_clearance(17.0)
 	limit = minf(limit, sqrt(maxf(0.0, clear - 1.28) * 11.0))
+	_brakes = _brakes or limit < 0.45 or speed - limit > 0.15
 	speed = move_toward(speed, limit, (19.2 if mode == 1 else 8.0 if limit < speed else 3.75) * delta)
 	var predicted := progress + speed * delta
 	_merge_offset *= exp(-speed * delta * 0.18)
@@ -161,6 +185,7 @@ func _driving(delta: float, input: Vector2, handbrake: bool) -> Vector3:
 	var limit := _speed_cap + 14.0 if turbo > 0.0 else _speed_cap
 	var target_speed := throttle * (limit if throttle > 0 else 8.1)
 	var braking := speed * throttle < -0.1
+	_brakes = _brakes or braking
 	var rate := 17.9 if braking else _thrust
 	if turbo > 0.0:
 		rate = 24.5
@@ -268,8 +293,16 @@ func _integrate(delta: float, time: float, old_speed: float, motion: Vector3, on
 
 func advance(delta: float, time: float, occupied: Dictionary, near: bool, night: bool,
 		piloted: bool, input: Vector2, handbrake: bool) -> void:
+	var parked := not piloted and not cruising and mode == 0 and speed == 0.0 and turbo <= 0.0
+	# Unoccupied stationary cars can skip shape sweeps and wheel updates.
+	# Keep the horn and both indicator pulses responsive while parked.
+	if parked and horn_elapsed >= 1.0 and is_zero_approx(art.shell.rotation.x):
+		art.lights(time, false, false, false, false, false)
+		velocity = Vector3.ZERO
+		skidding = false
+		return
 	_near = near
-	_night = night
+	_night = night and not parked
 	_brakes = handbrake if piloted else mode == 1
 	skidding = piloted and handbrake and absf(speed) > 4.1
 	var old_speed := speed

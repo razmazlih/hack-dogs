@@ -24,6 +24,8 @@ class Segment:
 		start = a
 		end = b
 
+var _spray: Array[MultiMeshInstance3D] = []
+var _drops: MultiMesh
 var _light := ImmediateMesh.new()
 var _rubber := ImmediateMesh.new()
 var _glow: StandardMaterial3D
@@ -150,14 +152,59 @@ func _speed_lines(car: Motorcar, time: float) -> void:
 			Vector3.UP * 0.018, Color(0.49, 0.89, 1.0, 0.48 * alpha))
 
 
-func tick(time: float, cars: Dictionary, controlled: String) -> void:
+
+## Six draw calls at most. The GPU moves the droplets, even while steering.
+func _spray_emitter() -> MultiMeshInstance3D:
+	if not _drops:
+		var quad := QuadMesh.new()
+		var shader := ShaderMaterial.new()
+		shader.shader = preload("res://vehicles/tire_spray.gdshader")
+		quad.material = shader
+		_drops = MultiMesh.new()
+		_drops.transform_format = MultiMesh.TRANSFORM_3D
+		_drops.use_custom_data = true
+		_drops.mesh = quad
+		_drops.instance_count = 84
+		_drops.custom_aabb = AABB(Vector3(-3.0, -0.15, 0.0), Vector3(6.0, 1.4, 0.43))
+		var random := RandomNumberGenerator.new()
+		random.seed = 8523
+		for i in _drops.instance_count:
+			_drops.set_instance_transform(i, Transform3D.IDENTITY)
+			_drops.set_instance_custom_data(i, Color(float(i % 2), random.randf(),
+					random.randf(), random.randf()))
+	var emitter := MultiMeshInstance3D.new()
+	emitter.multimesh = _drops
+	emitter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	emitter.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(emitter)
+	_spray.append(emitter)
+	return emitter
+
+
+func _spray_for(car: Motorcar, index: int) -> void:
+	var mist := _spray[index] if index < _spray.size() else _spray_emitter()
+	var wheel := car.art.wheels[3]
+	var pose := car.global_transform
+	pose.origin += pose.basis.z * wheel.position.z
+	pose.basis = pose.basis.scaled_local(Vector3(wheel.position.x, 1.0, car.speed))
+	mist.global_transform = pose
+	mist.visible = true
+
+
+func tick(time: float, cars: Dictionary, controlled: String, eye: Vector3, rain: bool) -> void:
+	var count := 0
 	var piloted: Motorcar = cars.get(controlled)
 	for id in cars:
 		var car: Motorcar = cars[id]
+		if rain and count < 6 and car.speed > 4.2 and eye.distance_squared_to(car.global_position) < 1024.0:
+			_spray_for(car, count)
+			count += 1
 		if car.turbo > 0.0 and car.speed > 13.0:
 			_tails_for(car, time)
 		elif _last.has(car):
 			_last.erase(car)
+	for i in range(count, _spray.size()):
+		_spray[i].visible = false
 	if piloted and piloted.skidding:
 		_wheels_for(piloted, time)
 	else:

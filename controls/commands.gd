@@ -138,8 +138,10 @@ func receive(e: InputEvent) -> void:
         else:
             game.phone.open("categories")
     elif e.is_action_pressed("r_next") or (e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_WHEEL_DOWN):
+        game.refresh_aim()
         scanner.cycle(1)
     elif e.is_action_pressed("r_previous") or (e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_WHEEL_UP):
+        game.refresh_aim()
         scanner.cycle(-1)
     elif e is InputEventKey:
         match e.physical_keycode:

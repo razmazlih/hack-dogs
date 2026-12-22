@@ -58,6 +58,19 @@ func build() -> void:
 	_line(RoadLoop.new(-68, 0, 0, 132, true), 3, 0.78)
 	_line(RoadLoop.new(0, -132, 136, 0, false), 4, 0.35)
 	_line(RoadLoop.new(68, 0, 136, 132, true), 3, 0.53)
+	# Append after the original routes so save IDs stay stable. The two
+	# loops through the shops run in opposite directions on the main street.
+	_park("hatch", 9, -47.8, -4.10, PI * 0.5)
+	_park("suv", 3, -41.4, -4.09, PI * 0.5)
+	_park("hatch", 7, -21.8, 4.08, -PI * 0.5)
+	_park("coupe", 6, 22.5, -4.06, PI * 0.5)
+	_park("suv", 5, 46.0, 4.10, -PI * 0.5)
+	_park("hatch", 1, 90.3, -4.13, PI * 0.5)
+	_park("hatch", 2, -63.87, 44.5, 0.0)
+	_park("suv", 7, -45.5, -70.07, PI * 0.5)
+	_park("hatch", 9, 131.86, 89.5, PI)
+	_line(RoadLoop.new(-68, 0, 136, 66, true), 4, 0.13)
+	_line(RoadLoop.new(-68, -66, 136, 0, true), 3, 0.75)
 
 
 func _zone(p: Vector3) -> String:
@@ -123,13 +136,15 @@ func tick(delta: float, target: Vector3, controlled: String, move: Vector2, vert
 		return
 	_time += delta
 	var lights := _night or _blackout
+	var camera := get_viewport().get_camera_3d()
+	var eye := camera.global_position if camera else target
 	_reservations.clear()
 	for id in _cars:
 		_cars[id].request_entry(_signals, _reservations, _blackout, id == controlled)
 	for id in _cars:
 		var car := _cars[id]
 		var piloted := id == controlled
-		var near := piloted or target.distance_squared_to(car.global_position) < 32.0 * 32.0
+		var near := piloted or eye.distance_squared_to(car.global_position) < 32.0 * 32.0
 		var skidding := car.skidding
 		car.advance(delta, _time, _reservations, near, lights, piloted, move, boost)
 		if car.skidding and not skidding:
@@ -137,9 +152,8 @@ func tick(delta: float, target: Vector3, controlled: String, move: Vector2, vert
 	for id in _drones:
 		_drones[id].advance(delta, _time, target, id == controlled, move, vertical, boost, lights)
 	_pursuit.tick(delta, _time, target, lights)
-	_effects.tick(_time, _cars, controlled)
-	var camera := get_viewport().get_camera_3d()
-	_audio.tick(delta, _cars, controlled, camera.global_position if camera else target)
+	_effects.tick(_time, _cars, controlled, eye, _rain)
+	_audio.tick(delta, _cars, controlled, eye)
 
 
 func silence() -> void:

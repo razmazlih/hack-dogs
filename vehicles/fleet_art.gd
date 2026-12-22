@@ -32,6 +32,13 @@ const MODELS := {
 		Vector4(0.58, -2.42, 0.778, 2.342)
 	]
 }
+# Four surfaces per distant car, including tires and running lights.
+const NEAR_RANGE := 61.0
+const DISTANT := {
+	"coupe": preload("res://art/vehicles/coupe_far.res"),
+	"hatch": preload("res://art/vehicles/hatch_far.res"),
+	"suv": preload("res://art/vehicles/suv_far.res")
+}
 const CALIPER: ArrayMesh = preload("res://art/vehicles/caliper.res")
 const ALLOY: ArrayMesh = preload("res://art/vehicles/alloy.res")
 const TAXI_SIGN: ArrayMesh = preload("res://art/vehicles/taxi_sign.res")
@@ -51,6 +58,8 @@ var tail := Vector3.ZERO
 var seat := Vector4.ZERO
 var shell: MeshInstance3D
 var driver: MeshInstance3D
+var distant: MeshInstance3D
+var _distant_slots: Dictionary[String, int] = {}
 var wheels: Array[MeshInstance3D] = []
 var brakes_fixed: Array[MeshInstance3D] = []
 var rotors_blur: Array[MeshInstance3D] = []
@@ -137,9 +146,9 @@ static func _finish(slot: String, pigment := Color.WHITE, active := false) -> Ma
 		"beam":
 			mat.albedo_color = Color("d3edff")
 			intensity = 3.5 if active else 0.46
-		"tail":
+		"tail", "running":
 			mat.albedo_color = Color("ff1636")
-			intensity = 4.1 if active else 0.35
+			intensity = 4.1 if active else 1.16 if slot == "running" else 0.18
 		"reverse":
 			mat.albedo_color = Color("f0ffff")
 			intensity = 2.7 if active else 0.0
@@ -215,6 +224,15 @@ func car(parent: Node3D, model: String, paint: Color, number: int, has_driver: b
 	seat = SEATS[model]
 	var parts: Array = MODELS[model]
 	shell = _part(parent, parts[0], paint, 165.0)
+	if DISTANT.has(model):
+		shell.visibility_range_end = NEAR_RANGE
+		distant = _part(shell, DISTANT[model], paint, 165.0)
+		# Equal AABB centres give both meshes exactly the same transition distance.
+		distant.custom_aabb = shell.mesh.get_aabb()
+		distant.visibility_range_begin = NEAR_RANGE
+		distant.lod_bias = 9.0
+		for n in distant.mesh.get_surface_count():
+			_distant_slots[distant.mesh.surface_get_name(n)] = n
 	for n in shell.mesh.get_surface_count():
 		_slots[shell.mesh.surface_get_name(n)] = n
 	_part(shell, parts[1], Color.WHITE, 42.0)
@@ -227,6 +245,8 @@ func car(parent: Node3D, model: String, paint: Color, number: int, has_driver: b
 	for z in [axles.z, axles.w]:
 		for sign_x in [-1.0, 1.0]:
 			var wheel := _part(parent, ALLOY if model == "coupe" else TOURING)
+			if distant:
+				wheel.visibility_range_end = NEAR_RANGE + 2.0
 			wheel.scale = Vector3.ONE * (radius / 0.34)
 			wheel.position = Vector3(axles.x * sign_x, radius, z)
 			wheels.append(wheel)
@@ -304,10 +324,16 @@ func seat_hero(hero: Node3D) -> void:
 	hero.show()
 
 
-func _switch(slot: String, on: bool) -> void:
-	if _state.get(slot, false) != on:
+func _switch(slot: String, on: bool, running := false) -> void:
+	var changed: bool = slot == "tail" and _state.get("running", false) != running
+	if changed or _state.get(slot, false) != on:
+		if changed:
+			_state["running"] = running
 		_state[slot] = on
-		shell.set_surface_override_material(_slots[slot], _finish(slot, Color.WHITE, on))
+		var finish := _finish("running" if running and not on else slot, Color.WHITE, on)
+		shell.set_surface_override_material(_slots[slot], finish)
+		if _distant_slots.has(slot):
+			distant.set_surface_override_material(_distant_slots[slot], finish)
 
 
 func lights(time: float, brakes: bool, reverse: bool, hazards: bool, night: bool, near: bool,
@@ -315,7 +341,7 @@ func lights(time: float, brakes: bool, reverse: bool, hazards: bool, night: bool
 	var flash := fmod(time, 0.77) < 0.39
 	_switch("indicator_l", pulse or (flash and (hazards or turn < 0)))
 	_switch("indicator_r", pulse or (flash and (hazards or turn > 0)))
-	_switch("tail", brakes)
+	_switch("tail", brakes, night)
 	_switch("beam", night or pulse)
 	_switch("reverse", reverse)
 	headlamp.visible = (night or pulse) and near
