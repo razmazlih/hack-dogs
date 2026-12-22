@@ -53,7 +53,7 @@ func setup(model: String, paint: Color, serial: int, lane: RoadLoop, start: floa
 	_thrust = 11.7 if model == "coupe" else 8.8
 	_indicator_phase = float(serial % 5) * 0.13
 	collision_layer = 2
-	collision_mask = 1 | 2 | 4
+	collision_mask = 1 | 2 | 4 | 8 | 16
 	safe_margin = 0.008
 	var box := BoxShape3D.new()
 	match model:
@@ -81,7 +81,7 @@ func set_seated(occupied: bool) -> void:
 		cruising = false
 		_resume = false
 	art.driver.visible = not occupied and (cruising or police)
-	collision_mask = 1 | 2 if occupied else 1 | 2 | 4
+	collision_mask = 1 | 2 | 16 if occupied else 1 | 2 | 4 | 8 | 16
 
 
 func park_at(pose: Transform3D) -> void:
@@ -112,6 +112,10 @@ func _forward_clearance(range_m: float, backwards := false) -> float:
 
 func request_entry(signals: Dictionary, occupied: Dictionary, blackout: bool, piloted: bool) -> void:
 	_ready_to_enter = false
+	# Layer four is the autonomous yield zone. The driver's actual contact
+	# with a walker on layer five stays enabled in manual and remote modes.
+	if get_collision_mask_value(4) == piloted:
+		set_collision_mask_value(4, not piloted)
 	if piloted:
 		player_car = true
 	if piloted or turbo > 0.0 or mode in [2, 3]:

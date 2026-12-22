@@ -19,6 +19,7 @@ const SELLERS := {30:PI*.5,31:PI*.5,32:PI*.5,33:-PI*.5,34:-PI*.5,35:PI*.5}
 # Use walkers on separate stretches of pavement so the canopies have
 # room to unfold. Hands stay free during phone calls and staged scenes.
 const WITH_UMBRELLA := [2,4,6,7,8,10,11,13,14,16,17,18,23,25,26,28,29,36,37,39,41]
+var crossings := preload("res://gameplay/crossings.gd").new()
 var raining := false
 var under_roof: Callable
 var devices: Array[Dictionary] = []
@@ -56,6 +57,7 @@ func build(actor_type: Script) -> void:
             "direction":_route(home), "sign":1 if i%2==0 else -1,
             "reach":8.+fmod(i*6.7,14.), "wait":float(i%5)*.82, "step":0.,
             "shock":0., "looking":null, "unseen":0.0,"swerve":Vector3.ZERO})
+        crossings.connect_route(i,_people[i])
 
 func _route(home: Vector2) -> Vector3:
     if home.x < -75 or home.x in [-61.,-7.,7.,61.,75.,129.]:
@@ -111,6 +113,7 @@ func set_story(i: int, choice: int, site: Node3D) -> void:
 func _place(i: int, site: Node3D, at: Vector3, yaw: float, pose: String, device:=false) -> void:
     var p := _people[i]
     p.shock = 0.
+    crossings.retire(i)
     p.body.global_position = site.to_global(at)
     p.actor.rotation.y = site.global_rotation.y + PI + yaw
     _outcomes[i] = {"site":site, "at":at, "yaw":PI+yaw, "pose":pose, "device":device}
@@ -160,6 +163,9 @@ func meet_eyes(visitor, preferred: String) -> String:
     if target!="":
         visitor.gaze(point,1.-smoothstep(3.1,6.5,origin.distance_to(point)))
     return target
+
+func set_signal(centre: Vector3, phase: int, remaining: float) -> void:
+    crossings.set_signal(centre,phase,_time+remaining)
 
 func tick(dt: float, camera_position: Vector3, observer: Vector3) -> void:
     _time += dt
@@ -236,12 +242,19 @@ func tick(dt: float, camera_position: Vector3, observer: Vector3) -> void:
         var pace := 0.
         if walking:
             pace = 1.02+fmod(i*.81,.58)
+            var crossing := crossings.route(i)
+            if crossing: pace=crossings.speed(crossing,p,_time,pace)
             var next: float = p.step+p.sign*dt*pace
-            if absf(next)>p.reach:
+            var bounds := Vector2(-p.reach,p.reach)
+            if crossing: bounds=crossing.bounds
+            # End the neighbouring route on the pavement before the corner.
+            if i==10: bounds=Vector2(-6.1,13.95)
+            if next<bounds.x or next>bounds.y:
                 p.sign *= -1
                 p.wait = 2.9+fmod(float(i)*3.89,5.7)
             p.step = next
             look = p.direction*p.sign
+            if pace==0.: look=look.rotated(Vector3.UP,.57*sin(_time*2.38+i))
             var dest: Vector3 = p.home+p.direction*next
             var dodge := _pass_people(body,look)
             p.swerve = p.swerve.lerp(dodge,1.-exp(-5.2*dt))

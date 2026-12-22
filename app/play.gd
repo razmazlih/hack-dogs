@@ -479,7 +479,10 @@ func _traffic_phase() -> void:
 
 func _change_light(dev: Dictionary, value: int) -> void:
     city.apply_device(dev.id,value)
-    fleet.set_signal(dev.crossing,3 if grid.blackout else value)
+    var phase:=3 if grid.blackout else value
+    fleet.set_signal(dev.crossing,phase)
+    var left:=INF if _signal_state.has(dev.id) or grid.blackout else 9.-fmod(_play_time,9.)
+    crowd.set_signal(dev.crossing,phase,left)
 
 func _dark(on: bool) -> void:
     city.set_blackout(on)
