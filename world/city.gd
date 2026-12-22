@@ -12,6 +12,9 @@ const Furniture = preload("res://world/street_furniture.gd")
 var devices: Array[Dictionary] = []
 var _network: Devices
 var _windows := ShaderMaterial.new()
+var _cases := ShaderMaterial.new()
+const STREET_DAY = preload("res://art/vehicles/avenue.res")
+const STREET_NIGHT = preload("res://art/vehicles/avenue_night.res")
 
 func build() -> void:
 	if _network: return
@@ -23,6 +26,10 @@ func build() -> void:
 	_windows.set_shader_parameter("grain",load("res://art/world/sand.webp"))
 	_windows.set_shader_parameter("facades",load("res://art/world/windows.webp"))
 	geometry.materials["window"]=_windows
+	_cases.shader=preload("res://world/display_case.gdshader")
+	geometry.materials["case"]=_cases
+	for glass in [_windows, _cases]:
+		glass.set_shader_parameter("street_view", STREET_DAY)
 	_network = Devices.new(geometry)
 	Streets.new().build(geometry,_network)
 	Waterfront.new().build(geometry,_network)
@@ -40,7 +47,9 @@ func apply_device(id: String, mode: int) -> void:
 	_network.apply(id,mode)
 
 func set_night(on: bool) -> void:
-	_windows.set_shader_parameter("night",on)
+	for glass in [_windows, _cases]:
+		glass.set_shader_parameter("night",on)
+		glass.set_shader_parameter("street_view", STREET_NIGHT if on else STREET_DAY)
 	_network.light_after_dark(on)
 
 func set_blackout(on: bool) -> void:

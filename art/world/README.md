@@ -16,6 +16,7 @@
 ## מפת הקוד
 
 - [city.gd](../../world/city.gd) מחבר את חלקי העיר ומספק את ממשק ההפעלה של המכשירים.
+- [showcases.gd](../../world/showcases.gd) מציב מוצרים על המדפים שמאחורי זכוכית חלון הראווה. [חומר הזכוכית](../../world/shop_glass.gdshader) משלב [צילומי פנים](../interiors/README.md), וילונות והשתקפויות על בסיס [צילומי הרחוב מהמשחק](../vehicles/README.md).
 - [geometry.gd](../../world/geometry.gd) בונה גאומטריה, מקבץ מופעים לפי אזור ומרחק ומוסיף צורות התנגשות.
 - [waterfront.gd](../../world/waterfront.gd) בונה את השוק, הטיילת, החוף, המדרגות ומגדל השעון.
 - [districts.gd](../../world/districts.gd), [streets.gd](../../world/streets.gd) ו־[street_furniture.gd](../../world/street_furniture.gd) בונים את הרבעים, הכבישים וריהוט הרחוב.

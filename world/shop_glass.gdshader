@@ -13,7 +13,7 @@ uniform sampler2D lounge : repeat_enable, filter_linear_mipmap;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform sampler2D facades : source_color, repeat_disable, filter_linear_mipmap;
 uniform bool powered = true;
-uniform bool night = false;
+#include "res://world/reflection.gdshaderinc"
 varying flat float style;
 varying flat float seed;
 varying flat vec2 pane;
@@ -43,6 +43,8 @@ void fragment() {
     bool street=style>11.5;
     bool open=street || style==2. || style==6. || style==10. || seed>.58;
     float glass=1.;
+    float lamp = fract(seed*51.126+style*.73);
+    float curtains = fract(seed*17.713+style*.21);
     float side=abs(UV.x-.5);
     float grit=texture(grain,at.xy*.371+at.z*.084).r;
     float strip=step(.488,side)+step(.485,abs(UV.y-.5));
@@ -60,13 +62,31 @@ void fragment() {
         float z=min(min(dist.x,dist.y),depth/ray.z);
         vec3 target=origin+ray*z;
         vec3 from_centre=target-vec3(0.,.04,depth*.19);
-        float variant=street ? style-12. : (seed>.43 ? 4. : 5.);
-        vec3 color=photo(variant,normalize(from_centre),(seed-.5)*.145);
+        float variant=street ? style-12. : (lamp>.53 ? 4. : 5.);
+        // Different homes can face the sofa, the bookcase or the side table.
+        float rotation = street ? (seed-.5)*.21 : floor(curtains*4.)*.25 + (seed-.5)*.18;
+        vec3 color=photo(variant,normalize(from_centre),rotation);
         float falloff=street ? .74 : .35;
         room=color/(vec3(1.)+color*.56);
         float shade=mix(.72,1.,smoothstep(.03,.36,1.-side*2.));
-        room*=shade*falloff*mix(.68,1.16,seed)*vec3(1.,.816,.597);
-        if (night) room*=street ? 2.43 : 1.68;
+        vec3 bulb = mix(vec3(1.,.72,.452),vec3(.775,.882,1.),smoothstep(.45,.95,lamp));
+        room*=shade*falloff*mix(.68,1.16,seed)*bulb;
+        if (!street) {
+            // A second intersection puts the curtains behind the bars.
+            vec2 cloth=origin.xy+ray.xy*.115/ray.z;
+            float hem=abs(cloth.x/pane.x+(.5-lamp)*.14);
+            float drop=cloth.y/pane.y;
+            float edge_start=.14+.42*curtains-.023*cos(drop*6.+.7);
+            float across=smoothstep(edge_start-.009,edge_start+.009,hem);
+            float fold=.69+.22*sin(cloth.x*44.+drop*.8)+.09*sin(cloth.x*91.+lamp);
+            if (curtains<.27) {
+                across=step(-.16+curtains*1.5,drop);
+                fold=.59+.4*smoothstep(.12,.45,fract(cloth.y*19.));
+            }
+            vec3 textile=mix(vec3(.19,.113,.072),vec3(.27,.26,.239),curtains)*bulb;
+            room=mix(room,textile * fold * shade,.82*across);
+        }
+        if (night) room*=street ? 2.38 : (fract(lamp*12.41)>.42 ? 1.83 : .081);
         if (!powered) room*=night ? .013 : .151;
     }
     if (!open || d>89.) {
@@ -84,6 +104,12 @@ void fragment() {
     float reflectance=(.24+.46*fresnel)*glass;
     float edge=min(1.,strip);
     vec3 glow=room*(1.-.88*fresnel)*mix(.88,1.,smudge)*(1.-edge);
+    if (d<93. && edge<.99 && glass>.25) {
+        mat3 inv=mat3(INV_VIEW_MATRIX);
+        vec3 reflected=street_reflection(at,inv*NORMAL,inv*reflect(-VIEW,NORMAL),1.05+grit*.88);
+        float reflected_fraction=(street ? .114 : .204)+fresnel*.44;
+        glow+=reflected * reflected_fraction * glass * (1.-smoothstep(60.,93.,d));
+    }
     ALBEDO=mix(color,vec3(.036,.042,.045),edge);
     ROUGHNESS=mix(mix(.56,.234-.109*smudge,glass),.49,edge);
     SPECULAR=mix(.47,.79,glass);

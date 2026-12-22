@@ -10,6 +10,8 @@ const COPPER := Color("8b6451")
 const SILVER := Color("c6c1b8")
 const WHITE := Color("eee5d1")
 const RUST := Color("b6613a")
+const Showcases = preload("res://world/showcases.gd")
+var cases: Showcases
 var g: Geometry
 var d: Devices
 var rng := RandomNumberGenerator.new()
@@ -18,6 +20,7 @@ func _init(builder: Geometry, network: Devices) -> void:
 	g = builder
 	d = network
 	rng.seed = 61504
+	cases=Showcases.new(g)
 
 func shop(x: float, w: float, accent: Color, tile: int) -> void:
 	g.push(Vector3(x,0,0))
@@ -25,6 +28,7 @@ func shop(x: float, w: float, accent: Color, tile: int) -> void:
 	var side := -1. if tile%3==0 else 1.
 	var metal := IRON if tile%4 else BRASS
 	var entrance := side*(w*.196-.56)
+	cases.build(tile,side,w,accent)
 	for s: int in [-1,1]:
 		var post := entrance+s*.548
 		g.box(Vector3(post,1.23,.025),Vector3(.062,2.42,.113),metal,"alloy",Basis.IDENTITY,76)

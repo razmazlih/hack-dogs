@@ -157,6 +157,14 @@ func run() -> void:
                 game.release_control()
                 game.player.stand(Vector3(-88,.03,18))
                 game.camera.yaw=1.29
+            "lens_shop","dessert_shop","book_shop":
+                game.release_control()
+                game.photo.open()
+                game.photo.guides=false
+                var shop_x: float = {"lens_shop":-55.061,"dessert_shop":-48.709,"book_shop":-38.239}[key]
+                game.photo.eye.global_position=Vector3(shop_x+.575,1.474,-8.26)
+                game.photo.eye.look_at(Vector3(shop_x, .94 if key=="dessert_shop" else 1.222,-10.493), Vector3.UP)
+                game.photo.eye.fov=40.7
             "windows":
                 game.release_control()
                 game.player.stand(Vector3(-54,.03,-1.3))
