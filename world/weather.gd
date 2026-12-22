@@ -45,6 +45,7 @@ func _prepare() -> void:
 	_shower = ShaderMaterial.new()
 	_shower.shader = SHOWER
 	var roofs := _roof_map()
+	preload("res://characters/fabric.tres").set_shader_parameter("roof_heights",roofs)
 	_shower.set_shader_parameter("roofs",roofs)
 	var drops := MultiMesh.new()
 	drops.transform_format = MultiMesh.TRANSFORM_3D

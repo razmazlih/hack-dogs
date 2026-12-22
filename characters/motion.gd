@@ -26,6 +26,8 @@ const RIGHT_THUMB := 25
 const DEG := PI / 180.0
 
 const Umbrella := preload("res://characters/umbrella.gd")
+var _surface: MeshInstance3D
+var _screen_lit := false
 var _profile := -1
 var _wants_cover := false
 var _opening := 0.0
@@ -82,6 +84,7 @@ var _shoulder := 0.0
 
 func _init(skeleton: Skeleton3D, variant: int) -> void:
     _rig = skeleton
+    _surface = skeleton.get_node("Silhouette")
     _profile = variant
     _singer = variant == 0
     _lead = -1.0 if variant >= 0 and variant % 3 == 1 else 1.0
@@ -237,7 +240,10 @@ func animate(delta: float, speed: float, state: String, phone: bool) -> void:
         _shoulder = 0.0
     _interest = 0.0
     if _wants_cover or _opening > 0.0:
+        var previous := _opening
         _hold_umbrella(delta)
+        if previous != _opening:
+            _surface.set_instance_shader_parameter("shelter", smoothstep(.44, .855, _opening))
         _wants_cover = false
     if _phone > 0.0 and state in ["ground", "talk", "react"]:
         _use_device()
@@ -292,7 +298,16 @@ func animate(delta: float, speed: float, state: String, phone: bool) -> void:
         _swing = _swing.lerp(load, 1.0 - exp(-delta * 18.0))
         _rig.set_bone_pose_rotation(_sling, Quaternion.from_euler(_swing * DEG))
     if _device >= 0:
-        _rig.set_bone_pose_scale(_device, Vector3.ONE * maxf(.001, smoothstep(.40, .84, _phone)))
+        var raised := smoothstep(.40, .84, _phone)
+        _rig.set_bone_pose_scale(_device, Vector3.ONE * maxf(.001, raised))
+        if _profile < 0 and (raised > 0.0 or _screen_lit):
+            # The one skinned surface includes the screen and the hand around it.
+            _screen_lit = raised > 0.0 and state == "ground"
+            var phone_light := Vector4.ZERO
+            if _screen_lit:
+                var p := _rig.get_bone_global_pose(_device).origin
+                phone_light = Vector4(p.x, p.y, p.z, raised)
+            _surface.set_instance_shader_parameter("phone", phone_light)
 
 
 static func _angles(pitch: float, yaw := 0.0, roll := 0.0) -> Quaternion:

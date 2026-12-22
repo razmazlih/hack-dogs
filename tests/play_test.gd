@@ -234,6 +234,11 @@ func run() -> void:
     check(g.coast.night and g.controls.options.night,"Night ambience")
     g.switch_rain()
     check(g.coast.raining and g.weather.visible and g.sound._rain,"Local rain enabled")
+    check(g.Actor.FABRIC.get_shader_parameter("raining") and g.Actor.FABRIC.get_shader_parameter("night"),
+        "Character dampness and phone light follow the district")
+    g.weather._roof_map()
+    check(g.weather.sheltered(Vector3(-83.,0.,21.3)) and not g.weather.sheltered(Vector3(-87.,0.,21.3)),
+        "Canvas protects against a shower only inside the canopy")
     await walk_surface(Vector3(-88.,.11,23.),"splash")
     check(g.footfalls.visible,"Spray while stepping in rain")
     g.switch_rain()

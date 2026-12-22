@@ -14,6 +14,62 @@ uniform sampler2D webbing : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D complexion : repeat_disable, filter_linear_mipmap;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 
+uniform bool raining = false;
+uniform bool night = false;
+uniform sampler2D roof_heights : hint_default_black, repeat_disable, filter_linear;
+instance uniform float shelter = 0.0;
+instance uniform vec4 phone = vec4(0.0);
+varying vec3 local_point;
+
+void vertex() {
+    local_point = VERTEX;
+}
+
+// Sparse drops cling to fabric coordinates. Fade the normal and the tiny
+// glint together before the diameter drops below a pixel.
+vec3 droplets(vec2 uv) {
+    vec2 grid = mat2(vec2(.958, .287), vec2(-.287, .958)) * uv * 78.0;
+    vec2 cell = floor(grid);
+    vec3 h = fract(cell.xyx * vec3(.1031, .1030, .0973));
+    h += dot(h, h.yzx + 33.33);
+    vec3 random = fract((h.xxy + h.yzz) * h.zyx);
+    vec2 d = fract(grid) - .15 - .70 * random.xy;
+    float aa = length(fwidth(grid)) * .48;
+    float radius = .045 + .102 * random.z;
+    float drop = (1.0 - smoothstep(radius - aa, radius + aa + .025, length(d)));
+    drop *= 1.0 - smoothstep(.14, .40, aa);
+    return vec3(d / radius, drop * smoothstep(.18,.53, fract(random.z * 17.23)));
+}
+
+// The screen and its raised R mark share a planar projection in the GLB.
+// Invert the two screen axes to work in millimetres from its glass centre.
+vec3 scanner(vec2 uv, vec3 ink) {
+    vec2 p = mat2(vec2(-506.08, 994.04), vec2(908.13, 994.04)) * (uv - vec2(-.16281, .82189));
+    float aa = clamp(.42 * length(fwidth(p)), .3, 3.);
+    vec2 q = abs(p - vec2(0., 6.));
+    float edge = max(q.x, q.y);
+    float corners = smoothstep(14., 16., min(q.x,q.y))
+        * (1. - smoothstep(.7, 1.5 + aa, abs(edge - 25.5)));
+    float sweep = 22. * sin(TIME * 2.35);
+    float line = abs(p.y - 6. - sweep);
+    float beam = (1. - smoothstep(.0, 1.6 + aa, line)) * (1. - smoothstep(24., 26., edge));
+    float signal = floor((p.x + 27.) / 5.0);
+    float level = .5 + .5 * sin(signal * 7.6 - TIME * 3.1);
+    float bars = step(0., signal) * step(signal, 10.) * step(fract((p.x + 27.) / 5.), .67)
+        * (1. - smoothstep(1. + level * 4., 2. + level * 4. + aa, abs(p.y - 52.)));
+    vec3 aqua = vec3(.17, .96, .86);
+    vec3 panel = vec3(.013,.095,.135) + vec3(.0, .085, .078) * exp(-.11 * line);
+    if (ink.g > ink.b) {
+        panel = ink.r > ink.g * .86 ? vec3(.77,.89,.9) : aqua;
+    }
+    if (p.y < -33. && ink.r > .10) {
+        panel = mix(vec3(.16,.39,.45), aqua, step(-40.5, p.y));
+    }
+    if (p.y < -61. && ink.r > .12) { panel = vec3(.71,.85,.89); }
+    panel += corners * vec3(.85,.99,1.) + aqua * (bars * .8 + beam);
+    return OUTPUT_IS_SRGB ? panel : pow(panel, vec3(2.2));
+}
+
 void fragment() {
     vec3 dye = COLOR.rgb;
     int finish = int(round(UV2.x * 32.0));
@@ -106,10 +162,46 @@ void fragment() {
         float thread = mix(step(0.24, fract(stitch)), 0.76, smoothstep(0.17, 0.55, fwidth(stitch)));
         dye *= mix(0.4, 1.0, thread);
     }
+    if (raining && finish != 5 && finish != 13) {
+        // Face into the prevailing harbour wind. Keep the undersides matte.
+        vec3 sky = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+        float exposure = smoothstep(-.30, .87, dot(sky, vec3(-.203, .975, -.087)));
+        // The existing rain height field covers roofs and market awnings.
+        vec3 feet = MODEL_MATRIX[3].xyz;
+        float roof = textureLod(roof_heights, (feet.xz + vec2(144., 160.)) / 320., 0.).r;
+        float covered = max(shelter, smoothstep(1.2, 2.1, roof - feet.y));
+        float wet = (1.0 - .86 * covered) * (.13 + .87 * exposure);
+        bool skin = finish == 7 || finish == 12;
+        bool cloth = finish == 1 || finish == 3 || finish == 9 || finish == 10 || finish == 11;
+        if (cloth || skin || finish == 8) {
+            dye *= 1.0 - wet * (cloth ? .22 : .082);
+            ROUGHNESS = mix(ROUGHNESS, skin ? .31 : .28, wet * .82);
+            SPECULAR += .15 * wet;
+            NORMAL_MAP_DEPTH *= 1.0 - .44 * wet;
+            if (cloth && finish != 11) {
+                vec3 beads = droplets(UV);
+                float drop = beads.z * wet;
+                NORMAL_MAP.xy += beads.xy * drop * .60;
+                NORMAL_MAP_DEPTH += drop * .63;
+                ROUGHNESS = mix(ROUGHNESS, .12, drop);
+                SPECULAR += .27 * drop;
+                dye += vec3(.23, .31, .34) * drop * (1.0 - smoothstep(-.65,.25,beads.y));
+            }
+        }
+    }
     ALBEDO = OUTPUT_IS_SRGB ? dye : pow(max(dye, vec3(0.0)), vec3(2.2));
-    if (finish == 13) {
+    if (finish == 5 && phone.w > .0) {
+        ALBEDO = vec3(.009);
+        ROUGHNESS = .46;
+        EMISSION = scanner(UV, COLOR.rgb) * phone.w;
+    } else if (finish == 13) {
         EMISSION = vec3(0.84, 0.90, 1.0) * (0.001 + UV2.y * 0.43);
     } else if (finish == 4 || finish == 5) {
         EMISSION = ALBEDO * (finish == 5 ? 0.79 : 0.23);
+    }
+    if (phone.w > .0 && night && finish == 7) {
+        vec3 ray = phone.xyz - local_point;
+        float glow = 1.0 - smoothstep(.035,.132,length(ray));
+        EMISSION += vec3(.012,.165,.21) * phone.w * glow;
     }
 }

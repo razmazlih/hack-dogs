@@ -166,6 +166,8 @@ func apply_settings() -> void:
     coast.set_rain(settings.rain)
     weather.set_rain(settings.rain)
     crowd.raining=settings.rain
+    Actor.FABRIC.set_shader_parameter("raining",settings.rain)
+    Actor.FABRIC.set_shader_parameter("night",settings.night)
     fleet.set_night(settings.night)
     fleet.set_rain(settings.rain)
     var quality := bool(settings.quality)
