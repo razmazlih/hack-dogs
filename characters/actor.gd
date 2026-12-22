@@ -1,0 +1,62 @@
+## Visible character only. The parent owns navigation, collision and orientation.
+extends Node3D
+
+const Motion := preload("res://characters/motion.gd")
+const FABRIC := preload("res://characters/fabric.tres")
+const HERO := preload("res://art/people/courier.glb")
+const CAST := [
+    preload("res://art/people/market_00.glb"),
+    preload("res://art/people/market_01.glb"),
+    preload("res://art/people/market_02.glb"),
+    preload("res://art/people/market_03.glb"),
+    preload("res://art/people/market_04.glb"),
+    preload("res://art/people/market_05.glb"),
+    preload("res://art/people/market_06.glb"),
+    preload("res://art/people/market_07.glb"),
+    preload("res://art/people/market_08.glb"),
+    preload("res://art/people/market_09.glb"),
+    preload("res://art/people/market_10.glb"),
+    preload("res://art/people/market_11.glb"),
+    preload("res://art/people/market_12.glb"),
+    preload("res://art/people/market_13.glb"),
+    preload("res://art/people/market_14.glb"),
+    preload("res://art/people/market_15.glb"),
+    preload("res://art/people/market_16.glb"),
+    preload("res://art/people/market_17.glb"),
+    preload("res://art/people/market_18.glb"),
+    preload("res://art/people/market_19.glb"),
+    preload("res://art/people/market_20.glb"),
+    preload("res://art/people/market_21.glb"),
+    preload("res://art/people/market_22.glb"),
+    preload("res://art/people/market_23.glb"),
+    preload("res://art/people/market_24.glb"),
+    preload("res://art/people/market_25.glb"),
+    preload("res://art/people/market_26.glb"),
+    preload("res://art/people/market_27.glb"),
+    preload("res://art/people/market_28.glb"),
+    preload("res://art/people/market_29.glb"),
+]
+
+var _model: Node3D
+var _motion: Motion
+var _size := 1.0
+
+
+func setup(variant: int) -> void:
+    if is_instance_valid(_model):
+        _model.queue_free()
+    var hero := variant < 0
+    var scene: PackedScene = HERO if hero else CAST[variant % CAST.size()]
+    _model = scene.instantiate()
+    add_child(_model)
+    _size = 1.0 if hero else (.931 if variant % 2 == 0 else .978) + sin(variant * 1.714) * .032
+    _model.scale = Vector3.ONE * _size
+    var rig: Skeleton3D = _model.get_node("Skeleton3D")
+    var surface: MeshInstance3D = rig.get_node("Silhouette")
+    surface.material_override = FABRIC
+    _motion = Motion.new(rig, variant)
+    animate(0.0, 0.0, "ground", false)
+
+
+func animate(delta: float, speed: float, state: String, phone: bool) -> void:
+    _motion.animate(delta, speed / _size, state, phone)

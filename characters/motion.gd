@@ -1,0 +1,327 @@
+## Local joint authoring for Remote's shared 26-bone rig. Distances are metres.
+## Locomotion keeps the root stationary. The game's controller moves the actor.
+extends RefCounted
+
+# All GLBs share a hierarchy. Resolve by name once, independent of importer order.
+const JOINTS := [
+    "Hips", "Spine", "Chest", "Neck", "Head", "Jaw",
+    "ArmL", "ElbowL", "HandL", "FingersL", "ArmR", "ElbowR", "HandR", "FingersR",
+    "ThighL", "CalfL", "FootL", "ToeL", "ThighR", "CalfR", "FootR", "ToeR",
+    "GripL", "GripR", "ThumbL", "ThumbR"
+]
+const HIPS := 0
+const SPINE := 1
+const CHEST := 2
+const NECK := 3
+const HEAD := 4
+const JAW := 5
+const LEFT_ARM := 6
+const RIGHT_ARM := 10
+const LEFT_LEG := 14
+const RIGHT_LEG := 18
+const LEFT_GRIP := 22
+const RIGHT_GRIP := 23
+const LEFT_THUMB := 24
+const RIGHT_THUMB := 25
+const DEG := PI / 180.0
+
+var _rig: Skeleton3D
+var _index := PackedInt32Array()
+var _rest := PackedVector3Array()
+var _rotation: Array[Quaternion] = []
+var _previous: Array[Quaternion] = []
+var _root := Vector3.ZERO
+var _old_root := Vector3.ZERO
+var _state := ""
+var _clock := 0.0
+var _phase := 0.0
+var _blend := 1.0
+var _elapsed := 0.0
+var _speed := 0.0
+var _phone := 0.0
+var _device := -1
+var _mic := -1
+var _singer := false
+var _lead := 1.0
+
+
+func _init(skeleton: Skeleton3D, variant: int) -> void:
+    _rig = skeleton
+    _singer = variant == 0
+    _lead = -1.0 if variant >= 0 and variant % 3 == 1 else 1.0
+    _clock = maxf(variant, 0) * 1.947
+    _phase = fposmod(_clock, 1.0)
+    for joint in JOINTS:
+        var b := _rig.find_bone(joint)
+        _index.append(b)
+        _rest.append(_rig.get_bone_rest(b).origin)
+        _rotation.append(Quaternion.IDENTITY)
+    _device = _rig.find_bone("Device")
+    _mic = _rig.find_bone("Mic")
+
+
+func animate(delta: float, speed: float, state: String, phone: bool) -> void:
+    if _state != state:
+        _elapsed = 0.0
+        _blend = 1.0 if _state == "" or state == "drive" or _state == "drive" else 0.0
+        _previous = _rotation.duplicate()
+        _old_root = _root
+        _state = state
+    _elapsed += delta
+    _clock += delta
+    _speed = lerpf(_speed, clampf(speed, 0.0, 9.0), 1.0 - exp(-delta * 16.0))
+    var using_device := phone and state in ["ground", "talk", "react"]
+    _phone = move_toward(_phone, float(using_device), delta * 5.2)
+    _root = _rest[HIPS]
+    _rotation.fill(Quaternion.IDENTITY)
+    match state:
+        "jump", "climb":
+            _airborne(state == "climb")
+        "drive":
+            _seat()
+        "sing", "talk", "react", "dance":
+            _performance(state)
+        _:
+            _locomotion(delta)
+    if _phone > 0.0 and state in ["ground", "talk", "react"]:
+        _use_device()
+    for i in 2:
+        var sign_side := 1.0 if i == 1 else -1.0
+        var fingers := RIGHT_ARM + 3 if i == 1 else LEFT_ARM + 3
+        var curl := _rotation[fingers].get_angle() / DEG
+        _rotation[LEFT_GRIP + i] = _angles(0, 0, -sign_side * (6.0 + curl * .44))
+        _rotation[LEFT_THUMB + i] = _angles(0, 0, sign_side * (6.0 + curl * .26))
+    if _phone > 0.0:
+        _rotation[RIGHT_GRIP] = _rotation[RIGHT_GRIP].slerp(_angles(0, 0, 8), _phone)
+        _rotation[RIGHT_THUMB] = _rotation[RIGHT_THUMB].slerp(_angles(0, 0, 18 + 3 * sin(_clock * 6)), _phone)
+    if _blend < 1.0:
+        _blend = minf(_blend + delta * 6.5, 1.0)
+        var t := smoothstep(0.0, 1.0, _blend)
+        for i in _rotation.size():
+            _rotation[i] = _previous[i].slerp(_rotation[i], t)
+        _root = _old_root.lerp(_root, t)
+    _rig.set_bone_pose_position(_index[HIPS], _root)
+    for i in _rotation.size():
+        _rig.set_bone_pose_rotation(_index[i], _rotation[i])
+    if _mic >= 0:
+        _rig.set_bone_pose_scale(_mic, Vector3.ONE * maxf(.001, 1.0 - smoothstep(.0, .36, _phone)))
+    if _device >= 0:
+        _rig.set_bone_pose_scale(_device, Vector3.ONE * maxf(.001, smoothstep(.40, .84, _phone)))
+
+
+static func _angles(pitch: float, yaw := 0.0, roll := 0.0) -> Quaternion:
+    return Quaternion.from_euler(Vector3(pitch, yaw, roll) * DEG)
+
+
+## Geometric two-link solution with an explicit bend direction. Feet and hands
+## retain their requested orientation, independent of knee and elbow flexion.
+func _reach(first: int, parent: Quaternion, target: Vector3, pole: Vector3,
+        end_basis: Quaternion) -> void:
+    var upper := _rest[first + 1]
+    var lower := _rest[first + 2]
+    var a := upper.length()
+    var b := lower.length()
+    var axis := target.normalized()
+    var distance := clampf(target.length(), absf(a - b) + .002, a + b - .0005)
+    var along := (a * a - b * b + distance * distance) / (2.0 * distance)
+    var bend := pole.slide(axis).normalized()
+    var joint := axis * along + bend * sqrt(maxf(0.0, a * a - along * along))
+    var first_pose := Quaternion(upper.normalized(), joint.normalized())
+    var next_pose := Quaternion(lower.normalized(), (axis * distance - joint).normalized())
+    _rotation[first] = parent.inverse() * first_pose
+    _rotation[first + 1] = first_pose.inverse() * next_pose
+    _rotation[first + 2] = next_pose.inverse() * end_basis
+
+
+func _foot(first: int, ankle: Vector3, pitch := 0.0, toe := 0.0) -> void:
+    var side := -1.0 if first == LEFT_LEG else 1.0
+    var hip := _root + _rotation[HIPS] * _rest[first]
+    _reach(first, _rotation[HIPS], ankle - hip, Vector3(.065 * side, 0, -1),
+            _angles(pitch, -side * 5.0))
+    _rotation[first + 3] = _angles(toe)
+
+
+func _locomotion(delta: float) -> void:
+    var moving := smoothstep(.01, .82, _speed)
+    var run := smoothstep(1.8, 3.9, _speed)
+    var sprint := smoothstep(4.0, 7.8, _speed)
+    var cadence := lerpf(.71 + .176 * minf(_speed, 2.5), 1.23 + .072 * _speed, run)
+    _phase = fposmod(_phase + cadence * minf(1.0, _speed / .38) * delta, 1.0)
+    var cycle := _phase * TAU
+    var breath := sin(_clock * 2.12)
+    var travel := _speed / cadence
+    var contact := minf(lerpf(.61, .36, run), lerpf(.79, .887, run) / maxf(.001, travel))
+    var span := travel * contact
+    var idle := 1.0 - moving
+    var swing := cos(cycle - .31) * moving
+    var sway := sin(cycle) * moving
+    var bounce := cos(2.0 * cycle)
+    var weight_shift := (.023 * _lead + .012 * sin(_clock * 1.08)) * idle
+    var height := lerpf(.947 + .002 * breath, .921 - .025 * bounce, moving)
+    height = lerpf(height, .905 - .065 * cos(2.0 * cycle - 1.48), run)
+    _root = Vector3(weight_shift + sway * lerpf(.028, .013, run), height, .008 * idle)
+    var twist := swing * (8.0 + 4.0 * run) + idle * (6.5 * _lead + 1.6 * breath)
+    _rotation[HIPS] = _angles(0, twist, 2.0 * sway + 78.0 * weight_shift)
+    _rotation[SPINE] = _angles(-2.0 - run * 7.0, -twist, -sway * 2.0)
+    _rotation[CHEST] = _angles(-1.0 - run * 6.0 - sprint * 7.0 + .7 * breath,
+            -twist * .87, sway * (2.4 + run) - 137.0 * weight_shift)
+    _rotation[NECK] = _angles(1.0 + run * 5.0, twist * .4)
+    _rotation[HEAD] = _angles(2.0 + run * 5.0 + sprint * 4.0 - .7 * breath - 22.0 * _phone,
+            twist * .40 + idle * (7.3 * sin(_clock * .69) - 1.5 * _lead) - _phone * 16.0, -sway * 2.0)
+    _step(LEFT_LEG, fposmod(_phase + .5, 1.0), contact, span, moving, run, sprint)
+    _step(RIGHT_LEG, _phase, contact, span, moving, run, sprint)
+    for arm in [LEFT_ARM, RIGHT_ARM]:
+        var side := 1.0 if arm == RIGHT_ARM else -1.0
+        var wave := swing * side
+        var pitch := -7.0 - 11.0 * run - (18.0 + run * 17.0 + sprint * 6.0) * wave
+        var bend := 9.0 + 5.5 * moving + run * 46.0 + sprint * 7.0 - wave * (6.0 + run * 17.0)
+        pitch += idle * (6.0 * side * _lead + 1.4 * breath)
+        bend += idle * (2.5 - 3.0 * side * _lead)
+        _rotation[arm] = _angles(pitch, side * (3.0 + 8.0 * run),
+                side * (5.0 + 1.7 * run + breath * .45 - idle * side * _lead * .5))
+        _rotation[arm + 1] = _angles(bend, side * 4.0, -2.1 * side)
+        _rotation[arm + 2] = _angles(-4.0 + 3.0 * wave, side * 3.0, side * 1.0)
+        _rotation[arm + 3] = _angles(0, 0, -side * (5.0 + run * 26.0))
+
+
+func _step(leg: int, t: float, contact: float, span: float, moving: float,
+        run: float, sprint: float) -> void:
+    var side := 1.0 if leg == RIGHT_LEG else -1.0
+    var front := -span * lerpf(.43, .36, run)
+    var back := front + span
+    var touchdown := lerpf(14.0, 5.0, run) * moving
+    var push := lerpf(32.0, 49.0, run) * moving
+    var z: float
+    var lift := 0.0
+    var pitch: float
+    if t <= contact:
+        var u := t / contact
+        z = lerpf(front, back, u)
+        pitch = touchdown * (1.0 - smoothstep(0.0, .26, u)) - push * smoothstep(.58, 1.0, u)
+    else:
+        var u := (t - contact) / (1.0 - contact)
+        z = lerpf(back, front, smoothstep(.14, .93, u)) + .038 * moving * sin(u * TAU)
+        lift = sin(u * PI) * moving * (.065 + run * .297 + sprint * .128) * (1.12 - .69 * u)
+        pitch = lerpf(-push, touchdown, smoothstep(.25, .93, u)) - run * 16.0 * sin(PI * u)
+    # Roll about the supporting heel or ball, preserving contact while the ankle rises.
+    var pivot := .050 if pitch > 0.0 else -.138 - .012 * smoothstep(32.0, 49.0, -pitch)
+    var theta := pitch * DEG
+    var y := .087 * cos(theta) + pivot * sin(theta) + lift
+    z += pivot * (1.0 - cos(theta)) + .087 * sin(theta)
+    z += side * .076 * (1.0 - moving) * _lead
+    var x := side * lerpf(.119, .068, moving)
+    _foot(leg, Vector3(x, y, z), pitch, maxf(0.0, -pitch * .69))
+
+
+func _use_device() -> void:
+    # Chest-space reach, so the device stays in the palm even during the sprint cycle.
+    if _state != "ground":
+        _rotation[HEAD] = _rotation[HEAD].slerp(_angles(-21.0, -16.0, -3.0), _phone)
+    var from := _rotation.slice(RIGHT_ARM, RIGHT_ARM + 4)
+    var wrist := Vector3(.418, .193 + .026 * smoothstep(2, 5, _speed), -.265)
+    _reach(RIGHT_ARM, Quaternion.IDENTITY, wrist - _rest[RIGHT_ARM],
+            Vector3(.48, -1, .18), _angles(67.65709, -15.42644, -35.20426))
+    _rotation[RIGHT_ARM + 3] = _angles(0, 0, -4)
+    for i in 4:
+        _rotation[RIGHT_ARM + i] = from[i].slerp(_rotation[RIGHT_ARM + i], _phone)
+
+
+func _seat() -> void:
+    _root.y = .551
+    _rotation[SPINE] = _angles(6.0)
+    _rotation[CHEST] = _angles(-3.0)
+    _rotation[HEAD] = _angles(-3.0, 3.0 * sin(_clock * .8))
+    for leg in [LEFT_LEG, RIGHT_LEG]:
+        var side := 1.0 if leg == RIGHT_LEG else -1.0
+        _foot(leg, Vector3(side * .136, .13, -.64), 19)
+        var arm := RIGHT_ARM if leg == RIGHT_LEG else LEFT_ARM
+        _reach(arm, Quaternion.IDENTITY, Vector3(side * .163, -.018, -.38) - _rest[arm],
+                Vector3(.54 * side, -1, 0), _angles(98, side * 12.0))
+        _rotation[arm + 3] = _angles(0, 0, -side * 41)
+
+
+func _airborne(climbing: bool) -> void:
+    var t := smoothstep(.02, .51, _elapsed)
+    _rotation[SPINE] = _angles(-10.0)
+    _rotation[CHEST] = _angles(-7.0, -8.0 + t * 13.0)
+    _rotation[HEAD] = _angles(20.0 - 11.0 * t)
+    if climbing:
+        var pull := smoothstep(.14, .68, _elapsed)
+        _rotation[SPINE] = _angles(-9.0 - 23.0 * pull)
+        _rotation[HEAD] = _angles(28.0 - 19.0 * pull)
+        for arm in [LEFT_ARM, RIGHT_ARM]:
+            var side := 1.0 if arm == RIGHT_ARM else -1.0
+            var palm := Vector3(.225 * side, .56 - pull * .64, -.32)
+            _reach(arm, Quaternion.IDENTITY, palm - _rest[arm], Vector3(side, -.5, .25),
+                    _angles(93.0 - pull * 48.0, side * 6.0))
+        _foot(LEFT_LEG, Vector3(-.16, .38 + .26 * pull, -.19 + .12 * pull), -22)
+        _foot(RIGHT_LEG, Vector3(.13, .15 + .16 * pull, .12 + .24 * pull), -43)
+    else:
+        _rotation[LEFT_ARM] = _angles(47.0 - 86.0 * t, 0, -29.0 - t * 13.0)
+        _rotation[RIGHT_ARM] = _angles(-59.0 + 93.0 * t, 0, 26.0 + t * 11.0)
+        _rotation[LEFT_ARM + 1] = _angles(41.0 - t * 29.0)
+        _rotation[RIGHT_ARM + 1] = _angles(31.0 - t * 13.0)
+        _foot(RIGHT_LEG, Vector3(.15, .386 - t * .20, -.162 + t * .194), -11)
+        _foot(LEFT_LEG, Vector3(-.126, .27 - t * .138, .44 - t * .49), -52.0 + t * 43.0)
+
+
+func _performance(state: String) -> void:
+    var beat := sin(_clock * 5.2)
+    var sway := sin(_clock * 2.6)
+    var phrase := sin(_clock * 1.7)
+    var syllable := absf(sin(_clock * 10.7) * .57 + sin(_clock * 6.4) * .43)
+    var left := Vector3(-.133, .087, -.065)
+    var right := Vector3(.128, .087, .04)
+    _root = Vector3(.016 * sway, .94 + .007 * beat, 0)
+    _rotation[HIPS] = _angles(0, -5.0 * sway, -2.0 * sway)
+    _rotation[SPINE] = _angles(-2.0, 5.0 * sway, 1.5 * sway)
+    _rotation[CHEST] = _angles(1.0, 8.0 * sway, 3.0 * sway)
+    _rotation[HEAD] = _angles(1.0 + 2.0 * beat, -7.0 * sway, 5.0 * phrase)
+    _rotation[LEFT_ARM] = _angles(-7, 12, -7)
+    _rotation[RIGHT_ARM] = _angles(-6, -13, 7)
+    _rotation[LEFT_ARM + 1] = _angles(15, -6)
+    _rotation[RIGHT_ARM + 1] = _angles(16, 7)
+    match state:
+        "sing":
+            _root.x *= 2.3
+            _rotation[HEAD] = _angles(5.0 + 5.0 * phrase, -4.0 * sway, 4.0 * beat)
+            _rotation[JAW] = _angles(-2.0 - 10.0 * syllable)
+            var wrist := Vector3(.083, .262 + .011 * phrase, -.296 + .012 * beat)
+            _reach(RIGHT_ARM, Quaternion.IDENTITY, wrist - _rest[RIGHT_ARM],
+                    Vector3(.57, -1, .18), _angles(138))
+            _rotation[RIGHT_ARM + 3] = _angles(0, 0, -39)
+            _rotation[LEFT_ARM] = _angles(17 + 16 * phrase, -8, -23 - 12 * sway)
+            _rotation[LEFT_ARM + 1] = _angles(46 + 28 * phrase, -27 * beat)
+            _rotation[LEFT_ARM + 2] = _angles(13 * sway, 17, -21)
+        "talk":
+            _rotation[JAW] = _angles(-5.5 * syllable)
+            _rotation[LEFT_ARM] = _angles(1.0 + 11.0 * beat, 0, -16)
+            _rotation[LEFT_ARM + 1] = _angles(57.0 + 22.0 * sway, -9.0)
+            _rotation[RIGHT_ARM + 1] = _angles(21.0 + 11.0 * beat)
+        "react":
+            var flinch := 1.0 - smoothstep(.15, .92, _elapsed)
+            _root.y -= .069 * flinch
+            _rotation[SPINE] = _angles(6.0 + 9.0 * flinch, 12)
+            _rotation[CHEST] = _angles(5.0, -21.0, 7.0)
+            _rotation[HEAD] = _angles(-8.0, 15.0 * sway, -7.0)
+            _rotation[LEFT_ARM] = _angles(6.0 + 31.0 * flinch, -15.0, -30.0)
+            _rotation[RIGHT_ARM] = _angles(8.0 + 25.0 * flinch, 10.0, 24.0)
+            _rotation[LEFT_ARM + 1] = _angles(43.0 + 19.0 * flinch)
+            _rotation[RIGHT_ARM + 1] = _angles(61.0 + 29.0 * flinch)
+        "dance":
+            _root.x = .076 * sway
+            _root.y = .877 + .052 * beat
+            _rotation[HIPS] = _angles(0, -16.0 * sway, 4.0 * sway)
+            _rotation[CHEST] = _angles(-4.0, 22.0 * sway, 7.0 * sway)
+            _rotation[LEFT_ARM] = _angles(44.0 + 39.0 * sway, 0, -47.0 - 22.0 * beat)
+            _rotation[RIGHT_ARM] = _angles(47.0 - 42.0 * sway, 0, 49.0 + 21.0 * beat)
+            _rotation[LEFT_ARM + 1] = _angles(57.0 + 26.0 * beat, sin(_clock * 3.1) * 19.0)
+            _rotation[RIGHT_ARM + 1] = _angles(57.0 - 26.0 * beat)
+            left.x -= .052
+            right.x += .052
+            left.y += .053 * maxf(0.0, sway) ** 3
+            right.y += .053 * maxf(0.0, -sway) ** 3
+    if _singer:
+        _rotation[RIGHT_ARM + 3] = _angles(0, 0, -46)
+    _foot(LEFT_LEG, left)
+    _foot(RIGHT_LEG, right)
