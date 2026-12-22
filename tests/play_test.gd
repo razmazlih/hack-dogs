@@ -1,0 +1,203 @@
+extends SceneTree
+## Full simulation test. Uses actual InputEvents and the same main scene as the Mac build.
+var g
+var checked := 0
+var problems := 0
+var completed := false
+
+func _init() -> void:
+    if not OS.get_cmdline_user_args().has("--qa"):
+        push_error("Use --qa to isolate the archive.")
+        quit(2)
+        return
+    run.call_deferred()
+
+func check(value: bool, description: String) -> void:
+    checked += 1
+    if not value:
+        push_error(description)
+        problems += 1
+
+func frames(n:int=1) -> void:
+    for i in n: await physics_frame
+
+func pad(button: int, pressed: bool) -> void:
+    var e:=InputEventJoypadButton.new()
+    e.button_index=button
+    e.pressed=pressed
+    e.device=0
+    Input.parse_input_event(e)
+    Input.flush_buffered_events()
+    await process_frame
+
+func tap(button: int) -> void:
+    await pad(button,true)
+    await pad(button,false)
+
+func axis(which: JoyAxis, value: float) -> void:
+    var e:=InputEventJoypadMotion.new()
+    e.axis=which
+    e.axis_value=value
+    e.device=0
+    Input.parse_input_event(e)
+    Input.flush_buffered_events()
+    await process_frame
+
+func key(code: Key, pressed: bool) -> void:
+    var e:=InputEventKey.new()
+    e.physical_keycode=code
+    e.keycode=code
+    e.pressed=pressed
+    Input.parse_input_event(e)
+    Input.flush_buffered_events()
+    await process_frame
+
+func run() -> void:
+    g = load("res://app/remote.tscn").instantiate()
+    root.add_child(g)
+    await frames(9)
+    check(g.ready_to_play and g.grid.devices.size()>=200, "City registration")
+    check(g.grid.by_kind.person.size()==30 and g.grid.by_kind.car.size()==26, "Cast and vehicles")
+    check(g.scanner.aimed=="person_00","Opening selection · "+g.scanner.aimed)
+    check(g.player.is_on_floor() and g.player.position.distance_to(g.player.START)<.25,"Spawn on ground")
+    for i in g.grid.clues.size():
+        for id in g.grid.clues[i]:
+            check(g.grid.devices.has(id),"Missing clue in world")
+    await pad(JOY_BUTTON_LEFT_SHOULDER,true)
+    await frames(17)
+    check(g.commands.scanning and g.grid.scanned.has("person_00"),"Scan the singer")
+    await tap(JOY_BUTTON_Y)
+    await pad(JOY_BUTTON_LEFT_SHOULDER,false)
+    check(g.phone.page=="device" and g.phone.arg=="person_00","Open profile from scan")
+    await tap(JOY_BUTTON_A)
+    check(g.phone.arg=="person_01","Follow the SMS")
+    await tap(JOY_BUTTON_A)
+    check(g.phone.arg=="person_02","Second contact")
+    await tap(JOY_BUTTON_DPAD_DOWN)
+    await tap(JOY_BUTTON_A)
+    check(g.phone.page=="case" and g.grid.progress(0)==3,"Open case from a witness")
+    await tap(JOY_BUTTON_A)
+    check(not g.phone.is_open() and g.grid.target==g.grid.clues[0][3],"Track a real nearby camera")
+    await frames(5)
+    await pad(JOY_BUTTON_LEFT_SHOULDER,true)
+    await frames(21)
+    await pad(JOY_BUTTON_LEFT_SHOULDER,false)
+    check(g.grid.progress(0)==4,"Camera completes evidence")
+    await tap(JOY_BUTTON_DPAD_UP)
+    check(g.phone.page=="home","Phone opened")
+    await tap(JOY_BUTTON_DPAD_DOWN)
+    await tap(JOY_BUTTON_A)
+    await tap(JOY_BUTTON_A)
+    check(g.phone.page=="case" and g.phone.arg==0,"Case history")
+    await tap(JOY_BUTTON_A)
+    check(g.grid.outcomes.get("0",-1)==0,"Resolve first story with controller")
+    await tap(JOY_BUTTON_START)
+    check(not g.phone.is_open(),"Close handset")
+    g.return_home()
+    await frames(4)
+    await tap(JOY_BUTTON_X)
+    check(g.grid.chain.size()==1,"Link button")
+    await tap(JOY_BUTTON_DPAD_RIGHT)
+    await tap(JOY_BUTTON_X)
+    await tap(JOY_BUTTON_DPAD_RIGHT)
+    await tap(JOY_BUTTON_X)
+    check(g.grid.chain.size()==3,"Build 3 links")
+    await tap(JOY_BUTTON_DPAD_DOWN)
+    await frames(60)
+    check(g.grid.scheduled.is_empty(),"Chain finished")
+    for step in g.grid.chain:
+        check(g.grid.modes[step.id]==step.mode,"Applied step "+str(step.id))
+    await pad(JOY_BUTTON_RIGHT_SHOULDER,true)
+    await frames(24)
+    check(g.commands.wheel_open,"Long press wheel")
+    await axis(JOY_AXIS_RIGHT_X,1.)
+    await frames(4)
+    check(g.commands.wheel_selection in [1,2],"Analog wheel choice")
+    await pad(JOY_BUTTON_RIGHT_SHOULDER,false)
+    await axis(JOY_AXIS_RIGHT_X,0.)
+    check(not g.commands.wheel_open,"Select on release")
+    await tap(JOY_BUTTON_BACK)
+    check(g.chasing and g.fleet.is_chasing(),"Optional pursuit")
+    await tap(JOY_BUTTON_BACK)
+    check(not g.chasing and not g.fleet.is_chasing(),"Instant pursuit cancellation")
+    g.return_home()
+    await frames(4)
+    var start: Vector3 = g.player.position
+    await axis(JOY_AXIS_LEFT_Y,-1.)
+    await frames(48)
+    await axis(JOY_AXIS_LEFT_Y,0.)
+    check(g.player.position.distance_to(start)>1.55,"Forward with left stick")
+    await tap(JOY_BUTTON_A)
+    await frames(11)
+    check(g.player.position.y>.35,"Jump")
+    await frames(50)
+    check(g.player.is_on_floor(),"Land")
+    g.player.stand(Vector3(-73.92,.08,23.))
+    await frames(5)
+    await tap(JOY_BUTTON_Y)
+    check(g.mode=="drive" and not g.player.visible,"Enter parked coupe")
+    var pos: Vector3 = g.pilot_position()
+    await axis(JOY_AXIS_TRIGGER_RIGHT,.95)
+    await frames(55)
+    await axis(JOY_AXIS_TRIGGER_RIGHT,0.)
+    check(g.pilot_position().distance_to(pos)>1.,"Throttle")
+    await tap(JOY_BUTTON_Y)
+    check(g.mode=="foot" and g.player.visible,"Exit with body restored")
+    var feet: Vector3=g.player.position
+    g.take_control("drone_00",false)
+    await frames(5)
+    var above: Vector3 = g.pilot_position()
+    await axis(JOY_AXIS_TRIGGER_RIGHT,1.)
+    await frames(26)
+    await axis(JOY_AXIS_TRIGGER_RIGHT,0.)
+    check(g.pilot_position().y>above.y+.35,"Fly using trigger")
+    await tap(JOY_BUTTON_B)
+    check(g.mode=="foot" and g.player.position.distance_to(feet)<.12,"Return from remote")
+    var lens: String = g.grid.clues[0][3]
+    g.take_control(lens,false)
+    await frames(3)
+    check(g.mode=="camera" and g.camera.position.distance_to(g.grid.locate(lens))<1.,"Security camera POV")
+    g.grid.activate(lens,3)
+    check(g.mode=="foot","Camera disabled while viewing")
+    g.grid.toggle_power()
+    check(g.grid.blackout,"Block-wide outage")
+    g.grid.toggle_power()
+    g.grid.batch("festival")
+    check(g.grid.modes.person_00==2 and g.grid.modes[g.grid.by_kind.lamp[0]]==2,"City reacts")
+    g.grid.batch("reset")
+    check(g.active_count()==0,"Undo city effects")
+    g.return_home()
+    await frames(5)
+    await pad(JOY_BUTTON_LEFT_SHOULDER,true)
+    g._controller_changed(0,false)
+    check(g.phone.page=="pause" and not g.commands.scanning,"Pause on controller loss")
+    await pad(JOY_BUTTON_LEFT_SHOULDER,false)
+    await key(KEY_ESCAPE,true)
+    await key(KEY_ESCAPE,false)
+    await key(KEY_W,true)
+    await frames(12)
+    await key(KEY_W,false)
+    check(g.player.position.z<23.9,"Keyboard fallback after pad disconnect")
+    check(not g.phone.is_open(),"Resume from pause")
+    for k in ["home","categories","help","settings","powers","mapping","chain","cases","pause"]:
+        g.phone.open(k)
+        check(g.phone.rows.size()>0,"Menu "+k)
+    for k in g.grid.by_kind:
+        g.phone.open("kind",k)
+        g.phone.choose()
+        check(g.phone.page=="device" and g.phone.rows.size()>0,"Category "+k)
+    for i in g.grid.clues.size():
+        for clue in g.grid.clues[i]: g.grid.inspect(clue)
+        for j in 3:
+            check(g.grid.resolve(i,j),"Branch")
+            g.phone.open("case",i)
+            check(not g.phone.note.is_empty(),"Persistent outcome in handset")
+    g.phone.close()
+    await frames(7)
+    print("PLAY  |  %d controls, physical and story assertions  |  errors = %d" % [checked,problems])
+    g.sound.silence()
+    await frames(18)
+    g.queue_free()
+    await process_frame
+    completed=true
+    quit(1 if problems else 0)

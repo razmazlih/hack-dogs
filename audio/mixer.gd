@@ -102,3 +102,8 @@ func mix_frame(dt: float, listener: Vector3, city_silent: bool, singing: bool, c
     _fade("rotor",-22. if drone else -70.,factor)
     _fade("motor",-19.+minf(6.,vehicle_speed*.3) if driving else -70.,factor)
     _tracks.motor.pitch_scale = .73+minf(1.75,vehicle_speed*.058)
+
+func silence() -> void:
+    for channel in get_children():
+        if channel is AudioStreamPlayer or channel is AudioStreamPlayer3D:
+            channel.stop()

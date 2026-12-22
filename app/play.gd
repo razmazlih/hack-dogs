@@ -1,1 +1,446 @@
 extends Node3D
+## Composition root. The city, pilots and phone share one local signal grid.
+const Actor = preload("res://characters/actor.gd")
+const District = preload("res://world/city.gd")
+const Coast = preload("res://coast/ambience.gd")
+const Fleet = preload("res://vehicles/traffic.gd")
+const People = preload("res://gameplay/crowd.gd")
+const Grid = preload("res://gameplay/signal_grid.gd")
+const Archive = preload("res://gameplay/archive.gd")
+const Scanner = preload("res://gameplay/scanner.gd")
+const Walker = preload("res://controls/walker.gd")
+const Lens = preload("res://controls/camera_rig.gd")
+const Controls = preload("res://controls/input_rig.gd")
+const Commands = preload("res://controls/commands.gd")
+const Mixer = preload("res://audio/mixer.gd")
+const Handset = preload("res://ui/handset.gd")
+const Phone = preload("res://ui/phone.gd")
+const HUD = preload("res://ui/hud.gd")
+
+var city := District.new()
+var coast := Coast.new()
+var fleet := Fleet.new()
+var crowd := People.new()
+var grid := Grid.new()
+var archive := Archive.new()
+var scanner := Scanner.new(grid)
+var player := Walker.new()
+var camera := Lens.new()
+var controls := Controls.new()
+var commands := Commands.new()
+var sound := Mixer.new()
+var handset := Handset.new()
+var phone := Phone.new()
+var hud := HUD.new()
+var elapsed := 0.
+var chasing := false
+var chase_duration := 0.
+var pursuit_distance := INF
+var remote_id := ""
+var mode := "foot"
+var drive_speed := 0.
+var toast := ""
+var toast_until := -1.0
+var close_car := ""
+var flash: Array[Dictionary] = []
+var ready_to_play := false
+var save_stamp := -1000.
+var _dirty_at := -1.
+var _play_time := .0
+var _last_traffic_phase := -1
+var _restore_pos: Variant = null
+var _loading := true
+var _interactive := true
+var _window_mode := -1
+var _quality := -1
+var _save_enabled := true
+var _signal_state := {}
+var _last_move := 0.
+var _closing := false
+
+func _ready() -> void:
+    get_tree().auto_accept_quit = false
+    _interactive = DisplayServer.get_name()!="headless" and not OS.get_cmdline_user_args().has("--qa")
+    _save_enabled = not OS.get_cmdline_user_args().has("--qa")
+    var data := archive.read() if _save_enabled else {}
+    controls.build(data.get("settings",{}))
+    commands.setup(self)
+    add_child(coast)
+    coast.build()
+    add_child(city)
+    city.build()
+    add_child(fleet)
+    fleet.build()
+    add_child(crowd)
+    crowd.build(Actor)
+    add_child(player)
+    player.build(Actor.new())
+    add_child(camera)
+    camera.configure()
+    add_child(sound)
+    sound.build(crowd.devices[0].node.position+Vector3.UP*1.44,controls.options)
+    player.footstep.connect(sound.step)
+    player.landed.connect(_land)
+    grid.register(city.devices)
+    grid.register(fleet.devices)
+    grid.register(crowd.devices)
+    grid.index_cases()
+    grid.switched.connect(_apply_device)
+    grid.pulse.connect(_pulse)
+    grid.dirty.connect(mark_dirty)
+    grid.message.connect(notify)
+    grid.power_changed.connect(_dark)
+    grid.story_resolved.connect(_story)
+    scanner.found.connect(_discovered)
+    _restore(data)
+    _traffic_phase()
+    var canvas := CanvasLayer.new()
+    add_child(canvas)
+    phone.setup(self)
+    canvas.add_child(handset)
+    handset.setup(self)
+    canvas.add_child(hud)
+    hud.setup(self)
+    apply_settings()
+    camera.follow(0.,player,false,false)
+    Input.joy_connection_changed.connect(_controller_changed)
+    if _interactive: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+    _loading = false
+    ready_to_play = true
+    refresh_aim()
+    print("REMOTE | %d linked · %d people · %d cases" % [grid.devices.size(),crowd.devices.size(),grid.clues.size()])
+
+func _restore(data: Dictionary) -> void:
+    grid.restore(data.get("grid",{}))
+    var progress = data.get("progress",{})
+    if not progress is Dictionary: return
+    var pos = progress.get("feet",[])
+    if pos is Array and pos.size()==3:
+        _restore_pos=Vector3(float(pos[0]),float(pos[1]),float(pos[2]))
+        camera.yaw=wrapf(float(progress.get("yaw",0.)),-PI,PI)
+        player.actor.rotation.y=camera.yaw
+    _play_time = maxf(0.,float(progress.get("time",0.)))
+
+func apply_settings() -> void:
+    var settings := controls.options
+    sound.levels(settings)
+    var quality := bool(settings.quality)
+    if _quality!=int(quality):
+        _quality=int(quality)
+        coast.set_quality(quality)
+        if _interactive: Engine.max_fps=30 if quality else 60
+        if OS.get_name()=="macOS" and RenderingServer.get_current_rendering_method()=="forward_plus":
+            var viewport := get_viewport()
+            var device := RenderingServer.get_rendering_device()
+            if device and device.get_device_name().contains("Apple") and device.limit_get(RenderingDevice.LIMIT_METALFX_TEMPORAL_SCALER_MIN_SCALE)>0.:
+                viewport.scaling_3d_mode=Viewport.SCALING_3D_MODE_METALFX_TEMPORAL
+            else:
+                viewport.scaling_3d_mode=Viewport.SCALING_3D_MODE_FSR2
+            _scale_screen()
+            if not viewport.size_changed.is_connected(_scale_screen):
+                viewport.size_changed.connect(_scale_screen)
+    if _interactive and _window_mode!=int(settings.full_screen):
+        _window_mode=int(settings.full_screen)
+        if not _loading or settings.full_screen:
+            DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if settings.full_screen else DisplayServer.WINDOW_MODE_WINDOWED)
+    if not _loading: mark_dirty()
+
+func _scale_screen() -> void:
+    var max_width := 2560. if _quality==1 else 1920.
+    var viewport := get_viewport()
+    var width := get_window().size.x
+    var min_scale := .51
+    if viewport.scaling_3d_mode==Viewport.SCALING_3D_MODE_METALFX_TEMPORAL:
+        min_scale = maxf(min_scale,RenderingServer.get_rendering_device().limit_get(RenderingDevice.LIMIT_METALFX_TEMPORAL_SCALER_MIN_SCALE))
+    viewport.scaling_3d_scale = clampf(max_width/maxi(1,width),min_scale,1.)
+
+func _land() -> void:
+    sound.step(true)
+    controls.vibrate(.2,.105)
+
+func _controller_changed(device: int, connected: bool) -> void:
+    if connected:
+        controls.set_pad(device)
+        notify("שלט מחובר  ·  "+Input.get_joy_name(device))
+    elif controls.last_pad==device:
+        controls.release()
+        controls.family="keyboard"
+        controls.last_pad=-1
+        commands.neutral()
+        var others := Input.get_connected_joypads()
+        if not others.is_empty(): controls.set_pad(others[0])
+        if not phone.is_open(): phone.open("pause")
+        notify("השלט נותק. אפשר להמשיך עם מקלדת ועכבר")
+
+func _notification(what: int) -> void:
+    if not ready_to_play: return
+    if what==NOTIFICATION_WM_CLOSE_REQUEST:
+        finish()
+    if what==NOTIFICATION_APPLICATION_FOCUS_OUT and _interactive:
+        controls.release()
+        commands.neutral()
+        if not phone.is_open(): phone.open("pause")
+        save_game()
+
+func _input(e: InputEvent) -> void:
+    if ready_to_play:
+        commands.receive(e)
+
+func ui_focus(open: bool) -> void:
+    commands.neutral()
+    if _interactive: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
+    if open:
+        sound.cue("toggle",-16.)
+    else:
+        refresh_aim()
+
+func return_home() -> void:
+    if remote_id!="": release_control()
+    if chasing: toggle_chase()
+    player.stand(Walker.START)
+    player.actor.rotation.y=0.
+    camera.reset()
+    notify("חזרה לשוק המפרץ")
+    mark_dirty()
+
+func area() -> String:
+    return city.area_name(pilot_position())
+
+func pilot_position() -> Vector3:
+    if not remote_id.is_empty():
+        return grid.devices[remote_id].node.global_position
+    return player.global_position
+
+func clock_text() -> String:
+    var minutes := 19*60+7+int(_play_time/60.)%46
+    return "%02d:%02d" % [floori(minutes/60.),minutes%60]
+
+func active_count() -> int:
+    var count:=0
+    for m in grid.modes.values():
+        if m!=0: count+=1
+    return count
+
+func profile(id: String) -> void:
+    if not grid.devices.has(id): return
+    grid.inspect(id)
+    phone.open("device",id)
+
+func focus_pin() -> void:
+    var id := grid.target
+    if id=="":
+        notify("הסימון הוסר")
+        return
+    camera.face(grid.locate(id),pilot_position()+Vector3.UP*1.52)
+    scanner.watch(id)
+    mark_dirty()
+    notify("סומן  ·  "+grid.devices[id].name)
+
+func take_control(id: String, enter: bool) -> void:
+    if not grid.devices.has(id): return
+    var dev: Dictionary = grid.devices[id]
+    if dev.kind not in ["camera","car","drone"]: return
+    if remote_id!="": release_control()
+    grid.inspect(id)
+    commands.neutral()
+    remote_id = id
+    mode = "drive" if enter else str(dev.kind)
+    if enter:
+        fleet.set_occupied(id)
+        player.sit()
+    if mode=="camera" and grid.modes[id]==3:
+        grid.activate(id,0,false)
+    camera.take_view(id,dev.node,mode=="drone")
+    controls.vibrate(.32,.15)
+    sound.cue("scan",-13.,1.5)
+    notify("על ההגה" if enter else "מחובר מרחוק  ·  "+dev.name)
+    mark_dirty()
+
+func release_control() -> void:
+    if remote_id=="": return
+    var dev: Dictionary = grid.devices[remote_id]
+    if mode=="drive":
+        fleet.set_occupied("")
+        player.exit_at(dev.node)
+        player.actor.rotation.y=dev.node.global_rotation.y
+    var old_yaw := camera.yaw
+    camera.return_view()
+    if mode=="drive": camera.yaw=old_yaw
+    remote_id=""
+    mode="foot"
+    drive_speed=0
+    commands.neutral()
+    sound.cue("toggle",-15.,.85)
+    mark_dirty()
+
+func toggle_chase() -> void:
+    chasing=not chasing
+    chase_duration=0.
+    fleet.set_chase(chasing,pilot_position())
+    controls.vibrate(.46,.18)
+    notify("סיירת הנמל בעקבותיך. אפשר לעצור בכל רגע" if chasing else "המרדף הופסק  ·  חזרה לשוטטות")
+
+func refresh_aim() -> void:
+    if camera.is_inside_tree():
+        scanner.survey(0.,camera,get_viewport().get_visible_rect().size,commands.scanning,remote_id,true)
+
+func _apply_device(id: String, value: int) -> void:
+    var dev: Dictionary = grid.devices[id]
+    match str(dev.kind):
+        "person": crowd.apply_device(id,value)
+        "car","drone": fleet.apply_device(id,value)
+        "traffic":
+            _signal_state[id]=value
+            if value==0: _signal_state.erase(id)
+            _change_light(dev,value)
+        _:
+            city.apply_device(id,value)
+            if dev.kind=="camera" and id==remote_id:
+                if value==3: release_control()
+                else: camera.yaw=dev.node.global_rotation.y
+    if not _loading:
+        if dev.kind in ["speaker","shutter","barrier","billboard"] and value>0:
+            crowd.notice(grid.locate(id))
+        if controls.options.subtitles and dev.kind=="person" and value==1:
+            hud.caption("טלפון מצלצל")
+    if dev.kind=="speaker" or not _loading:
+        sound.device(id,dev.kind,value,grid.locate(id))
+
+func _traffic_phase() -> void:
+    var phase := int(_play_time/9.)
+    if phase==_last_traffic_phase: return
+    _last_traffic_phase=phase
+    var j := 0
+    for id in grid.by_kind.get("traffic",[]):
+        if not _signal_state.has(id):
+            _change_light(grid.devices[id],(j+phase)%2)
+        j+=1
+
+func _change_light(dev: Dictionary, value: int) -> void:
+    city.apply_device(dev.id,value)
+    fleet.set_signal(dev.crossing,3 if grid.blackout else value)
+
+func _dark(on: bool) -> void:
+    city.set_blackout(on)
+    fleet.set_blackout(on)
+    _last_traffic_phase=-1
+    _traffic_phase()
+    for id in _signal_state:
+        _change_light(grid.devices[id],_signal_state[id])
+    if not _loading:
+        sound.cue("power")
+        controls.vibrate(.54,.28)
+        crowd.notice(player.position,27.)
+
+func _story(index: int, choice: int) -> void:
+    crowd.set_story(index,choice)
+    if not _loading:
+        sound.cue("link",-8.,.85)
+        controls.vibrate(.3,.24)
+
+func _discovered(id: String) -> void:
+    controls.vibrate(.16,.061)
+    sound.cue("blip",-15.)
+    for i in grid.clues.size():
+        if id in grid.clues[i]:
+            notify(Grid.Residents.CASES[i].title+"   ·   %d / 4" % grid.progress(i))
+
+func _pulse(id: String) -> void:
+    flash.append({"id":id,"at":elapsed})
+    if flash.size()>21: flash.pop_front()
+    sound.cue("link",-14.,.9+float(flash.size())*.07)
+    controls.vibrate(.28,.105)
+
+func notify(message: String) -> void:
+    toast=message
+    toast_until=elapsed+(4.15 if message.length()>42 else 2.38)
+
+func mark_dirty() -> void:
+    if _dirty_at<0: _dirty_at=elapsed+.46
+
+func save_game(manual:=false) -> void:
+    if not ready_to_play or not _save_enabled: return
+    var p := player.last_floor()
+    var ok := archive.write(grid.snapshot(),controls.options,{"feet":[p.x,p.y,p.z],
+        "yaw":camera.yaw if remote_id=="" else player.actor.rotation.y,"time":_play_time})
+    _dirty_at=-1.
+    if ok:
+        save_stamp=elapsed
+        if manual: notify("המשחק נשמר במחשב")
+    else:
+        notify("השמירה לא הצליחה. יש לבדוק את המקום הפנוי")
+
+func finish() -> void:
+    if _closing: return
+    _closing = true
+    save_game()
+    ready_to_play = false
+    sound.silence()
+    Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+    # Allow the audio thread to finish its current buffer before releasing streams.
+    await get_tree().create_timer(.12,true,false,true).timeout
+    get_tree().quit()
+
+func _physics_process(dt: float) -> void:
+    if not ready_to_play: return
+    if _restore_pos!=null:
+        player.safe_start(_restore_pos)
+        _restore_pos=null
+    if phone.is_open():
+        if phone.page not in ["pause","settings","help","mapping"] and not player.driving:
+            player.actor.animate(dt,0.,"ground",true)
+        return
+    if commands.wheel_open:
+        dt*=.18
+    _play_time+=dt
+    _traffic_phase()
+    var stick := controls.motion()
+    var car := mode in ["car","drive"]
+    var movement := Vector2(stick.x,commands.driving_pedals()) if car else stick
+    var up := 0.
+    if mode=="drone":
+        up=commands.driving_pedals() if controls.family!="keyboard" else Input.get_axis("r_sprint","r_jump")
+    var brake := Input.is_action_pressed("r_jump") if car else Input.is_action_pressed("r_sprint")
+    fleet.tick(dt,pilot_position(),remote_id,movement,up,brake)
+    if not commands.wheel_open:
+        camera.turn(dt,controls.camera_delta(dt))
+    if not player.driving:
+        var sprint := commands.run_latched or Input.is_action_pressed("r_sprint")
+        player.step(dt,stick if remote_id=="" else Vector2.ZERO,camera.yaw,sprint,
+            commands.scanning or remote_id!="" or commands.wheel_open,commands.scanning)
+    if mode=="foot":
+        camera.follow(dt,player,commands.scanning,false)
+        close_car=grid.nearest("car",player.global_position,4.25)
+    elif mode=="camera":
+        camera.cctv(grid.devices[remote_id].node)
+    else:
+        drive_speed=fleet.speed_of(remote_id)
+        camera.vehicle(dt,grid.devices[remote_id].node,drive_speed)
+    var pos := pilot_position()
+    if chasing:
+        chase_duration+=dt
+        pursuit_distance=fleet.closest_pursuer(pos)
+    grid.tick(dt,pos)
+    crowd.tick(dt,camera.global_position,pos)
+    if stick.length_squared()>.04: _last_move=elapsed
+    if _last_move>save_stamp and elapsed-save_stamp>18.:
+        mark_dirty()
+
+func _process(dt: float) -> void:
+    if not ready_to_play: return
+    elapsed+=dt
+    while not flash.is_empty() and elapsed-flash[0].at>1.2:
+        flash.pop_front()
+    if phone.is_open():
+        phone.stick(dt)
+    else:
+        commands.tick(dt)
+        if not commands.wheel_open:
+            scanner.survey(dt,camera,get_viewport().get_visible_rect().size,commands.scanning,remote_id)
+    if _dirty_at>0 and elapsed>_dirty_at:
+        save_game()
+    var singing: bool = grid.modes["person_00"]==0 and grid.outcomes.get("0",1)==1
+    sound.mix_frame(dt,camera.global_position,grid.blackout,singing,chasing,pursuit_distance,
+        mode in ["car","drive"],drive_speed,mode=="drone",phone.is_open())
+    hud.queue_redraw()
+    handset.queue_redraw()

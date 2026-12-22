@@ -1,0 +1,74 @@
+extends SceneTree
+## Reproducible in-engine stills for art review. Run as a Godot script with -- --qa.
+var game
+var folder := "user://"
+var shots := "game,scan,home,map,profile"
+var frames := 5
+func _init() -> void:
+    var args := OS.get_cmdline_user_args()
+    if not args.has("--qa"):
+        push_error("Use --qa to isolate gameplay from normal saves.")
+        quit(2)
+        return
+    for arg in args:
+        if arg.begins_with("--out="): folder=arg.trim_prefix("--out=")
+        if arg.begins_with("--shots="): shots=arg.trim_prefix("--shots=")
+        if arg.begins_with("--settle="): frames=int(arg.trim_prefix("--settle="))
+    run.call_deferred()
+
+func run() -> void:
+    DirAccess.make_dir_recursive_absolute(folder)
+    game = load("res://app/remote.tscn").instantiate()
+    root.add_child(game)
+    for _i in frames: await process_frame
+    print("Viewport ",root.get_visible_rect().size," initial aim ",game.scanner.aimed)
+    for key in shots.split(","):
+        if game.phone.is_open(): game.phone.close()
+        game.commands.cancel()
+        match key:
+            "scan":
+                game.commands.scanning = true
+                game.scanner.watch("person_00")
+                game.refresh_aim()
+            "profile": game.profile("person_00")
+            "home","powers","pause","help","settings","mapping","cases": game.phone.open(key)
+            "map": game.phone.open("categories")
+            "case":
+                for id in game.grid.clues[0]:
+                    game.grid.inspect(id)
+                game.phone.open("case",0)
+            "wheel":
+                game.commands.wheel_open=true
+                game.commands.wheel_target="person_00"
+            "chain":
+                for k in ["lamp","billboard","speaker","drone"]:
+                    game.grid.append_link(game.grid.nearest(k,game.player.position),1)
+                game.phone.open("chain")
+            "car":
+                game.take_control("car_00",true)
+            "drone":
+                game.take_control("drone_00",false)
+            "coast":
+                game.release_control()
+                game.player.stand(Vector3(-88,.03,18))
+                game.camera.yaw=1.29
+            "street":
+                game.release_control()
+                game.player.stand(Vector3(-68,.03,6))
+                game.camera.yaw=-1.386
+            "evening":
+                game.grid.batch("festival")
+            "blackout":
+                game.grid.toggle_power()
+        game.toast_until = -2.
+        for _i in 3: await process_frame
+        var img:=root.get_texture().get_image()
+        var path:=folder.path_join(key+".png")
+        var status:=img.save_png(path)
+        print(path,"  ",img.get_size(),"  ",error_string(status))
+        if status!=OK:
+            quit(1)
+            return
+    game.queue_free()
+    await process_frame
+    quit()
