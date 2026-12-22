@@ -70,7 +70,7 @@ func _run() -> void:
     var market := Vector3(-86.,1.5,19.)
     people.raining = true
     people.tick(.02, market, market)
-    _check(shopper.covered and not seller.covered and not people._people[0].actor.covered,
+    _check(people.devices[29].canopy and shopper.covered and not seller.covered and not people._people[0].actor.covered,
         "Street umbrellas for walkers")
     people.under_roof = func(_pt: Vector3) -> bool: return true
     people.tick(.02,market,market)

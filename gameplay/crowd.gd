@@ -256,6 +256,7 @@ func tick(dt: float, camera_position: Vector3, observer: Vector3) -> void:
             p.actor.travel(Vector2(0,1),steer)
             var cover := raining and pose=="ground" and not cell and casting.is_empty() and i in WITH_UMBRELLA
             if cover and under_roof.is_valid(): cover = not under_roof.call(body.global_position)
+            devices[i].canopy = cover
             p.actor.umbrella(cover)
             p.actor.animate(minf(.17,p.unseen),pace,pose,cell)
             p.unseen=0.

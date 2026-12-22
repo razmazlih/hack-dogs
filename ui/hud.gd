@@ -301,7 +301,12 @@ func _tracking() -> void:
         if p.distance_to(center)>size.y*.217: return
         var point:=p+Vector2(0,-32)
         if dev.kind=="person":
-            point.y-=clampf(294./maxi(1,dist),12.,85.)
+            var offset := 1.12 if dev.get("canopy",false) else .544
+            var head: Vector3 = game.grid.locate(id)+Vector3.UP*offset
+            if not game.camera.is_position_behind(head):
+                point.y = maxf(48.,game.camera.unproject_position(head).y-34.)
+            else:
+                point.y-=clampf(294./maxi(1,dist),12.,85.)
         var text: String = dev.name if (dev.kind!="person" or game.grid.scanned.has(id)) else "סריקת פרופיל"
         var w:=clampf(px(text,16,bold)+59.,105.,264.)
         var x:=point.x-w*.5
