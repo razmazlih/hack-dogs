@@ -1,7 +1,7 @@
 extends Camera3D
 ## Camera position is solved behind the shoulder, shortening against geometry.
 var yaw := .033
-var pitch := -.11
+var pitch := -.158
 var _manual := 0.0
 var _focus := ""
 var _user_yaw := yaw
@@ -22,7 +22,7 @@ func configure() -> void:
 
 func reset() -> void:
     yaw = .033
-    pitch = -.11
+    pitch = -.158
     _first = true
 
 func take_view(id: String, object: Node3D, airborne: bool) -> void:
@@ -83,8 +83,8 @@ func follow(dt: float, player, scan: bool, phone: bool) -> void:
     var origin: Vector3 = player.global_position
     origin.y = _look_height
     var speed := clampf(player.stride_speed/7.9,0,1)
-    _move_camera(dt,origin,3.44+.55*speed-1.19*_aim-1.03*_zoom,.65+.125*_aim+.17*_zoom,
-        60.+5.2*speed-10.*_aim-5.*_zoom,3)
+    _move_camera(dt,origin,3.21+.71*speed-1.06*_aim-.97*_zoom,.661+.124*_aim+.17*_zoom,
+        54.+9.6*speed-7.*_aim-4.*_zoom,3)
     player.actor.visible = _spacing > .77
 
 func vehicle(dt: float, vehicle_node: Node3D, speed: float) -> void:

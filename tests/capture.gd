@@ -39,8 +39,8 @@ func run() -> void:
                 game.hud.visible=false
             "interface":
                 game.hud.visible=true
-            "quality":
-                game.controls.options.quality = true
+            "quality","performance":
+                game.controls.options.quality = key=="quality"
                 game.apply_settings()
             "scan":
                 game.commands.scanning = true
@@ -64,10 +64,27 @@ func run() -> void:
                 game.take_control("car_00",true)
             "drone":
                 game.take_control("drone_00",false)
+            "walk","avenue":
+                game.release_control()
+                game.player.stand(Vector3(-58,.03,7.1))
+                game.camera.yaw=-1.44
+                game.camera.pitch=-.12
+                game.player.actor.rotation.y=game.camera.yaw
+            "sea":
+                game.release_control()
+                game.player.stand(Vector3(-102,.03,22.3))
+                game.camera.yaw=1.68
+                game.camera.pitch=-.11
+                game.player.actor.rotation.y=game.camera.yaw
             "coast":
                 game.release_control()
                 game.player.stand(Vector3(-88,.03,18))
                 game.camera.yaw=1.29
+            "windows":
+                game.release_control()
+                game.player.stand(Vector3(-54,.03,-1.3))
+                game.camera.yaw=-.10
+                game.camera.pitch=-.02
             "street":
                 game.release_control()
                 game.player.stand(Vector3(-68,.03,6))

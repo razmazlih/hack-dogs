@@ -6,6 +6,7 @@ const DUSK := preload("res://coast/dusk.gdshader")
 const TIDE := preload("res://coast/tide.gdshader")
 var environment := Environment.new()
 var sunlight := DirectionalLight3D.new()
+var _lens := CameraAttributesPractical.new()
 var _boats: Array[Node3D] = []
 var _flock := Node3D.new()
 var _elapsed := 0.0
@@ -20,9 +21,17 @@ func build() -> void:
     var world := WorldEnvironment.new()
     add_child(world)
     world.environment = environment
+    world.camera_attributes = _lens
+    # Keep nearby people and road signs sharp. Relax the focus at infinity.
+    _lens.dof_blur_far_distance = 33.0
+    _lens.dof_blur_far_transition = 114.0
+    _lens.dof_blur_near_distance = .49
+    _lens.dof_blur_near_transition = .35
+    _lens.dof_blur_amount = .068
     var sky_mat := ShaderMaterial.new()
     sky_mat.shader = DUSK
-    sky_mat.set_shader_parameter("harbour",preload("res://art/skies/industrial_sunset_puresky_2k.hdr"))
+    sky_mat.set_shader_parameter("harbour",preload("res://art/skies/evening_road_01_puresky_2k.hdr"))
+    sky_mat.set_shader_parameter("incoming",preload("res://art/skies/industrial_sunset_puresky_2k.hdr"))
     sky_mat.set_shader_parameter("nightfall",preload("res://art/skies/qwantani_moonrise_puresky_2k.hdr"))
     sky_mat.set_shader_parameter("clouds",preload("res://art/skies/kloofendal_overcast_puresky_2k.hdr"))
     sky_mat.set_shader_parameter("sun_dir", SUN.normalized())
@@ -55,10 +64,19 @@ func build() -> void:
     environment.glow_intensity = .36
     environment.glow_bloom = .009
     environment.glow_hdr_threshold = 1.23
-    environment.ssao_radius = 1.8
+    environment.volumetric_fog_albedo = Color("fee8d1")
+    environment.volumetric_fog_anisotropy = .62
+    environment.volumetric_fog_ambient_inject = .24
+    environment.volumetric_fog_length = 55.
+    environment.volumetric_fog_sky_affect = .11
+    environment.volumetric_fog_temporal_reprojection_amount = .82
+    environment.ssao_radius = 1.28
     environment.ssao_intensity = 2.5
     environment.ssao_detail = .84
-    environment.ssil_intensity = 1.02
+    environment.ssil_intensity = .89
+    environment.ssil_radius = 2.5
+    environment.ssr_max_steps = 54
+    environment.ssr_depth_tolerance = .33
     environment.ssao_horizon = .064
     environment.ssao_power = 1.68
     add_child(sunlight)
@@ -88,6 +106,9 @@ func set_quality(quality: bool) -> void:
     environment.ssao_enabled = plus
     environment.ssil_enabled = plus and quality
     environment.ssr_enabled = plus and quality
+    environment.volumetric_fog_enabled = plus and quality
+    _lens.dof_blur_near_enabled = plus and quality
+    _lens.dof_blur_far_enabled = plus and quality
     sunlight.directional_shadow_max_distance = 126.0 if quality else 82.0
     if _compat:
         sunlight.directional_shadow_max_distance = 58.0
@@ -114,12 +135,14 @@ func _atmosphere() -> void:
     sunlight.look_at(-Vector3(-.512,.375,-.821).normalized() if on else -SUN.normalized(),Vector3.UP)
     environment.ambient_light_color = Color("a6bfea") if on else Color("c5cddd")
     environment.ambient_light_sky_contribution = .85 if on else .91
-    environment.ambient_light_energy = .66 if on else (.82 if raining else .66)
+    environment.ambient_light_energy = .78 if on else (.84 if raining else .63)
     environment.fog_light_color = Color("4c638e") if on else Color("a5b6c0" if raining else "ccac92")
     environment.fog_light_energy = .54 if on else .81
     environment.glow_intensity = .83 if on else .36
     environment.glow_bloom = .035 if on else .009
-    environment.fog_density = (.0037 if on else .0027)*(1.72 if raining else 1.)
+    environment.fog_density = (.0034 if on else .00235)*(1.63 if raining else 1.)
+    environment.volumetric_fog_density = .0049 if raining else (.0025 if on else .00145)
+    environment.volumetric_fog_albedo = Color("dedfee") if on or raining else Color("ffe7ca")
 
 func _noise(seed_value: int, frequency: float, size_px: int) -> NoiseTexture2D:
     var noise := FastNoiseLite.new()
