@@ -52,7 +52,8 @@ func survey(dt: float, cam: Camera3D, canvas: Vector2, scanning: bool, exclude: 
         var at: Vector3 = grid.locate(id)
         var offset := at-source
         var far := offset.length_squared()
-        if far>radius*radius and id!=grid.target: continue
+        var reach:=108. if scanning and id=="camera_ferry" else radius
+        if far>reach*reach and id!=grid.target: continue
         if offset.dot(view)<.25: continue
         var point := cam.unproject_position(at)
         var delta := point-middle

@@ -19,9 +19,13 @@ func _map() -> void:
         if kind not in ["car","person","camera","drone"]: continue
         var p: Vector3=game.grid.locate(id)
         var tint: Color = {"person":MINT,"car":WHITE,"drone":RED,"camera":GOLD}[kind]
-        draw_circle(anchor+Vector2(p.x,p.z)*.62,2.12,tint,true,-1.,true)
+        draw_circle(anchor+on_chart(p)*.62,2.12,tint,true,-1.,true)
     var at: Vector3=board.beacon()
-    var beacon:=anchor+Vector2(at.x,at.z)*.62
+    var beacon:=anchor+on_chart(at)*.62
+    if board.at_sea():
+        circle(beacon,10.,MINT,2.)
+        icon("camera",beacon,15.,MINT)
+        return
     var amount: float=board._signal
     draw_circle(beacon,board.RADIUS*.62,Color(MINT,.16+.2*amount))
     circle(beacon,board.RADIUS*.62,MINT,2.)

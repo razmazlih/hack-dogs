@@ -19,6 +19,7 @@ const HUD = preload("res://ui/hud.gd")
 
 var city := District.new()
 var coast := Coast.new()
+var deck := preload("res://coast/deck_camera.gd").new()
 var weather := preload("res://world/weather.gd").new()
 var fleet := Fleet.new()
 var crowd := People.new()
@@ -79,6 +80,7 @@ func _ready() -> void:
     commands.setup(self)
     access.setup(self)
     add_child(coast)
+    coast.process_priority=-1
     coast.build()
     add_child(sky_show)
     add_child(city)
@@ -113,6 +115,7 @@ func _ready() -> void:
     grid.register(city.devices)
     grid.register(fleet.devices)
     grid.register(crowd.devices)
+    grid.register([deck.mount(coast._ferry)])
     grid.index_cases()
     add_child(control_room)
     control_room.setup(self)
@@ -290,7 +293,12 @@ func switch_rain() -> void:
     notify("גשם מעל נמל גלים" if coast.raining else "הגשם פסק")
 
 func area() -> String:
+    if remote_id==deck.ID: return "מעבורת המפרץ"
     return city.area_name(pilot_position())
+
+func road_target() -> Vector3:
+    # Police and escort drones stay with the agent on shore.
+    return player.global_position if remote_id==deck.ID else pilot_position()
 
 func pilot_position() -> Vector3:
     if not remote_id.is_empty():
@@ -330,14 +338,15 @@ func take_control(id: String, enter: bool) -> void:
     if remote_id!="": release_control()
     grid.inspect(id)
     commands.neutral()
+    if dev.kind=="camera" and grid.modes[id]==3:
+        grid.activate(id,0,false)
     remote_id = id
     mode = "drive" if enter else str(dev.kind)
     if enter:
         fleet.set_occupied(id)
         player.sit()
-    if mode=="camera" and grid.modes[id]==3:
-        grid.activate(id,0,false)
     camera.take_view(id,dev.node,mode=="drone")
+    if id==deck.ID: camera.aboard(deck,true)
     controls.vibrate(.32,.15)
     sound.cue("scan",-13.,1.5)
     notify("על ההגה" if enter else "מחובר מרחוק  ·  "+dev.name)
@@ -372,6 +381,9 @@ func release_control(exit_point := Vector3.INF) -> void:
     mode="foot"
     drive_speed=0
     commands.neutral()
+    # The very next input may refer to the wall screen back on shore.
+    # Reframe immediately so it cannot target a stale remote viewpoint.
+    camera.follow(0.,player,false,false)
     sound.cue("toggle",-15.,.85)
     mark_dirty()
 
@@ -398,7 +410,7 @@ func scramble() -> void:
 func toggle_chase() -> void:
     chasing=not chasing
     chase_duration=0.
-    fleet.set_chase(chasing,pilot_position())
+    fleet.set_chase(chasing,road_target())
     controls.vibrate(.46,.18)
     notify("סיירת הנמל בעקבותיך. אפשר לעצור בכל רגע" if chasing else "המרדף הופסק  ·  חזרה לשוטטות")
 
@@ -416,9 +428,11 @@ func _apply_device(id: String, value: int) -> void:
             if value==0: _signal_state.erase(id)
             _change_light(dev,value)
         _:
-            city.apply_device(id,value)
+            if id==deck.ID: deck.pan(value)
+            else: city.apply_device(id,value)
             if dev.kind=="camera" and id==remote_id:
                 if value==3: release_control()
+                elif id==deck.ID: camera.aboard(deck,true)
                 else: camera.yaw=dev.node.global_rotation.y
     if not _loading:
         if dev.kind in ["speaker","shutter","barrier","billboard"] and value>0:
@@ -561,7 +575,7 @@ func _physics_process(dt: float) -> void:
         fleet.tick(dt,pilot_position(),remote_id,Vector2.ZERO,0.,mode=="drive")
         access.tick(dt)
     else:
-        fleet.tick(dt,pilot_position(),remote_id,movement,up,brake)
+        fleet.tick(dt,road_target(),remote_id,movement,up,brake)
         _navigate(dt,stick)
     _simulate(dt,stick)
 
@@ -578,7 +592,8 @@ func _navigate(dt: float, stick: Vector2) -> void:
         camera.follow(dt,player,commands.scanning,false)
         close_car=grid.nearest("car",player.global_position,4.25)
     elif mode=="camera":
-        camera.cctv(grid.devices[remote_id].node)
+        if remote_id==deck.ID: camera.aboard(deck)
+        else: camera.cctv(grid.devices[remote_id].node)
     else:
         drive_speed=fleet.speed_of(remote_id)
         if camera.in_cabin:
@@ -590,7 +605,7 @@ func _simulate(dt: float, stick: Vector2) -> void:
     var pos := pilot_position()
     if chasing:
         chase_duration+=dt
-        pursuit_distance=fleet.closest_pursuer(pos)
+        pursuit_distance=fleet.closest_pursuer(road_target())
     grid.tick(dt,pos)
     crowd.tick(dt,camera.global_position,pos)
     street_life.tick(dt,pos,camera.global_position)
@@ -605,6 +620,7 @@ func _process(dt: float) -> void:
         control_room.tick(dt,photo.eye,true)
         weather.tick(0.,photo.eye.global_position)
         return
+    if remote_id==deck.ID: camera.aboard(deck)
     elapsed+=dt
     while not flash.is_empty() and elapsed-flash[0].at>1.2:
         flash.pop_front()

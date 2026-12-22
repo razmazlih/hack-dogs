@@ -255,13 +255,13 @@ func _large_map(max_x: float) -> void:
     for info in [[-87,85,"הטיילת"],[-30,-99,"המרינה"],[34,-32,"לב העיר"],[97,38,"עסקים"],[15,98,"המלאכה"]]:
         label(info[2],center.x+float(info[0])*s,center.y+float(info[1])*s,17,Color(WHITE,.57),bold)
     var at: Vector3 = game.pilot_position()
-    var m := center+Vector2(at.x,at.z)*s
+    var m := center+on_chart(at)*s
     var current: Dictionary = game.phone.rows[game.phone.cursor]
     var selected := str(current.value)
     for id in game.grid.devices:
         var dev: Dictionary = game.grid.devices[id]
         var pos: Vector3 = game.grid.locate(id)
-        var point := center+Vector2(pos.x,pos.z)*s
+        var point := center+on_chart(pos)*s
         var category: bool = game.phone.page=="categories" and selected==dev.kind
         var other: bool = game.phone.page=="kind" and game.phone.arg!="all" and game.phone.arg!=dev.kind
         var col := WHITE if dev.kind=="person" else Color("7499a1")

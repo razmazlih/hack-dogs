@@ -18,6 +18,11 @@ var number: FontVariation
 var game
 var _styles := {}
 
+# Compress only the offshore strip. All land coordinates remain metric.
+func on_chart(at: Vector3) -> Vector2:
+    var x:=at.x if at.x>=-116. else maxf(-151.,-116.+(at.x+116.)*.199)
+    return Vector2(x,at.z)
+
 func setup(owner_game) -> void:
     game = owner_game
     mouse_filter = Control.MOUSE_FILTER_IGNORE

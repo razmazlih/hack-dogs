@@ -145,7 +145,7 @@ func _hint_bar() -> void:
         prompts=[["use","פרטים"],["link","לשרשרת"],["hack","החזקה לפעולות"],["← →","מטרה"]]
     elif game.control_room.can_use():
         prompts=[["← →","החלפת מצלמה"],["use","מעבר לשידור"],
-            ["hack","חידוש שידור" if game.control_room.offline() else "מסיבה באזור"]]
+            ["hack",game.control_room.command_hint()]]
     elif game.close_car!="" and game.mode=="foot":
         prompts.append(["use","כניסה לרכב"])
     if game.chasing and not game.commands.scanning and not game.control_room.can_use():
@@ -179,7 +179,7 @@ func _radar() -> void:
     var world: Vector3 = game.pilot_position()
     var center:=Vector2(139,size.y-148)
     var radius:=94.
-    var yaw: float = game.camera.yaw
+    var yaw: float = game.camera.global_rotation.y
     var k:=.88 if game.mode in ["car","drone","drive"] else 1.49
     var col:=RED if game.chasing else MINT
     draw_circle(center,radius+6,Color(.015,.039,.062,.82),true,-1,true)
@@ -194,8 +194,9 @@ func _radar() -> void:
         draw_colored_polygon(ocean,Color("155366"))
     for x in [-104,-88,-68,0,68,136]:
         _map_line(center,Vector2.RIGHT,(x-world.x)*k,(4.7 if x < -68 else 9.5)*k,Color("3f5960"),yaw,radius)
-    for z in [-132,-66,0,66,132]:
-        _map_line(center,Vector2.DOWN,(z-world.z)*k,7.5*k,Color("3f5960"),yaw,radius)
+    if world.x>=-116.:
+        for z in [-132,-66,0,66,132]:
+            _map_line(center,Vector2.DOWN,(z-world.z)*k,7.5*k,Color("3f5960"),yaw,radius)
     var adjusted := Vector2(world.x,world.z)
     for id in game.grid.devices:
         var dev: Dictionary = game.grid.devices[id]

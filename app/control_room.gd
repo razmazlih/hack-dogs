@@ -56,7 +56,15 @@ func id() -> String:
 func offline() -> bool:
     return game.grid.blackout or game.grid.modes[id()]==3
 
+func at_sea() -> bool:
+    return id()==game.deck.ID
+
+func command_hint() -> String:
+    if offline(): return "חידוש שידור"
+    return "סיבוב המצלמה" if at_sea() else "מסיבה באזור"
+
 func pose() -> Transform3D:
+    if at_sea(): return game.deck.view()
     var mount: Node3D=game.grid.devices[id()].node
     var axis := mount.global_basis.orthonormalized()
     if id()==First and game.grid.modes[First]==0:
@@ -106,11 +114,15 @@ func receive(e: InputEvent) -> bool:
             restore_feed()
             direction=pose().basis.get_euler()
         game.take_control(id(),false)
-        game.camera.yaw=direction.y
-        game.camera.pitch=direction.x
+        if not at_sea():
+            game.camera.yaw=direction.y
+            game.camera.pitch=direction.x
     elif e.is_action_pressed("r_hack"):
         if offline():
             restore_feed()
+        elif at_sea():
+            game.grid.activate(id(),(int(game.grid.modes[id()])+1)%3)
+            game.sound.cue("toggle")
         else:
             game.grid.street_party(beacon(),RADIUS)
             game.controls.vibrate(.26,.11)
@@ -177,6 +189,8 @@ func tick(dt: float, eye: Camera3D, frozen: bool) -> void:
     _active=true
     _next=1./(14. if game.controls.options.quality else 8.)
     _adjust_exposure()
+    _camera.far=650. if at_sea() else 159.
+    _camera.fov=57. if at_sea() else 51.
     _camera.global_transform=pose()
     _overlay.queue_redraw()
     _material.set_shader_parameter("online",true)

@@ -150,6 +150,15 @@ func boarding(dt: float, car: Node3D, t: float, entering: bool) -> void:
     _first=true
     _move_camera(dt,root,lerpf(4.51,6.94,finish),0.,lerpf(43.,63.,finish),1)
 
+func aboard(deck: Node3D, center := false) -> void:
+    if center:
+        yaw=0.
+        pitch=0.
+    pitch=clampf(pitch,-1.12,.79)
+    global_transform=deck.view(yaw,pitch)
+    fov=57.
+    _first=false
+
 func cctv(object: Node3D) -> void:
     global_position = object.global_position-object.global_basis.z.normalized()*.45
     pitch = clampf(pitch,-1.39,.07)

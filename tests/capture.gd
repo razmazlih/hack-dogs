@@ -140,6 +140,19 @@ func run() -> void:
                 game.photo.eye.global_position = gull*Vector3(-1.94,.85,-3.52)
                 game.photo.eye.look_at(gull.origin,Vector3.UP)
                 game.photo.eye.fov = 29.
+            "deck","deck_port","deck_starboard":
+                game.coast._elapsed=5.8
+                game.coast._ferry.tick(5.8)
+                game.grid.activate(game.deck.ID,["deck","deck_port","deck_starboard"].find(key))
+                game.take_control(game.deck.ID,false)
+            "deck_map":
+                game.phone.open("categories")
+                game.grid.target=game.deck.ID
+            "deck_hub":
+                game.control_room.visit()
+                game.control_room.selected=game.control_room.channels.find(game.deck.ID)
+                game.grid.activate(game.deck.ID,0)
+                for i in 6: await process_frame
             "ferry","ferry_up":
                 game.release_control()
                 game.coast._elapsed=5.05

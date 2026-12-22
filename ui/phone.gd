@@ -278,6 +278,7 @@ func refresh() -> void:
             item("הפסקת גשם" if game.coast.raining else "גשם מעל הנמל","מזג האוויר","lamp","rain")
             item("מסיבת רחוב","מוזיקה, ריקודים ואור","speaker","batch","festival")
             item("מעבר לחדר הבקרה","שידורים חיים מהמוסך","camera","control_room")
+            item("מצלמת המעבורת","שידור חי מהסיפון","camera","control",game.deck.ID)
             item("סיום מופע הזיקוקים" if game.sky_show.active else "זיקוקים מעל המפרץ","כיבוי" if game.sky_show.active else "מעבר לחוף בלילה","pulse","sky_show")
             item("דממה בכבישים","עצירת התנועה","traffic","batch","freeze")
             item("דרך פתוחה","מחסומים, שערים ורמזורים","barrier","batch","open")
