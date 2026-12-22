@@ -24,7 +24,7 @@ func _draw() -> void:
         _objectives()
         if not game.commands.wheel_open:
             _hint_bar()
-            _tracking()
+            if not game.control_room.can_use(): _tracking()
         if game.commands.wheel_open: _wheel()
         if game.elapsed<_until and game.controls.options.subtitles:
             _banner("♪   "+_subtitle,size.y-143,Color("d6ebea"),16)
@@ -128,9 +128,12 @@ func _hint_bar() -> void:
             prompts.append(["Space / Shift" if c.family=="keyboard" else ("R2 / L2" if c.family=="sony" else "RT / LT"),"גובה"])
     if game.commands.scanning:
         prompts=[["use","פרטים"],["link","לשרשרת"],["hack","החזקה לפעולות"],["← →","מטרה"]]
+    elif game.control_room.can_use():
+        prompts=[["← →","החלפת מצלמה"],["use","מעבר לשידור"],
+            ["hack","חידוש שידור" if game.control_room.offline() else "מסיבה באזור"]]
     elif game.close_car!="" and game.mode=="foot":
         prompts.append(["use","כניסה לרכב"])
-    if game.chasing and not game.commands.scanning:
+    if game.chasing and not game.commands.scanning and not game.control_room.can_use():
         prompts.append(["previous","שיבוש סיירת"])
     if not game.controls.options.hints: prompts=[]
     for key in prompts:

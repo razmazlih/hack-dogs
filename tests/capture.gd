@@ -157,6 +157,18 @@ func run() -> void:
                 game.release_control()
                 game.player.stand(Vector3(-88,.03,18))
                 game.camera.yaw=1.29
+            "garage","wall","den_signal","no_signal":
+                game.control_room.visit()
+                if key=="den_signal":
+                    game.grid.street_party(game.control_room.beacon(),26.)
+                if key=="no_signal":
+                    game.grid.activate(game.control_room.id(),3)
+                if key=="wall":
+                    game.photo.open()
+                    game.photo.guides=false
+                    game.photo.eye.global_position=Vector3(-46.71,1.731,86.58)
+                    game.photo.eye.look_at(game.control_room.WALL,Vector3.UP)
+                    game.photo.eye.fov=45.3
             "lens_shop","dessert_shop","book_shop":
                 game.release_control()
                 game.photo.open()

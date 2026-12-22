@@ -180,6 +180,33 @@ func quick(id: String) -> void:
     if devices.has(id):
         activate(id,(int(modes[id])+1)%4)
 
+## A control-room shortcut affects only the area in the selected camera feed.
+## A second press returns the same area to its normal rhythm. Either operation
+## produces one undo record, including any settings customized by the player.
+func street_party(at: Vector3, radius: float) -> int:
+    var preset: Dictionary = GROUPS.festival
+    var nearby := {}
+    var playing := true
+    for id in devices:
+        var kind: String = devices[id].kind
+        if not preset.has(kind) or at.distance_squared_to(locate(id)) > radius*radius: continue
+        nearby[id] = preset[kind]
+        if modes[id]!=preset[kind]: playing=false
+    var undo := {}
+    for id in nearby:
+        var value: int = 0 if playing else nearby[id]
+        if modes[id]==value: continue
+        undo[id]=modes[id]
+        _set_mode(id,value)
+        if undo.size()<=8: pulse.emit(id)
+    _remember(undo)
+    if undo.is_empty():
+        message.emit("אין קהל או רמקולים באזור השידור")
+    else:
+        message.emit(("המסיבה הסתיימה" if playing else "מסיבת רחוב")+"  ·  %d חיבורים השתנו"%undo.size())
+        dirty.emit()
+    return undo.size()
+
 func batch(preset: String) -> void:
     if not GROUPS.has(preset) and preset != "reset":
         return

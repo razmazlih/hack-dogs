@@ -85,6 +85,7 @@ func receive(e: InputEvent) -> void:
         elif e.is_action_pressed("r_previous") or (e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_WHEEL_UP):
             wheel_selection = posmod(wheel_selection-1,6)
         return
+    if game.control_room.receive(e): return
     if e.is_action_pressed("r_phone"):
         game.phone.open()
     elif e.is_action_pressed("r_chase"):

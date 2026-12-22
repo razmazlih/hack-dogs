@@ -37,6 +37,7 @@ var phone := Phone.new()
 var hud := HUD.new()
 var photo := preload("res://ui/photo.gd").new()
 var footprints := preload("res://world/footprints.gd").new()
+var control_room := preload("res://app/control_room.gd").new()
 var story_lens := preload("res://app/story_lens.gd").new()
 var elapsed := 0.
 var chasing := false
@@ -108,6 +109,8 @@ func _ready() -> void:
     grid.register(fleet.devices)
     grid.register(crowd.devices)
     grid.index_cases()
+    add_child(control_room)
+    control_room.setup(self)
     grid.switched.connect(_apply_device)
     grid.pulse.connect(_pulse)
     grid.dirty.connect(mark_dirty)
@@ -469,6 +472,7 @@ func finish() -> void:
     ready_to_play = false
     sound.silence()
     fleet.silence()
+    control_room.close()
     Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
     await sound.drain()
     get_tree().quit()
@@ -545,6 +549,7 @@ func _process(dt: float) -> void:
     if not ready_to_play: return
     if photo.visible:
         photo.tick(dt)
+        control_room.tick(dt,photo.eye,true)
         weather.tick(0.,photo.eye.global_position)
         return
     elapsed+=dt
@@ -561,6 +566,7 @@ func _process(dt: float) -> void:
             scanner.survey(dt,camera,get_viewport().get_visible_rect().size,commands.scanning,remote_id)
     if _dirty_at>0 and elapsed>_dirty_at:
         save_game()
+    control_room.tick(dt,story_lens if story_lens.active() else camera,phone.is_open())
     var singing: bool = grid.modes["person_00"]==0
     var listening_at := story_lens.global_position if story_lens.active() else camera.global_position
     weather.tick(dt,listening_at,camera.in_cabin and not story_lens.active())

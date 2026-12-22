@@ -267,6 +267,41 @@ func run() -> void:
     check(g.photo.eye.global_transform.is_equal_approx(pose) and g.photo.exposure==0.,"Restore framing")
     await tap(JOY_BUTTON_B)
     check(g.hud.visible and g.camera.current and not g.photo.visible,"Return from viewfinder")
+    g.phone.open("powers")
+    var jump := -1
+    for i in g.phone.rows.size():
+        if g.phone.rows[i].action=="control_room": jump=i
+    check(jump>=0,"Room shortcut in city controls")
+    g.phone.cursor=jump
+    g.phone.choose()
+    await frames(7)
+    var room = g.control_room
+    check(room.can_use() and room.channels.size()==g.grid.by_kind.camera.size(),"Front of live display")
+    check(g.grid.modes[room.Door]==1 and not g.phone.is_open(),"Garage opens for exit")
+    var feed: String = room.id()
+    await tap(JOY_BUTTON_DPAD_RIGHT)
+    check(room.id()!=feed,"Cycle security feed")
+    await tap(JOY_BUTTON_DPAD_LEFT)
+    check(room.id()==feed,"Return to market feed")
+    if g.grid.blackout: g.grid.toggle_power()
+    g.grid.activate(feed,3)
+    check(room.offline(),"Disabled camera drops link")
+    await tap(JOY_BUTTON_RIGHT_SHOULDER)
+    check(not room.offline(),"Reconnect disabled camera")
+    g.grid.activate("person_00",0)
+    var before_event: Dictionary=g.grid.modes.duplicate()
+    await tap(JOY_BUTTON_RIGHT_SHOULDER)
+    check(g.grid.modes.person_00==2,"Party reaches Lia")
+    check(g.grid.modes.person_14==before_event.person_14,"Party excludes distant residents")
+    g.grid.undo_last()
+    check(g.grid.modes==before_event,"One step undoes the local broadcast")
+    await tap(JOY_BUTTON_Y)
+    check(g.mode=="camera" and g.remote_id==feed,"Enter viewed camera")
+    await tap(JOY_BUTTON_B)
+    check(g.mode=="foot" and room.can_use(),"Back to display")
+    g.return_home()
+    await frames(5)
+    check(not room.can_use(),"Room controls released at the market")
     for i in range(30,42):
         var local_id: String = "person_%02d"%i
         g.phone.open("device",local_id)

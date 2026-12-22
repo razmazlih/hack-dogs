@@ -273,6 +273,7 @@ func refresh() -> void:
             item("חזרה לשקיעה" if game.coast.night else "אורות הלילה","שינוי שעת היום","lamp","hour")
             item("הפסקת גשם" if game.coast.raining else "גשם מעל הנמל","מזג האוויר","lamp","rain")
             item("מסיבת רחוב","מוזיקה, ריקודים ואור","speaker","batch","festival")
+            item("מעבר לחדר הבקרה","שידורים חיים מהמוסך","camera","control_room")
             item("דממה בכבישים","עצירת התנועה","traffic","batch","freeze")
             item("דרך פתוחה","מחסומים, שערים ורמזורים","barrier","batch","open")
             item("מצב חירום","תאורה ואזעקות","chase","batch","red")
@@ -363,6 +364,9 @@ func choose() -> void:
             rig.reset_bindings()
             game.mark_dirty()
             refresh()
+        "control_room":
+            close()
+            game.control_room.visit()
         "home_spawn":
             close()
             game.return_home()
