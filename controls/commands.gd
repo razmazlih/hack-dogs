@@ -55,6 +55,15 @@ func receive(e: InputEvent) -> void:
         if not game.handset.handle_mouse(e):
             game.phone.handle(e)
         return
+    if game.access.active():
+        if e.is_pressed() and not e.is_echo():
+            if e.is_action_pressed("r_pause"):
+                game.phone.open("pause")
+            elif e.is_action_pressed("r_back") and game.access.phase==game.access.Phase.WALK:
+                game.access.cancel()
+            elif e.is_action_pressed("r_use") or e.is_action_pressed("r_back"):
+                game.access.skip()
+        return
     if e is InputEventMouseMotion:
         if wheel_open:
             _cursor = (_cursor+e.relative*.012).limit_length()
@@ -74,7 +83,7 @@ func receive(e: InputEvent) -> void:
         return
     if e.is_action_pressed("r_back"):
         if scanning or wheel_open: cancel()
-        elif game.remote_id!="": game.release_control()
+        elif game.remote_id!="": game.access.exit_car()
         else: game.grid.undo_last()
         return
     if wheel_open:
@@ -112,11 +121,11 @@ func receive(e: InputEvent) -> void:
         if scanning and _can_use(scanner.aimed):
             game.profile(scanner.aimed)
         elif game.remote_id!="":
-            game.release_control()
+            game.access.exit_car()
         else:
             var car: String = game.grid.nearest("car",game.player.global_position,4.25)
             if car!="":
-                game.take_control(car,true)
+                game.access.enter(car)
             elif _can_use(scanner.aimed):
                 game.profile(scanner.aimed)
             else:

@@ -101,7 +101,12 @@ func _free(point: Vector3) -> bool:
     query.exclude = [get_rid()]
     return get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
 
-func exit_at(car: Node3D) -> void:
+func exit_at(car: Node3D, preferred := Vector3.INF) -> void:
+    if preferred.is_finite():
+        var floor_hit := _ray(preferred+Vector3.UP*.84,preferred-Vector3.UP*.62)
+        if not floor_hit.is_empty() and floor_hit.normal.y>.65 and _free(floor_hit.position):
+            stand(floor_hit.position+Vector3.UP*.026)
+            return
     for delta in [Vector3(-1.86,0,0),Vector3(1.86,0,0), Vector3(0,0,3.37),Vector3(0,0,-3.37)]:
         var p: Vector3 = car.global_position + car.global_basis.orthonormalized()*delta
         var hit := _ray(p+Vector3.UP*1.26,p-Vector3.UP*3.24)

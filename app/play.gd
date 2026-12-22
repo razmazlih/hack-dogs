@@ -29,6 +29,7 @@ var archive := Archive.new()
 var scanner := Scanner.new(grid)
 var player := Walker.new()
 var camera := Lens.new()
+var access := preload("res://controls/car_access.gd").new()
 var controls := Controls.new()
 var commands := Commands.new()
 var sound := Mixer.new()
@@ -75,6 +76,7 @@ func _ready() -> void:
     var data := archive.read() if _save_enabled else {}
     controls.build(data.get("settings",{}))
     commands.setup(self)
+    access.setup(self)
     add_child(coast)
     coast.build()
     add_child(city)
@@ -233,6 +235,7 @@ func ui_focus(open: bool) -> void:
         refresh_aim()
 
 func return_home() -> void:
+    access.cancel()
     story_lens.stop()
     if remote_id!="": release_control()
     if chasing: toggle_chase()
@@ -291,6 +294,7 @@ func take_control(id: String, enter: bool) -> void:
     if not grid.devices.has(id): return
     var dev: Dictionary = grid.devices[id]
     if dev.kind not in ["camera","car","drone"]: return
+    access.cancel()
     if remote_id!="": release_control()
     grid.inspect(id)
     commands.neutral()
@@ -318,7 +322,8 @@ func toggle_cabin() -> void:
         camera.pitch = -.197
     sound.cue("toggle",-18.,1.2)
 
-func release_control() -> void:
+func release_control(exit_point := Vector3.INF) -> void:
+    access.cancel()
     if remote_id=="": return
     var dev: Dictionary = grid.devices[remote_id]
     if mode=="drive":
@@ -326,7 +331,7 @@ func release_control() -> void:
             fleet.cabin_view(false)
             camera.set_cabin(false)
         fleet.set_occupied("")
-        player.exit_at(dev.node)
+        player.exit_at(dev.node,exit_point)
         player.actor.rotation.y=dev.node.global_rotation.y
     var old_yaw := camera.yaw
     camera.return_view()
@@ -468,6 +473,7 @@ func save_game(manual:=false) -> void:
 func finish() -> void:
     if _closing: return
     _closing = true
+    access.cancel()
     save_game()
     ready_to_play = false
     sound.silence()
@@ -514,7 +520,15 @@ func _physics_process(dt: float) -> void:
     if mode=="drone":
         up=commands.driving_pedals() if controls.family!="keyboard" else Input.get_axis("r_sprint","r_jump")
     var brake := Input.is_action_pressed("r_jump") if car else Input.is_action_pressed("r_sprint")
-    fleet.tick(dt,pilot_position(),remote_id,movement,up,brake)
+    if access.active():
+        fleet.tick(dt,pilot_position(),remote_id,Vector2.ZERO,0.,mode=="drive")
+        access.tick(dt)
+    else:
+        fleet.tick(dt,pilot_position(),remote_id,movement,up,brake)
+        _navigate(dt,stick)
+    _simulate(dt,stick)
+
+func _navigate(dt: float, stick: Vector2) -> void:
     if not commands.wheel_open:
         camera.turn(dt,controls.camera_delta(dt))
     if mode=="foot" and not commands.scanning and not commands.wheel_open:
@@ -534,6 +548,8 @@ func _physics_process(dt: float) -> void:
             camera.cabin(fleet.cabin_transform(remote_id,camera.cabin_look))
         else:
             camera.vehicle(dt,grid.devices[remote_id].node,drive_speed)
+
+func _simulate(dt: float, stick: Vector2) -> void:
     var pos := pilot_position()
     if chasing:
         chase_duration+=dt
@@ -560,7 +576,7 @@ func _process(dt: float) -> void:
     elif story_lens.active():
         story_lens.tick(dt)
         if not story_lens.active(): commands.neutral()
-    else:
+    elif not access.active():
         commands.tick(dt)
         if not commands.wheel_open:
             scanner.survey(dt,camera,get_viewport().get_visible_rect().size,commands.scanning,remote_id)

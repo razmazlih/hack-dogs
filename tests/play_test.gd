@@ -165,7 +165,31 @@ func run() -> void:
     g.player.stand(Vector3(-73.92,.08,23.))
     await frames(5)
     await tap(JOY_BUTTON_Y)
+    check(g.access.phase==g.access.Phase.WALK,"Walk from the far side of the coupe")
+    for i in 225:
+        if g.access.phase!=g.access.Phase.WALK: break
+        await frames(1)
+    check(g.access.phase==g.access.Phase.ENTER,"Swing door after walking")
+    check(g.player.position.distance_to(g.fleet.boarding_spot("car_00"))<.33,
+        "Finish approach beside driver's seat")
+    await frames(33)
+    check(g.fleet._boarding and absf(g.fleet._boarding._leaf.rotation.y)>.69,"Driver door opens")
     check(g.mode=="drive" and not g.player.visible,"Enter parked coupe")
+    await tap(JOY_BUTTON_START)
+    var held_phase: float = g.access.elapsed
+    await frames(6)
+    check(g.phone.page=="pause" and g.access.elapsed==held_phase,"Door animation pauses with game")
+    await tap(JOY_BUTTON_B)
+    await frames(59)
+    check(not g.access.active() and not g.fleet._boarding,"Door latches behind driver")
+    await tap(JOY_BUTTON_Y)
+    check(g.access.phase==g.access.Phase.EXIT,"Stationary exit animates")
+    await frames(86)
+    check(g.mode=="foot" and g.player.position.distance_to(g.fleet.boarding_spot("car_00"))<.16,
+        "Exit returns to planted foot location")
+    await tap(JOY_BUTTON_Y)
+    await tap(JOY_BUTTON_Y)
+    check(g.mode=="drive" and not g.access.active(),"Immediate skip restores controls")
     await tap(JOY_BUTTON_DPAD_RIGHT)
     check(g.camera.in_cabin and g.camera.near<.03,"Cabin via D-pad")
     check(g.camera.position.distance_to(g.pilot_position())<1.8,"Interior follows seat")

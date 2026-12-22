@@ -419,3 +419,14 @@ func fly(delta: float, time: float, local: Vector3, police: bool, landed: bool, 
 	_switch("blue", not landed and fmod(time, 0.6) < 0.3)
 	_switch("red", not landed and fmod(time, 0.6) >= 0.3)
 	headlamp.visible = (police or light) and not landed
+
+
+func door_part(mesh: ArrayMesh, mirror: Material) -> MeshInstance3D:
+	var section := _part(shell, mesh, Color.WHITE, 30.0)
+	for i in mesh.get_surface_count():
+		var slot := mesh.surface_get_name(i)
+		if _slots.has(slot):
+			section.set_surface_override_material(i,shell.get_surface_override_material(_slots[slot]))
+		elif slot == "mirror":
+			section.set_surface_override_material(i, mirror)
+	return section

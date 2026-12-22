@@ -16,6 +16,14 @@ func _draw() -> void:
         if game.story_lens.active():
             _story()
             return
+        if game.access.active():
+            if game.controls.options.hints:
+                var glyph: String = game.controls.glyph("use")
+                var at:=Vector2(size.x-105.,size.y-55.)
+                box(Rect2(at-Vector2(72,22),Vector2(144,44)),DARK,10)
+                right("דילוג",at.x+48,at.y,19,WHITE,bold)
+                pill(glyph,at.x-34,at.y,INK_2,MINT,16)
+            return
         if game.commands.scanning or game.mode=="camera":
             _vision()
         _broadcast()

@@ -204,7 +204,29 @@ def terrain():
     save("splash", spray)
 
 
+def cab_doors():
+    """Layer a sprung latch click over a damping door panel and body cavity."""
+    local = np.random.default_rng(71521)
+    t = time(.91)
+    def hit(start, tone, decay, band):
+        x = np.maximum(0., t - start)
+        metal = local.normal(0., 1., t.shape)
+        metal = sosfilt(butter(3, band, btype="bandpass", fs=RATE, output="sos"), metal)
+        panel = sine(x*tone+.09*(1.-np.exp(-x*96))) + .31*sine(x*1.916*tone)
+        return (x>0.) * np.exp(-x*decay) * (metal*1.18+panel*.44)
+    spring = hit(.012, 889, 66, [2600, 7700])*.64 + hit(.043, 297, 46, [530, 4850])
+    release = spring + hit(.084, 123, 21, [95, 940])*.82
+    slam = hit(.012, 63, 17, [58, 438])*1.5 + hit(.031, 138, 31, [75, 2460])*.93
+    slam += hit(.073, 326, 42, [290, 4400])*.53 + hit(.152, 74, 26, [55, 630])*.31
+    for name, source in (("unlatch", release), ("latch", slam)):
+        room = np.zeros_like(source)
+        for delay, volume in [(.053, .16), (.097, .093), (.167, .044)]:
+            room += np.roll(source, int(delay*RATE))*volume
+        save(name, source+room, .86)
+
+
 if __name__ == "__main__":
+    cab_doors()
     terrain()
     rain()
     sounds()

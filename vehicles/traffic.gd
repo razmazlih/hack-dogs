@@ -1,5 +1,6 @@
 extends Node3D
 ## Fleet facade. Controllers and remote commands share the same physical bodies.
+const Boarding = preload("res://vehicles/boarding.gd")
 const Parking = preload("res://vehicles/parking.gd")
 const RoadEffects = preload("res://vehicles/road_effects.gd")
 const StreetAudio = preload("res://vehicles/street_audio.gd")
@@ -25,6 +26,7 @@ var _night := false
 var _rain := false
 var _blackout := false
 var _time := 0.0
+var _boarding: Boarding
 var _occupied := ""
 var _hero: Courier
 var _cockpit: Cockpit
@@ -267,6 +269,7 @@ func speed_of(id: String) -> float:
 func set_occupied(id: String) -> void:
 	if _occupied == id:
 		return
+	end_boarding()
 	if _cars.has(_occupied):
 		_cars[_occupied].set_seated(false)
 		_cars[_occupied].art.interior.show()
@@ -295,11 +298,38 @@ func set_occupied(id: String) -> void:
 
 func _steer_driver(delta: float, car: Motorcar) -> void:
 	var angle := car._steer * 1.74
-	_hero.drive(delta, angle)
+	if not _boarding:
+		_hero.drive(delta, angle)
 	_cockpit.apply(angle, car.speed, delta, _in_cabin)
 	if _in_cabin and _mirror_enabled:
 		var sky_state := int(_rain) + 2*int(_night)
 		_rear_view.refresh(delta,self,car.art.shell,_cockpit._mirror,sky_state)
+
+
+func boarding_spot(id: String) -> Vector3:
+	return Boarding.spot(_cars[id]) if _cars.has(id) else Vector3.ZERO
+
+
+func begin_boarding(id: String, entering: bool, feet: Vector3, yaw: float) -> bool:
+	if _boarding or _in_cabin or id != _occupied or not _cars.has(id):
+		return false
+	if not Boarding.clear(_cars[id]):
+		return false
+	_boarding = Boarding.new()
+	_boarding.start(_cars[id], _hero, _cockpit, entering, feet, yaw)
+	return true
+
+
+func pose_boarding(t: float) -> void:
+	if _boarding:
+		_boarding.pose(t)
+
+
+func end_boarding() -> void:
+	if _boarding:
+		_boarding.finish()
+		_boarding = null
+		_steer_driver(.0, _cars[_occupied])
 
 
 func cabin_transform(id: String, look: Vector2 = Vector2.ZERO) -> Transform3D:

@@ -1,7 +1,7 @@
 extends Node3D
 ## Distance-based stems occupy the scene, while music and interface clicks stay wide.
 const BEDS := ["waves","crowd","score","escape","siren","rotor","motor","rain"]
-const FOLEY := ["sole0","sole1","sole2","sole3","gravel","plank","splash","power","alert","scan","blip","toggle","link","ring"]
+const FOLEY := ["sole0","sole1","sole2","sole3","gravel","plank","splash","power","alert","scan","blip","toggle","link","ring","unlatch","latch"]
 var _tracks := {}
 var _effects := {}
 var _party := {}

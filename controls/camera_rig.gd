@@ -116,6 +116,27 @@ func vehicle(dt: float, vehicle_node: Node3D, speed: float) -> void:
     root.y += .38 if _drone else 1.49
     _move_camera(dt,root,3.56 if _drone else 6.94,0.,63.+minf(9.0,absf(speed)*.32),1)
 
+func approach_car(dt: float, car: Node3D, walker: Node3D) -> void:
+    # Keep both shoes and roof visible when the character passes behind the car.
+    var radial:=walker.global_position-car.global_position
+    var root:=car.global_position.lerp(walker.global_position,.52)+Vector3.UP*1.27
+    if radial.length_squared()>1.:
+        yaw=lerp_angle(yaw,atan2(radial.x,radial.z),1.-exp(-7.8*dt))
+    pitch=lerpf(pitch,-.312,1.-exp(-6.*dt))
+    _move_camera(dt,root,5.55,.18,57.,1)
+
+func boarding(dt: float, car: Node3D, t: float, entering: bool) -> void:
+    # Frame the driver's handle. Sweep the camera arm against walls, then
+    # settle into the existing chase view as the door catches.
+    var finish:=smoothstep(.79,1.,t) if entering else 0.
+    var seat:=car.to_global(Vector3(-.78,.859,-.01))
+    var root:=seat.lerp(car.global_position+Vector3.UP*1.49,finish)
+    var angle:=lerpf(-.997,-.887,t)
+    yaw=car.global_rotation.y+angle*(1.-finish)
+    pitch=lerpf(-.251,-.197,finish)
+    _first=true
+    _move_camera(dt,root,lerpf(4.51,6.94,finish),0.,lerpf(43.,63.,finish),1)
+
 func cctv(object: Node3D) -> void:
     global_position = object.global_position-object.global_basis.z.normalized()*.45
     pitch = clampf(pitch,-1.39,.07)
