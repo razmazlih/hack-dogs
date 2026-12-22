@@ -50,7 +50,6 @@ var condition := 0
 var timers: Array = []
 var scheduled: Array = []
 var _time := 0.0
-var _last_delay := 0.0
 var _car_check := 0.0
 
 func register(list: Array) -> void:

@@ -1,0 +1,149 @@
+extends Node3D
+## Short routes through the shopfronts and along the water, plus longer city walks.
+const Cast = preload("res://gameplay/residents.gd")
+const STOPS := [
+    Vector2(-89,16), Vector2(-86,7), Vector2(-90,-10), Vector2(-86,36), Vector2(-90,43),
+    Vector2(-89,-42),Vector2(-87,-57),Vector2(-90,-68),Vector2(-87,65),Vector2(-89,32),
+    Vector2(-61,-19),Vector2(-29,-7),Vector2(-7,-31),Vector2(-87,109),Vector2(-89,-99),
+    Vector2(7,-45),Vector2(32,-59),Vector2(61,-13),Vector2(75,29),Vector2(109,7),
+    Vector2(-86,-27),Vector2(-89,-20),Vector2(-61,-47),Vector2(-42,7),Vector2(-7,44),
+    Vector2(-61,21),Vector2(-29,59),Vector2(7,38),Vector2(47,7),Vector2(-86,19)
+]
+var devices: Array[Dictionary] = []
+var _people: Array[Dictionary] = []
+var _modes := {}
+var _outcomes := {}
+var _shadow: PlaneMesh
+var _time := 0.
+var _frame := 0
+
+func build(actor_type: Script) -> void:
+    _shadow = _make_shadow()
+    for i in Cast.PEOPLE.size():
+        var parent := Node3D.new()
+        add_child(parent)
+        var home: Vector2 = STOPS[i]
+        parent.position = Vector3(home.x,.027,home.y)
+        parent.name = Cast.id_for(i)
+        var actor = actor_type.new()
+        parent.add_child(actor)
+        actor.setup(i)
+        actor.rotation.y = PI+.194 if i==0 else (i*3.052+.29)
+        var blob := MeshInstance3D.new()
+        blob.mesh = _shadow
+        blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        parent.add_child(blob)
+        var profile := Cast.profile(i)
+        var id := Cast.id_for(i)
+        devices.append({"id":id, "kind":"person", "node":parent, "offset":1.39,
+            "name":profile.name, "zone":profile.role, "profile":profile})
+        _modes[id] = 0
+        _people.append({"id":id, "body":parent,"actor":actor, "home":parent.position,
+            "direction":_route(home), "sign":1 if i%2==0 else -1,
+            "reach":8.+fmod(i*6.7,14.), "wait":float(i%5)*.82, "step":0.,
+            "shock":0., "rest":0., "looking":null, "unseen":0.0})
+
+func _route(home: Vector2) -> Vector3:
+    if home.x < -75 or home.x in [-61.,-7.,7.,61.,75.,129.]:
+        return Vector3.FORWARD
+    return Vector3.RIGHT
+
+func _make_shadow() -> PlaneMesh:
+    var mesh := PlaneMesh.new()
+    mesh.size = Vector2(1.11,.75)
+    var mat := StandardMaterial3D.new()
+    var gradient := Gradient.new()
+    gradient.colors = PackedColorArray([Color(.032,.013,.058,.65),Color(.025,.012,.055,.0)])
+    var shade := GradientTexture2D.new()
+    shade.gradient = gradient
+    shade.width = 32
+    shade.height = 32
+    shade.fill = GradientTexture2D.FILL_RADIAL
+    shade.fill_from = Vector2(.5,.5)
+    shade.fill_to = Vector2(1.,.5)
+    mat.albedo_texture = shade
+    mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    mesh.material = mat
+    return mesh
+
+func set_story(i: int, choice: int) -> void:
+    _outcomes[i*5] = Cast.CASES[i].choices[choice][3]
+    _people[i*5].shock = 0.
+    for j in [i*5+1,i*5+2]:
+        _people[j].shock = 2.7
+        _people[j].looking = _people[i*5].body.global_position
+
+func apply_device(id: String, mode: int) -> void:
+    _modes[id] = mode
+    if mode != 0:
+        var person: Dictionary = _people[int(id.get_slice("_",1))]
+        person.shock = 0.
+
+func notice(at: Vector3, radius := 9.) -> void:
+    for p in _people:
+        if p.body.position.distance_squared_to(at) < radius*radius:
+            p.shock = 1.4+.6*absf(sin(at.x))
+            p.looking = at
+
+func tick(dt: float, camera_position: Vector3, observer: Vector3) -> void:
+    _time += dt
+    _frame += 1
+    for i in _people.size():
+        var p := _people[i]
+        var body: Node3D = p.body
+        var distance := camera_position.distance_squared_to(body.position)
+        var draw := distance < 185.*185.
+        if body.visible != draw:
+            body.visible = draw
+        var walking := true
+        var cell := false
+        var pose := "ground"
+        var mode: int = _modes[p.id]
+        var look := Vector3.ZERO
+        p.shock = maxf(0.,p.shock-dt)
+        if mode:
+            pose = ["ground","talk","dance","react"][mode]
+            cell = mode in [1,3]
+            walking = false
+        elif p.shock>0:
+            pose = "react"
+            walking = false
+            if p.looking is Vector3:
+                look = p.looking-body.position
+        elif i==0 or _outcomes.has(i):
+            pose = str(_outcomes.get(i,"sing"))
+            walking = false
+            look = Vector3(.17,0,1.)
+        elif observer.distance_squared_to(body.position)<3.35:
+            walking = false
+            look = observer-body.position
+            if (observer-body.position).length_squared()<.815:
+                if look.length_squared()>.001:
+                    var offset := -Vector3(look.x,0,look.z).normalized()*.79*dt
+                    var proposed := body.position + offset
+                    if proposed.distance_squared_to(p.home+p.direction*p.step)<.45:
+                        body.position = proposed
+        elif p.wait > 0:
+            walking = false
+            p.wait -= dt
+            pose = "talk" if i%3!=2 else "ground"
+            cell = i%3==0
+        var pace := 0.
+        if walking:
+            pace = 1.02+fmod(i*.81,.58)
+            var next: float = p.step+p.sign*dt*pace
+            if absf(next)>p.reach:
+                p.sign *= -1
+                p.wait = 2.9+fmod(float(i)*3.89,5.7)
+            p.step = next
+            look = p.direction*p.sign
+            var dest: Vector3 = p.home+p.direction*next
+            body.position = body.position.move_toward(dest,pace*dt*1.075)
+        if look.length_squared()>.0005:
+            p.actor.rotation.y = lerp_angle(p.actor.rotation.y,atan2(-look.x,-look.z),1.-exp(-7.*dt))
+        p.unseen += dt
+        var every := 1 if distance<846. else (3 if distance<4650. else 9)
+        if draw and (_frame+i)%every==0:
+            p.actor.animate(minf(.17,p.unseen),pace,pose,cell)
+            p.unseen=0.
