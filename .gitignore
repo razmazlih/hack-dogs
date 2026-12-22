@@ -1,0 +1,15 @@
+.godot/
+.import/
+.DS_Store
+*.tmp
+*.log
+*.translation
+*.pck
+*.app/
+build/
+dist/
+export_credentials.cfg
+*.p12
+*.mobileprovision
+__pycache__/
+.venv/
