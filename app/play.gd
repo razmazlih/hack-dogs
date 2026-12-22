@@ -439,8 +439,7 @@ func finish() -> void:
     sound.silence()
     fleet.silence()
     Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-    # Allow the audio thread to finish its current buffer before releasing streams.
-    await get_tree().create_timer(.12,true,false,true).timeout
+    await sound.drain()
     get_tree().quit()
 
 func _physics_process(dt: float) -> void:

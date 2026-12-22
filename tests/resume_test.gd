@@ -26,6 +26,7 @@ func launch() -> void:
 func unload() -> void:
     loaded.sound.silence()
     loaded.fleet.silence()
+    await loaded.sound.drain()
     loaded.queue_free()
     await process_frame
     await process_frame

@@ -238,7 +238,7 @@ func run() -> void:
     print("PLAY  |  %d controls, physical and story assertions  |  errors = %d" % [checked,problems])
     g.sound.silence()
     g.fleet.silence()
-    await frames(22)
+    await g.sound.drain()
     g.queue_free()
     await process_frame
     quit(1 if problems else 0)

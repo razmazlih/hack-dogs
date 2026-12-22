@@ -38,6 +38,7 @@ func _record() -> void:
         if failed:
             break
         await process_frame
+    if DisplayServer.get_name()=="headless": await game.sound.drain()
     quit(1 if failed else 0)
 
 

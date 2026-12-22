@@ -120,3 +120,14 @@ func silence() -> void:
     for channel in get_children():
         if channel is AudioStreamPlayer or channel is AudioStreamPlayer3D:
             channel.stop()
+            channel.stream = null
+
+func drain() -> void:
+    # A fixed-timestep simulation can advance 0.1 s in a few milliseconds.
+    # The actual audio driver still mixes in wall time. Keep the tree alive
+    # until it can retire its current buffers, even in a fast headless run.
+    if _silent: return
+    var end := Time.get_ticks_msec()+clampi(ceili(AudioServer.get_output_latency()*1500.),150,400)
+    while Time.get_ticks_msec()<end:
+        if DisplayServer.get_name()=="headless": OS.delay_msec(4)
+        await get_tree().process_frame
