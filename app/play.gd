@@ -161,6 +161,7 @@ func _restore(data: Dictionary) -> void:
 func apply_settings() -> void:
     var settings := controls.options
     sound.levels(settings)
+    camera.motion.enabled=settings.motion
     coast.set_night(settings.night)
     city.set_night(settings.night)
     coast.set_rain(settings.rain)
@@ -191,9 +192,12 @@ func apply_settings() -> void:
 func _step_on_ground(ankle: Transform3D, right: bool) -> void:
     if not player.is_on_floor() or player.driving: return
     var running: bool = player.stride_speed>4.
+    if mode=="foot" and not access.active():
+        camera.motion.step(right,player.stride_speed)
     sound.step(running,footfalls.contact(ankle,right,coast.raining,running))
 
 func _land() -> void:
+    if mode=="foot": camera.motion.land()
     sound.step(true)
     controls.vibrate(.2,.105)
 

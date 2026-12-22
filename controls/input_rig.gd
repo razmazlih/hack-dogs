@@ -34,7 +34,7 @@ const XBOX := ["A","B","X","Y","View","Guide","Menu","LS","RS","LB","RB","↑","
 const SONY := ["×","○","□","△","Share","PS","Options","L3","R3","L1","R1","↑","↓","←","→"]
 const DEFAULTS := {
     "sensitivity":1.0,"invert":false,"vibration":true,"deadzone":.19,"toggle_scan":false,
-    "quality":true,"native":false,"metrics":false,"volume":.75,"music":.58,"hints":true,"prompts":0,"night":false,"rain":false,
+    "quality":true,"native":false,"metrics":false,"motion":true,"volume":.75,"music":.58,"hints":true,"prompts":0,"night":false,"rain":false,
     "pad":{},"keys":{},"subtitles":true,"full_screen":false
 }
 var options := DEFAULTS.duplicate(true)

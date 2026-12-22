@@ -1,5 +1,6 @@
 extends Camera3D
 ## Camera position is solved behind the shoulder, shortening against geometry.
+var motion := preload("res://controls/camera_motion.gd").new()
 var yaw := .033
 var pitch := -.158
 var _manual := 0.0
@@ -23,11 +24,13 @@ func configure() -> void:
     fov = 62.
 
 func reset() -> void:
+    motion.reset()
     yaw = .033
     pitch = -.158
     _first = true
 
 func take_view(id: String, object: Node3D, airborne: bool) -> void:
+    motion.reset()
     if _focus.is_empty():
         _user_yaw = yaw
         _user_pitch = pitch
@@ -39,6 +42,7 @@ func take_view(id: String, object: Node3D, airborne: bool) -> void:
     _first = true
 
 func return_view() -> void:
+    motion.reset()
     _focus = ""
     yaw = _user_yaw
     pitch = _user_pitch
@@ -46,6 +50,7 @@ func return_view() -> void:
     _first = true
 
 func set_cabin(on: bool) -> void:
+    motion.reset()
     in_cabin = on
     near = .025 if on else .048
     cabin_look = Vector2.ZERO
@@ -102,10 +107,13 @@ func follow(dt: float, player, scan: bool, phone: bool) -> void:
     var h: float = player.global_position.y+1.56
     _look_height = h if _first or absf(_look_height-h)>2. else lerpf(_look_height,h,1.-exp(-19.*dt))
     var origin: Vector3 = player.global_position
-    origin.y = _look_height
+    var weight:=0. if scan or phone else (1.-_aim)*(1.-_zoom)
+    var movement:=motion.walk(dt)*weight
+    origin.y = _look_height+movement.y
     var speed := clampf(player.stride_speed/7.9,0,1)
     _move_camera(dt,origin,3.21+.71*speed-1.06*_aim-.97*_zoom,.661+.124*_aim+.17*_zoom,
         54.+9.6*speed-7.*_aim-4.*_zoom,3)
+    rotation.z=movement.x
     player.actor.visible = _spacing > .77
 
 func vehicle(dt: float, vehicle_node: Node3D, speed: float) -> void:
@@ -115,6 +123,11 @@ func vehicle(dt: float, vehicle_node: Node3D, speed: float) -> void:
     var root := vehicle_node.global_position
     root.y += .38 if _drone else 1.49
     _move_camera(dt,root,3.56 if _drone else 6.94,0.,63.+minf(9.0,absf(speed)*.32),1)
+    if not _drone:
+        var movement:=motion.chase(dt,vehicle_node.global_rotation.y,speed)
+        var forward:=cos(angle_difference(vehicle_node.global_rotation.y,yaw))
+        rotation.z=movement.x*forward
+        rotation.x+=movement.y*forward
 
 func approach_car(dt: float, car: Node3D, walker: Node3D) -> void:
     # Keep both shoes and roof visible when the character passes behind the car.

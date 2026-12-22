@@ -135,6 +135,7 @@ func _settings() -> void:
     item("מסך מלא",_bool(o.full_screen),"screen","setting","full_screen")
     item("מד ביצועים",_bool(o.metrics),"screen","setting","metrics")
     item("רגישות מצלמה","%d%%" % roundi(o.sensitivity*100.),"focus","setting","sensitivity")
+    item("תנועת מצלמה",_bool(o.motion),"focus","setting","motion")
     item("היפוך מבט אנכי",_bool(o.invert),"swap","setting","invert")
     item("שטח מת בסטיק","%d%%" % roundi(o.deadzone*100.),"focus","setting","deadzone")
     item("מצב סריקה","מתג" if o.toggle_scan else "החזקה","camera","setting","toggle_scan")
