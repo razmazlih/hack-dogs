@@ -62,6 +62,13 @@ func _identity() -> void:
     left("REMOTE",pos.x+54,pos.y+25,21,WHITE,number)
     line(pos+Vector2(147,15),pos+Vector2(147,35),LIGHT_EDGE)
     left(game.clock_text(),pos.x+161,pos.y+25,16,MINT,number)
+    if game.controls.options.metrics:
+        var view := get_window()
+        var actual := Vector2i(Vector2(view.size)*view.scaling_3d_scale)
+        var stats := "%d FPS  ·  %d×%d" % [Engine.get_frames_per_second(),actual.x,actual.y]
+        box(Rect2(pos.x,pos.y+57,220,34),DARK,9)
+        left(stats,pos.x+14,pos.y+74,16,MINT,number)
+        pos.y+=41.
     if game.grid.blackout or game.grid.timers.size()>0:
         var msg := "ניתוק חשמל" if game.grid.blackout else "שרשרת ממתינה"
         var w := px(msg,17)+48

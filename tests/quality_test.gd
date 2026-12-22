@@ -1,0 +1,49 @@
+extends SceneTree
+## Verify live viewport transitions, including the first resize after enabling
+## native resolution. Use a Forward+ display and optionally pass --out=DIR.
+var errors := 0
+var folder := ""
+
+func _init() -> void:
+    var args := OS.get_cmdline_user_args()
+    if not args.has("--qa") or not RenderingServer.get_rendering_device():
+        push_error("Run with a Forward+ display and -- --qa")
+        quit(2)
+        return
+    for arg in args:
+        if arg.begins_with("--out="):
+            folder=arg.trim_prefix("--out=")
+            DirAccess.make_dir_recursive_absolute(folder)
+    play.call_deferred()
+
+func check(condition: bool, message: String) -> void:
+    if not condition:
+        push_error(message)
+        errors+=1
+
+func play() -> void:
+    var game = load("res://app/remote.tscn").instantiate()
+    root.add_child(game)
+    for i in 4: await process_frame
+    var initial := root.size
+    for profile in [2,0,1,2]:
+        game.controls.options.quality = profile != 0
+        game.controls.options.native = profile == 2
+        game.apply_settings()
+        if profile==2: root.size = initial - Vector2i(16,9)
+        else: root.size = initial
+        for i in 5: await process_frame
+        check(root.use_taa==(profile==2),"Independent TAA for native resolution")
+        check(game.coast.environment.ssr_enabled==(profile!=0),"Quality reflections")
+        if profile==2:
+            check(is_equal_approx(root.scaling_3d_scale,1.),"Native resolution after resize")
+        if folder!="":
+            await RenderingServer.frame_post_draw
+            var picture:=root.get_texture().get_image()
+            check(picture.get_size()==root.size,"Image matches window")
+            check(picture.save_png(folder.path_join("preset%d.png"%profile))==OK,"Save preset")
+    print("PRESETS  |  four live changes  |  errors = ",errors)
+    if errors==0:
+        game.finish()
+    else:
+        quit(1)

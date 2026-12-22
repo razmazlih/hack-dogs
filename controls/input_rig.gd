@@ -34,7 +34,7 @@ const XBOX := ["A","B","X","Y","View","Guide","Menu","LS","RS","LB","RB","↑","
 const SONY := ["×","○","□","△","Share","PS","Options","L3","R3","L1","R1","↑","↓","←","→"]
 const DEFAULTS := {
     "sensitivity":1.0,"invert":false,"vibration":true,"deadzone":.19,"toggle_scan":false,
-    "quality":true,"volume":.75,"music":.58,"hints":true,"prompts":0,"night":false,"rain":false,
+    "quality":true,"native":false,"metrics":false,"volume":.75,"music":.58,"hints":true,"prompts":0,"night":false,"rain":false,
     "pad":{},"keys":{},"subtitles":true,"full_screen":false
 }
 var options := DEFAULTS.duplicate(true)
@@ -50,6 +50,7 @@ func build(restored: Dictionary) -> void:
             options[key] = restored[key]
         elif typeof(DEFAULTS[key]) == TYPE_INT and restored[key] is float:
             options[key] = int(restored[key])
+    options.native = options.native and options.quality
     options.sensitivity = clampf(options.sensitivity,.4,2.4)
     options.deadzone = clampf(options.deadzone,.07,.42)
     options.volume = clampf(options.volume,0,1)

@@ -167,13 +167,15 @@ func apply_settings() -> void:
     fleet.set_night(settings.night)
     fleet.set_rain(settings.rain)
     var quality := bool(settings.quality)
-    if _quality!=int(quality):
-        _quality=int(quality)
-        coast.set_quality(quality)
+    var native := quality and bool(settings.native)
+    var profile := 2 if native else int(quality)
+    if _quality!=profile:
+        _quality=profile
+        coast.set_quality(quality, native)
         fleet.set_live_mirror(quality)
         if _interactive: Engine.max_fps=30 if quality else 60
-        if OS.get_name()=="macOS":
-            _resolution.configure(get_window(),quality)
+        if OS.get_name()=="macOS" or native or get_window().use_taa:
+            _resolution.configure(get_window(),quality,native)
     if _interactive and _window_mode!=int(settings.full_screen):
         _window_mode=int(settings.full_screen)
         if not _loading or settings.full_screen:

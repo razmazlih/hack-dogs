@@ -81,7 +81,6 @@ func build() -> void:
     environment.ssao_detail = .84
     environment.ssil_intensity = .89
     environment.ssil_radius = 2.5
-    environment.ssr_max_steps = 54
     environment.ssr_depth_tolerance = .33
     environment.ssao_horizon = .064
     environment.ssao_power = 1.68
@@ -116,10 +115,22 @@ func build() -> void:
     _flock.build()
     _atmosphere()
 
-func set_quality(quality: bool) -> void:
+func set_quality(quality: bool, native: bool = false) -> void:
     var plus := RenderingServer.get_current_rendering_method() == "forward_plus"
     if plus and OS.get_name() != "macOS":
-        get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+        get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if native else Viewport.SCREEN_SPACE_AA_FXAA
+    environment.ssr_max_steps = 100 if native else 54
+    if plus and RenderingServer.get_rendering_device():
+        # Full precision, full-size shading buffers for the optional 1:1 preset.
+        RenderingServer.directional_shadow_atlas_set_size(8192 if native else 4096,true)
+        RenderingServer.directional_soft_shadow_filter_set_quality(
+            RenderingServer.SHADOW_QUALITY_SOFT_HIGH if native else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+        RenderingServer.environment_set_ssao_quality(
+            RenderingServer.ENV_SSAO_QUALITY_HIGH if native else RenderingServer.ENV_SSAO_QUALITY_MEDIUM,
+            not native,.5,2,50.,300.)
+        RenderingServer.environment_set_ssil_quality(
+            RenderingServer.ENV_SSIL_QUALITY_HIGH if native else RenderingServer.ENV_SSIL_QUALITY_MEDIUM,
+            not native,.5,4,50.,300.)
     environment.ssao_enabled = plus
     environment.ssil_enabled = plus and quality
     environment.ssr_enabled = plus and quality

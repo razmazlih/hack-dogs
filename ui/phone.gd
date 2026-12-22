@@ -127,10 +127,13 @@ func _settings() -> void:
     title = "הגדרות"
     subtitle = "שינויים נשמרים אוטומטית"
     var o: Dictionary = rig.options
-    item("מצב תצוגה","איכות  ·  יעד 30" if o.quality else "ביצועים  ·  יעד 60","screen","setting","quality")
+    var preset := "איכות  ·  יעד 30" if o.quality else "ביצועים  ·  יעד 60"
+    if o.native: preset = "מלא 1:1  ·  יעד 30"
+    item("מצב תצוגה",preset,"screen","setting","quality")
     item("שעת היום","לילה" if o.night else "שקיעה","lamp","setting","night")
     item("גשם",_bool(o.rain),"lamp","setting","rain")
     item("מסך מלא",_bool(o.full_screen),"screen","setting","full_screen")
+    item("מד ביצועים",_bool(o.metrics),"screen","setting","metrics")
     item("רגישות מצלמה","%d%%" % roundi(o.sensitivity*100.),"focus","setting","sensitivity")
     item("היפוך מבט אנכי",_bool(o.invert),"swap","setting","invert")
     item("שטח מת בסטיק","%d%%" % roundi(o.deadzone*100.),"focus","setting","deadzone")
@@ -330,6 +333,10 @@ func adjust(direction: int) -> void:
         "setting":
             var opt: Dictionary = rig.options
             match key:
+                "quality":
+                    var preset := posmod((2 if opt.native else int(opt.quality)) + direction,3)
+                    opt.quality = preset > 0
+                    opt.native = preset == 2
                 "sensitivity": opt[key] = clampf(opt[key]+direction*.1,.4,2.4)
                 "deadzone": opt[key] = clampf(opt[key]+direction*.025,.07,.42)
                 "volume","music": opt[key] = clampf(opt[key]+direction*.1,0,1)

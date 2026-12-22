@@ -348,6 +348,13 @@ func run() -> void:
         check(g.phone.rows[1].action=="thread","Standalone business conversation "+local_id)
         g.phone.open("thread",local_id)
         check(g.phone.rows.size()>=2,"Reply options "+local_id)
+    g.phone.open("settings")
+    g.phone.adjust(1)
+    check(g._quality==2 and g.controls.options.native and g.coast.environment.ssr_max_steps==100,"1:1 preset")
+    g.phone.adjust(1)
+    check(g._quality==0 and not g.controls.options.native and not g.controls.options.quality,"Performance preset")
+    g.phone.adjust(1)
+    check(g._quality==1 and g.controls.options.quality and g.coast.environment.ssr_max_steps==54,"Restore quality")
     for k in ["home","categories","help","settings","powers","mapping","chain","cases","pause"]:
         g.phone.open(k)
         check(g.phone.rows.size()>0,"Menu "+k)
