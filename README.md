@@ -1,5 +1,11 @@
 # REMOTE · שלט רחוק
 
+**[הורדת המשחק למק · Remote.zip · גרסה 0.2.0](https://github.com/razmazlih/hack-dogs/raw/refs/heads/macos-v0.2.0/Remote.zip)**
+
+חלצו את הקובץ, גררו את `Remote.app` לתיקיית היישומים ופתחו אותו. במק עם Apple Silicon נדרש macOS 13 ומעלה. אין צורך להתקין Godot.
+
+[הוראות התקנה](#install) · [הורדה דרך עמוד הקובץ ב־GitHub](https://github.com/razmazlih/hack-dogs/blob/macos-v0.2.0/Remote.zip) · [עמוד הגרסה](https://github.com/razmazlih/hack-dogs/releases/tag/v0.2.0) · [קובץ אימות SHA-256](https://raw.githubusercontent.com/razmazlih/hack-dogs/macos-v0.2.0/Remote.zip.sha256)
+
 משחק הרפתקה בגוף שלישי בנמל גלים, רובע חוף ישראלי בדיוני. בשוק מנגנת זמרת רחוב. טלפון אחד יכול להביא אליה את אנשי הסאונד, להדליק את כל הפנסים או להעביר אתכם למצלמה בצד השני של העיר.
 
 ![שקיעה בשוק המפרץ מתוך המשחק](docs/market.jpg)
@@ -14,12 +20,16 @@
 - על החוף נשארים עקבות בחול ואדוות עולות מהנעליים במים. מצלמת המעבורת מציגה ארבעה נוסעים בתנועה על הסיפון העליון. הנוסעים הם דמויות רקע.
 - השמירות מגרסה 0.1 ממשיכות לעבוד. החליפו את היישום הקודם בתיקיית היישומים ושמרו את קובצי השמירה.
 
+<a id="install"></a>
+
 ## הפעלה במק
 
-1. חלצו את `Remote.zip` והעבירו את `Remote.app` לתיקיית היישומים. אם הורדתם את קוד המקור מ־GitHub, עברו ל[בנייה מקוד המקור](#build).
+1. [הורידו את Remote.zip](https://github.com/razmazlih/hack-dogs/raw/refs/heads/macos-v0.2.0/Remote.zip), חלצו אותו והעבירו את `Remote.app` לתיקיית היישומים. למפתחים יש גם [הוראות בנייה מקוד המקור](#build).
 2. חברו שלט Xbox או PlayStation ב־Bluetooth או ב־USB ופתחו את המשחק. אפשר לשחק גם עם מקלדת ועכבר.
 3. הבנייה המקומית חתומה בחתימה עצמית מסוג ad hoc וללא אישור נוטריון של Apple. אם macOS חוסם אותה, בדקו את המקור ואת חתימת הקובץ. אם אתם סומכים עליו, נסו לפתוח פעם אחת ואז בחרו **הגדרות המערכת › פרטיות ואבטחה › פתיחה בכל זאת**.
 4. אחרי הכניסה לחצו על כפתור בשלט. המשחק מתאים את הסמלים לשלט האחרון שזוהה. אפשר לקבוע אותם ידנית ב**הגדרות › סמלי שלט** ולכוון רגישות, היפוך אנכי, רטט ושטח מת.
+
+אם ההורדה הישירה אינה מתחילה, פתחו את [עמוד הקובץ](https://github.com/razmazlih/hack-dogs/blob/macos-v0.2.0/Remote.zip) ולחצו **Download raw file**. הקובץ המלא שוקל כ־218 מגה־בייט. קובצי **Source code** בעמוד הגרסה מכילים את קוד המקור.
 
 היישום הוא Universal. היעד העיקרי הוא Apple Silicon עם macOS 13 ומעלה ו־Metal. אפשר לבדוק את תקינות ההורדה מתיקיית ההורדות אם הורדתם גם את קובץ הביקורת.
 
@@ -87,7 +97,7 @@ shasum -a 256 -c Remote.zip.sha256
 - התמונות נשמרות ב־`~/Pictures/Remote`. כשאין גישה לתיקייה הן נשמרות ב־`photos` ליד קובץ השמירה.
 - מיקום, הגדרות והתקדמות נשמרים ב־`~/Library/Application Support/Godot/app_userdata/Remote/harbour_v1.json`. העותק הקודם נשמר עם הסיומת `.previous`. אפשר גם לבחור **שמירה עכשיו** מההשהיה.
 
-![חדר הבקרה במוסך ושידור חי ממצלמה מרוחקת](docs/control-room.jpg)
+![חדר הבקרה במוסך ושידור חי ממצלמת המעבורת](docs/control-room.jpg)
 
 <a id="build"></a>
 
@@ -113,6 +123,7 @@ python3 tools/verify_macos.py build/Remote.zip
 הבדיקות רצות עם שמירות מבודדות. בדיקות אלו מדמות קלט ושני סוגי שלטים. בדיקות גרפיות דורשות צג ומנוע Forward+.
 
 ```sh
+"$GODOT" --audio-driver Dummy --fixed-fps 60 --script res://tests/startup_test.gd -- --test-launch
 "$GODOT" --audio-driver Dummy --fixed-fps 30 --script res://tests/quality_test.gd -- --qa
 "$GODOT" --audio-driver Dummy --fixed-fps 30 --script res://tests/mirror_test.gd -- --qa
 "$GODOT" --fixed-fps 24 --resolution 1920x1080 --write-movie "$PWD/build/Harbour.png" --script res://tests/after_hours.gd -- --qa --exercise-audio
