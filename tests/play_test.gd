@@ -365,6 +365,8 @@ func run() -> void:
     var aboard: Vector3=g.camera.global_position
     await frames(30)
     check(g.remote_id==g.deck.ID and g.camera.position.distance_to(aboard)>1.,"Live feed follows the sailing ferry")
+    var ferry=g.coast._ferry
+    check(ferry._deck and ferry._deck.visible and ferry._deck._cast.size()==4,"Deck uses four moving passenger rigs")
     check(g.road_target().distance_to(shore)<.1 and g.pilot_position().x< -156.,"Pursuit stays on shore")
     check(g.camera.global_position.distance_to(g.deck.global_position)<.21,"Optical centre follows deck")
     check(g.handset.on_chart(g.pilot_position()).x>=-151.,"Offshore pin on chart")
@@ -384,6 +386,8 @@ func run() -> void:
     check(g.mode=="camera" and g.remote_id==g.deck.ID,"Connect from phone")
     await tap(JOY_BUTTON_B)
     check(g.mode=="foot" and g.player.position.x> -115.,"Return from offshore view")
+    await frames(24)
+    check(not ferry._deck.visible and ferry._launch.mesh==ferry._outer,"Release deck animation and draw the shore model")
     g.return_home()
     await frames(5)
     check(not room.can_use(),"Room controls released at the market")

@@ -191,6 +191,7 @@ func tick(dt: float, eye: Camera3D, frozen: bool) -> void:
     _adjust_exposure()
     _camera.far=650. if at_sea() else 159.
     _camera.fov=57. if at_sea() else 51.
+    if at_sea() and not offline(): game.deck.prepare_feed()
     _camera.global_transform=pose()
     _overlay.queue_redraw()
     _material.set_shader_parameter("online",true)

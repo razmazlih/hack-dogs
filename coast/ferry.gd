@@ -23,6 +23,15 @@ var _launch: MeshInstance3D
 var _foam := ShaderMaterial.new()
 var _m: Hull
 
+const Sundeck = preload("res://coast/sundeck.gd")
+var _deck: Sundeck
+var _outer: Mesh
+var _inner: Mesh
+var _last_pose := -INF
+var _time := 0.
+var _monitor_until := -1.
+
+
 func build(marine: ShaderMaterial) -> void:
 	name = "BayLaunch"
 	_m = Hull.new()
@@ -56,6 +65,42 @@ func tick(elapsed: float) -> void:
 	_launch.position.y = .057*sin(1.21*elapsed)+.028*cos(1.81*elapsed)
 	_foam.set_shader_parameter("phase",t)
 	_foam.set_shader_parameter("sea_time",elapsed)
+	_time = elapsed
+	if not is_inside_tree(): return
+	var eye := get_viewport().get_camera_3d()
+	var nearby := eye and eye.global_position.distance_squared_to(global_position)<324.
+	if nearby or elapsed<_monitor_until:
+		_close_view()
+	elif _deck and _deck.visible:
+		_deck.hide()
+		_launch.mesh = _outer
+
+# Also used by the security-room monitor while the main camera stays on shore.
+func show_deck() -> void:
+	_monitor_until = _time+.32
+	_close_view()
+
+func _close_view() -> void:
+	if not _deck:
+		_outer = _launch.mesh
+		_m = Hull.new()
+		_hull()
+		_saloon()
+		_bridge()
+		_ensign()
+		_inner = _m.end()
+		_m = null
+		_deck = Sundeck.new()
+		_deck.name = "PassengerLounge"
+		_launch.add_child(_deck)
+		_deck.build(_launch.material_override)
+		_deck.hide()
+	if not _deck.visible:
+		_launch.mesh = _inner
+		_deck.show()
+	if _last_pose!=_time:
+		_last_pose=_time
+		_deck.tick(_time)
 
 # Each transverse station gives longitudinal position, sheer, half-beam.
 func _hull() -> void:
@@ -167,10 +212,10 @@ func _sundeck() -> void:
 		_rail(Vector3(-7.32,3.77,side*2.64),Vector3(2.4,3.77,side*2.64),1.)
 		for i in 6:
 			var x := -4.995+i*.986
-			_m.box(Vector3(x,4.14,side*1.173),Vector3(.519,.143,1.58),SKY)
+			_m.box(Vector3(x,4.14,side*1.173),Vector3(.519,.143,1.58),Color("2f7289"))
 			for seat in 3:
 				var z := side*(.65+seat*.531)
-				_m.box(Vector3(x-.292,4.436,z),Vector3(.118,.654,.484),BLUE if (i+seat)%4 else SKY,Hull.PLATE,Basis(Vector3.BACK,.174))
+				_m.box(Vector3(x-.292,4.436,z),Vector3(.118,.654,.484),Color("2c6079") if (i+seat)%4 else Color("3a8292"),Hull.PLATE,Basis(Vector3.BACK,.174))
 				# Moulded handhold on the aft face of each seat.
 				var h := Vector3(x-.392,4.669,z)
 				var half_width := Vector3.BACK*.084
@@ -185,7 +230,7 @@ func _sundeck() -> void:
 			var x := -5.32+j*.55
 			var a := Vector3(x,5.93-.123*sin(PI*j/12.),2.46*side)
 			var b := Vector3(x+.55,5.93-.123*sin(PI*(j+1)/12.),2.46*side)
-			_m.quad(a,b,Vector3(b.x,b.y+.285,0),Vector3(x,a.y+.285,0),SKY,Hull.SAIL)
+			_m.quad(a,b,Vector3(b.x,b.y+.285,0),Vector3(x,a.y+.285,0),Color("42707c"),Hull.SAIL)
 			_m.quad(a,b,b-Vector3.UP*.125,a-Vector3.UP*.125,BLUE,Hull.SAIL)
 		_m.box(Vector3(-2.1,5.846,side*1.57),Vector3(5.6,.064,.094),WARM,Hull.LIGHT)
 	_rail(Vector3(-7.32,3.77,-2.64),Vector3(-7.32,3.77,2.64),1.,true)
@@ -283,6 +328,16 @@ const DECK_AIM := Vector3(-2.60,4.431,-.535)
 
 func _aboard() -> void:
 	_deck_fittings()
+	_camera()
+	# Shore-view silhouettes are part of the launch mesh. Origin at pelvis,
+	# front is +X. Head, arms and feet have independent sightlines and stance.
+	_seated(-4.995,-.65,0)
+	_seated(-3.023,1.181,1)
+	_seated(-1.051,-1.712,2)
+	_rail_guest()
+	_m.frame = Transform3D.IDENTITY
+
+func _camera() -> void:
 	var axis := (DECK_AIM-DECK_LENS).normalized()
 	var stem := Vector3(-7.318,3.79,-1.465)
 	var swivel := DECK_LENS-axis*.187
@@ -295,13 +350,6 @@ func _aboard() -> void:
 	_tube([DECK_LENS-axis*.039,DECK_LENS-axis*.019,DECK_LENS-axis*.013],
 			[.034,.031,0.],Color("215361"),10)
 	_m.box(DECK_LENS-axis*.048+Vector3.BACK*.055,Vector3.ONE*.014,Color("ec3721"),Hull.LIGHT)
-	# Passengers are part of the launch mesh. Origin sits at the pelvis,
-	# front is +X. Head, arms and feet have independent sightlines and stance.
-	_seated(-4.995,-.65,0)
-	_seated(-3.023,1.181,1)
-	_seated(-1.051,-1.712,2)
-	_rail_guest()
-	_m.frame = Transform3D.IDENTITY
 
 # A profile in height, longitudinal offset, depth radius and breadth radius.
 func _form(profile: Array[Vector4], dye: Color, sides := 8, kind := Hull.SAIL) -> void:
@@ -339,9 +387,9 @@ func _join(a: PackedVector3Array, b: PackedVector3Array, dye: Color, kind: float
 		else: _m.quad(a[i],a[j],b[j],b[i],dye,kind)
 	_m.surface.set_smooth_group(-1)
 
-const SKINS := [Color("b37852"),Color("e2ae85"),Color("986047"),Color("c68c62")]
-const HAIR := [Color("412b24"),Color("b2a18c"),Color("372520"),Color("231e21")]
-const TOPS := [Color("dc9638"),Color("48758c"),Color("b84e32"),Color("e5dbc2")]
+const SKINS := [Color("d89b75"),Color("e2ae85"),Color("915433"),Color("d59867")]
+const HAIR := [Color("9a4928"),Color("9a8e81"),Color("33221e"),Color("e8b768")]
+const TOPS := [Color("ac5143"),Color("675548"),Color("73aaa0"),Color("e3ad38")]
 
 func _seated(x: float, z: float, guest: int) -> void:
 	_m.frame = Transform3D(Basis.IDENTITY,Vector3(x-.056,4.211,z))
@@ -352,11 +400,11 @@ func _seated(x: float, z: float, guest: int) -> void:
 		_tube([Vector3(-.054,.083,side*.082),Vector3(.156,.082,side*.105),knee,
 			knee+Vector3(.01,-.088,0),heel],[.092,.094,.076,.071,.05],trousers,7,Hull.SAIL)
 		_boot(heel)
-	var yaw: float = [.52,-.098,.471][guest]
+	var yaw: float = [-.218,.13,.286][guest]
 	_m.frame.basis = Basis(Vector3.UP,yaw)
 	var lean: float = [.047,.088,-.055][guest]
 	_bodice(guest,lean)
-	var look: float = [.601,.096,.675][guest]
+	var look: float = [-.374,.096,.596][guest]
 	var tilt: float = [-.119,-.392,.039][guest]
 	_head(Vector3(lean,.683,0),look,tilt,guest)
 	var skin: Color = SKINS[guest]
@@ -366,10 +414,10 @@ func _seated(x: float, z: float, guest: int) -> void:
 		var wrist := Vector3(.344,.192,side*.153)
 		if guest==0:
 			# A phone held in portrait orientation by one hand.
-			if side<0:
-				elbow = Vector3(.207,.304,-.249)
-				wrist = Vector3(.317,.567,-.184)
-			else: wrist = Vector3(.347,.181,.104)
+			if side>0:
+				elbow = Vector3(.207,.304,.249)
+				wrist = Vector3(.317,.567,.184)
+			else: wrist = Vector3(.347,.181,-.104)
 		elif guest==1:
 			elbow.x += .044
 			wrist = Vector3(.351,.401,side*.146)
@@ -384,12 +432,12 @@ func _seated(x: float, z: float, guest: int) -> void:
 			for j in 4:
 				_m.box(center+cover.y*.018+cover.x*(j*.019-.041),Vector3(.005,.002,.105),DECK,Hull.SAIL,cover)
 	if guest==0:
-		var slant := Basis(Vector3.UP,.478)*Basis(Vector3.BACK,.216)
-		var p := Vector3(.343,.649,-.196)
+		var slant := Basis(Vector3.UP,-.478)*Basis(Vector3.BACK,.216)
+		var p := Vector3(.343,.649,.196)
 		_m.box(p,Vector3(.015,.145,.076),NAVY,Hull.PLATE,slant)
 		_m.box(p-slant.x*.011,Vector3(.006,.125,.067),Color("8eb9ca"),Hull.PLATE,slant)
 		_m.box(p-slant.x*.016+slant.z*.03-slant.y*.042,Vector3(.025,.044,.02),skin,Hull.ROCK,slant)
-		_tube([Vector3(.298,.521,-.195),Vector3(.306,.542,-.19)],[.039,.039],DECK)
+		_tube([Vector3(.298,.521,.195),Vector3(.306,.542,.19)],[.039,.039],DECK)
 
 func _bodice(guest: int, lean: float) -> void:
 	var girth := .017 if guest in [1,3] else 0.
@@ -400,7 +448,7 @@ func _bodice(guest: int, lean: float) -> void:
 		Vector4(.586,lean,.063,.081)],TOPS[guest],9)
 	_tube([Vector3(lean,.535,0),Vector3(lean,.663,0)],[.064,.052],SKINS[guest],7,Hull.ROCK)
 	if guest==0 or guest==2:
-		var collar := Color("8c352d") if guest==0 else Color("ebcf9f")
+		var collar := Color("8c352d") if guest==0 else Color("457c73")
 		_form([Vector4(.532,lean,.093,.139),Vector4(.579,lean,.091,.105),
 			Vector4(.598,lean,.064,.079)],collar)
 
@@ -437,40 +485,26 @@ func _head(p: Vector3, yaw: float, tilt: float, guest: int) -> void:
 		_m.spar(Vector3(.001,.034,z),Vector3(.104,.026,z*.77),.011,RUBBER)
 		_m.box(Vector3(.102,.019,z*.486),Vector3(.02,.039,.064),RUBBER,Hull.PLATE,Basis(Vector3.UP,-side*.22))
 	if guest==0:
-		_tube([Vector3(-.089,.084,0),Vector3(-.145,.118,.003),Vector3(-.173,.166,.003)],
-			[.054,.078,.016],hair,8,Hull.ROCK)
+		_tube([Vector3(-.089,.084,0),Vector3(-.167,.004,.003),Vector3(-.191,-.217,.003)],
+			[.054,.066,.016],hair,8,Hull.ROCK)
 	elif guest==2:
 		_tube([Vector3(-.081,.09,0),Vector3(-.106,-.04,.012),Vector3(-.187,-.174,.024)],
 			[.068,.067,.016],hair,8,Hull.ROCK)
-	else:
-		var dye := IVORY if guest==1 else BLUE
-		_form([Vector4(.041,-.003,.131,.105),Vector4(.127,-.003,.113,.104),
-			Vector4(.165,.0,.07,.067),Vector4(.174,0,0,0)],dye)
-		_m.box(Vector3(.141,.055,0),Vector3(.141,.013,.142),dye,Hull.SAIL,Basis(Vector3.BACK,-.127))
 	_m.frame = saved
 
 func _rail_guest() -> void:
-	# A commuter resting both forearms on the port rail. Keep the
-	# backpack clear of the end seat and of the fabric canopy supports.
+	# A commuter resting both forearms on the port rail.
 	_m.frame = Transform3D(Basis(Vector3.UP,PI*.5),Vector3(-3.306,4.629,-2.246))
 	for side: int in [-1,1]:
 		var ankle := Vector3(-.016+.079*side,-.734,.133*side)
 		_tube([Vector3(0,.127,side*.094),Vector3(.018,-.096,side*.091),
-			Vector3(.064,-.339,side*.117),ankle],[.11,.091,.071,.052],Color("354454"),7,Hull.SAIL)
+			Vector3(.064,-.339,side*.117),ankle],[.11,.091,.071,.052],Color("317c80"),7,Hull.SAIL)
 		_boot(ankle)
 		_arm(Vector3(.17,.485,side*.164),Vector3(.334,.209,side*.214),
 			Vector3(.494,.178,side*.069),3)
 	_bodice(3,.17)
 	_head(Vector3(.218,.674,0),.472,-.148,3)
-	var pack := Color("9b4322")
-	_form([Vector4(.149,-.097,.057,.111),Vector4(.202,-.117,.096,.153),
-		Vector4(.477,-.021,.107,.164),Vector4(.552,.011,.071,.118),
-		Vector4(.562,.026,.027,.059)],pack)
-	_m.box(Vector3(-.189,.279,0),Vector3(.051,.169,.211),Color("b45930"),Hull.SAIL,Basis(Vector3.BACK,-.335))
-	for s: int in [-1,1]:
-		_tube([Vector3(.024,.487,s*.131),Vector3(.153,.56,s*.151),Vector3(.227,.497,s*.152),
-			Vector3(.146,.289,s*.139),Vector3(-.061,.193,s*.128)],
-			[.023,.03,.025,.026,.022],NAVY,5,Hull.SAIL)
+	_form([Vector4(.315,.085,.139,.186),Vector4(.414,.141,.143,.199)],Color("774828"),9)
 
 # Forward bulkhead and non-slip aisle. Narrow coamings frame a glazed
 # wheelhouse door, with a dog handle on the starboard side.

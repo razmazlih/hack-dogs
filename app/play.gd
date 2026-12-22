@@ -371,7 +371,9 @@ func take_control(id: String, enter: bool) -> void:
         fleet.set_occupied(id)
         player.sit()
     camera.take_view(id,dev.node,mode=="drone")
-    if id==deck.ID: camera.aboard(deck,true)
+    if id==deck.ID:
+        deck.prepare_feed()
+        camera.aboard(deck,true)
     controls.vibrate(.32,.15)
     sound.cue("scan",-13.,1.5)
     notify("על ההגה" if enter else "מחובר מרחוק  ·  "+dev.name)
