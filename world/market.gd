@@ -78,7 +78,7 @@ func dress(tile: int, hue: Color) -> void:
 	g.box(Vector3(-1.42,2.26,-.022),Vector3(1.444,.421,.064),OAK,"timber",Basis.IDENTITY,66)
 	for side: int in [-1,1]:
 		g.rod(Vector3(-1.42+.56*side,2.417,0),Vector3(-1.42+.56*side,3.,0),.02,IRON,"alloy",66)
-	var spice := tile in [1,5,6,7,28]
+	var spice := tile in [1,6,7,28]
 	var sign_tile := 0 if spice else 2 if tile==2 else 1 if tile in [3,11] else 3
 	g.box(Vector3(1.711,2.248,-.058),Vector3(1.04,.91,.073),IRON,"timber",Basis.IDENTITY,66)
 	print_at(Vector3(1.711,2.248,-.017),.973,.852,sign_tile,Basis.IDENTITY,66)
@@ -94,6 +94,8 @@ func dress(tile: int, hue: Color) -> void:
 			print_at(pos,.212,.113,4+i%4,Basis(Vector3.BACK,rng.randf_range(-.1,.1)),44)
 			if i%2==0:
 				print_at(Vector3(pos.x,.131,2.425),.22,.119,4+(4-i)%4,Basis(Vector3.BACK,.034),44)
+	elif tile==4:
+		_scale()
 	elif tile==2:
 		_pastries()
 	elif tile in [3,11,19]:

@@ -231,13 +231,18 @@ func _stall(z: float, east: bool, tile: int, tint: Color) -> void:
 			shop.stock(x,y,h,c,i,tile)
 	shop.dress(tile,tint)
 	plants.basket(tile)
-	var fruit := tile in [1,5,6,7,28]
+	var fruit := tile in [1,6,7,28]
 	if tile in [8,57]:
 		_surf()
 	elif tile == 2:
 		food.bakery()
 	elif tile == 9:
 		_records()
+	elif tile == 4:
+		food.fishmonger()
+		_pot(Vector3(1.99,0,2.17),1.17)
+	elif tile == 5:
+		food.falafel()
 	elif fruit:
 		for i in 5:
 			var x := (i-2)*.939

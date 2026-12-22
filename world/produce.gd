@@ -84,14 +84,17 @@ func _food(kind: int) -> ArrayMesh:
 	st.generate_tangents()
 	return st.commit()
 
-func crate(p: Vector3, kind: int) -> void:
-	g.push(p)
-	g.push(Vector3.ZERO,rng.randf_range(-.063,.063))
-	# Preserve the city stream used to select devices, shops and street fixtures.
+func _reserve_stock() -> void:
+	# Keep the stream used by the district layout independent of individual items.
 	for i in 20:
 		g.rng.randf_range(-.019,.034)
 		g.rng.randf_range(.148,.176)
 		g.rng.randf_range(.03,.21)
+
+func crate(p: Vector3, kind: int) -> void:
+	g.push(p)
+	g.push(Vector3.ZERO,rng.randf_range(-.063,.063))
+	_reserve_stock()
 	var pale := Color("d3ac7a").lerp(Color("a5784a"),rng.randf())
 	g.box(Vector3(0,.112,0),Vector3(.831,.212,.645),Color("37291d"),"timber",Basis.IDENTITY,66)
 	for side: int in [-1,1]:
@@ -157,3 +160,79 @@ func bakery() -> void:
 			var upper := center+Vector3.UP*(.756+rng.randf_range(-.112,.127))+dir.z*.297
 			g._add("loaf","harvest",upper,Vector3(.136,1.02,.136),Color.WHITE.darkened(rng.randf_range(.01,.29)),dir*Basis(Vector3.RIGHT,.321),66)
 		g.collider(Vector3(side*1.74,.55,2.09),Vector3(.64,1.1,.61))
+
+func _tray(x: float, width: float, tint: Color) -> void:
+	var metal := Color("87959d")
+	g.box(Vector3(x,1.08,1.035),Vector3(width,.139,.852),metal,"alloy",Basis.IDENTITY,66)
+	g.box(Vector3(x,1.145,1.035),Vector3(width-.053,.022,.804),tint,"plain",Basis.IDENTITY,44)
+	for side in [-1.,1.]:
+		g.box(Vector3(x,1.16,1.035+side*.416),Vector3(width,.037,.031),Color("cbc5bc"),"alloy",Basis.IDENTITY,44)
+		g.box(Vector3(x+side*(width*.5-.013),1.16,1.035),Vector3(.026,.037,.86),metal,"alloy",Basis.IDENTITY,44)
+
+func fishmonger() -> void:
+	var cold := Color("c8dadc")
+	for i in range(-2,3):
+		var cx := i*.923
+		_tray(cx,.885,cold)
+		for n in 33:
+			var p := Vector3(cx+sin(2.44*n)*.346,1.16,.704+(n%8)*.094)
+			var turn := Basis(Vector3.UP,n*1.729)*Basis(Vector3.RIGHT,.232*sin(n))
+			g.box(p,Vector3(.096,.057,.074),cold.lightened(.18*(n%4)),"glass",turn,44)
+		for j in range(-1,2):
+			var facing := PI if (i+j)%2==0 else 0.
+			g.push(Vector3(cx+j*.243,1.204,1.049),facing+sin(i+j)*.137)
+			var silver := Color("c4ced4").lerp(Color("c46651"),.73 if i==1 else .027)
+			var back := Color("345164") if i!=1 else Color("822b29")
+			var fin := back.lerp(silver,.37)
+			# A dark dorsal surface, bright belly, forked tail and glazed eye.
+			g.ball(Vector3(0,0,.071),Vector3(.191,.102,.529),silver,"alloy",44)
+			g.ball(Vector3(-.044,.012,.057),Vector3(.114,.081,.438),back,"alloy",44)
+			g.ball(Vector3(0,0,-.185),Vector3(.071,.054,.228),fin,"alloy",44)
+			for side in [-1.,1.]:
+				var turn := Basis(Vector3.UP,-side*.566)
+				g._add("ball","alloy",Vector3(.035*side,0,-.295),Vector3(.057,.023,.166),fin,turn,44)
+			g.ball(Vector3(.019,.034,.24),Vector3(.032,.023,.033),Color("d5bb8e"),"alloy",34)
+			g.ball(Vector3(.019,.044,.24),Vector3(.019,.012,.021),Color("132127"),"glass",34)
+			g.pop()
+		if i%2==0:
+			for lemon in [-1,1]:
+				_place(2,Vector3(cx+lemon*.117,1.236,1.102),.12,1.)
+	g.face(Vector3(0,.582,1.568),1.64,.41,60,"sign",Basis.IDENTITY,66)
+
+func falafel() -> void:
+	# Three produce crates outside share the footprint of the neighbouring stands.
+	for i in range(-2,3):
+		_reserve_stock()
+		if i%2==0:
+			crate(Vector3(i*.939,0,2.03),[1,2,3][1+(i>>1)])
+	g.face(Vector3(0,.582,1.568),1.64,.41,5,"sign",Basis.IDENTITY,66)
+	# Pitas, herbs, tomato salad, pickles, cabbage, falafel and tahini.
+	var food := [Color("b86f28"),Color("58883a"),Color("c34323"),Color("789238"),
+		Color("8c4168"),Color("965021"),Color("e8d3a7")]
+	for i in food.size():
+		var x := (i-3)*.64
+		var tone: Color = food[i]
+		_tray(x,.597,tone.darkened(.33))
+		if i==0:
+			for n in 7:
+				var h := 1.18+n*.049
+				var at := Vector3(x+.026*sin(n),h,1.057+.053*cos(n))
+				g._add("loaf","harvest",at,Vector3(.413,.077,.41),Color("ffefcf"),Basis(Vector3.UP,n*1.977),44)
+		elif i==5:
+			for n in 39:
+				var p := Vector3(x+(n%5-2)*.099,1.192+floorf(n/30.)*.081,.751+(n%6)*.117)
+				g.ball(p,Vector3(.107,.105,.109),tone.lightened(.033*(n%5)),"sand",44)
+		elif i==6:
+			g.box(Vector3(x,1.15,1.035),Vector3(.549,.026,.8),tone,"plain",Basis.IDENTITY,44)
+			g.rod(Vector3(x,1.154,1.011),Vector3(x+.079,1.399,.878),.028,Color("d6d2c9"),"alloy",44)
+		else:
+			for n in 39:
+				var angle := 1.44*n
+				var p := Vector3(x+sin(angle)*.219,1.168+.013*cos(n),.712+n%9*.081)
+				var span := Vector3(.055,.041,.124 if i==3 else .072)
+				var turn := Basis(Vector3.UP,angle)*Basis(Vector3.RIGHT,.37*sin(2.72*n))
+				g.box(p,span,tone.lightened(.072*(n%5)),"plain",turn,44)
+	for i in 4:
+		var x := (i-1.5)*1.419
+		g.rod(Vector3(x,1.018,.97),Vector3(x,1.54,1.46),.024,PIN,"alloy",44)
+	g.box(Vector3(0,1.534,1.447),Vector3(4.312,.042,.061),Color("c1b6a1"),"alloy",Basis.IDENTITY,44)
