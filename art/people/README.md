@@ -4,7 +4,24 @@
 
 Each model has one skinned mesh and a named skeleton. The bind pose faces Godot's −Z with both soles at ground level. [actor.gd](../../characters/actor.gd) selects a model and [motion.gd](../../characters/motion.gd) poses it at runtime. The character controller supplies speed, action and phone use. The optional `travel(local_dir, yaw_speed)` call before `animate` supplies the direction in character space and the turn rate in radians per second. Local +X means right, +Y means forward and positive yaw turns left. Render layers 1 and 2 receive world lighting and local bounce light respectively. The model has no root motion, collision shape or navigation logic.
 
-[fabric.gdshader](../../characters/fabric.gdshader) reads the fabric coordinates in metres from UV, the surface finish from UV2.x and the dye with baked local occlusion from COLOR. Preserve these channels, the named bone hierarchy and the `Silhouette` mesh if editing a GLB. The R mark, phone and microphone share the character surface. The courier’s `Sling` bone pivots at the right shoulder to follow the running cycle. The optional `LidL` and `LidR` bones follow the cornea during a blink.
+[fabric.gdshader](../../characters/fabric.gdshader) reads fabric coordinates in metres from UV, the surface finish from UV2.x and the dye with baked local occlusion from COLOR. Preserve these channels, the named bone hierarchy and the `Silhouette` mesh if editing a GLB. The R mark, phone and microphone share the character surface. The courier’s `Sling` bone pivots at the right shoulder to follow the running cycle. The optional `LidL` and `LidR` bones follow the cornea during a blink.
+
+## Market and street roles
+
+| Index | Character | Identifying details |
+| --- | --- | --- |
+| 30 | Fruit vendor | Striped red apron and ponytail |
+| 31 | Baker | Gathered cotton cap and canvas apron |
+| 32 | Record shop seller | Headphones and a dark record-print T-shirt |
+| 33 | Fish seller | Navy work jacket and greying beard |
+| 34 | Falafel vendor | Glasses, silver bob and a gold scarf |
+| 35 | Barista | Sage apron over an ochre shirt |
+| 36 | Film student | Hooded jacket and camera |
+| 37 | Retired lifeguard | Red striped shirt and sunglasses |
+| 38 | Bike mechanic | Green work jacket and a belt pouch with spanners |
+| 39 | Accountant | Pale shirt, burgundy tie and glasses |
+| 40 | Radio journalist | Press badge, earpiece and lapel microphone |
+| 41 | Musician | Padded instrument case with shoulder straps |
 
 ## Regression check
 
@@ -12,9 +29,18 @@ After importing the project, run the following from its root.
 
 ```sh
 godot --headless --script res://characters/tests/pose_test.gd
+godot --headless --fixed-fps 60 --script res://characters/tests/mantle_test.gd
 ```
 
-The test checks the skeleton, skin weights and pose transforms for every character. It also measures the courier’s skinned soles against the ground over idle, walking, running and sprinting cycles. It checks turn lean and measures the velocity of planted ankles while walking backward, sideways and diagonally. The final two checks cover sling motion and the singer’s blink timing.
+The pose test checks the skeleton, skin weights and pose transforms for every character. It also measures the courier’s skinned soles against the ground over idle, walking, running and sprinting cycles. It checks turn lean and measures the velocity of planted ankles while walking backward, sideways and diagonally. It covers sling motion and the singer’s blink timing. The mantle test checks hand and foot placement on ledges of different heights.
+
+## Skin and hair
+
+Two original, procedurally generated data maps are shared by the cast. Both are sampled in linear space and imported with mipmaps. Their compressed textures together occupy about 1.42 MiB including mipmaps. The project license covers both maps.
+
+* [grain.png](grain.png) stores pore normal X and Y in red and green, tonal variation in blue and curved hair fibres in alpha. Skin uses finish 7 and hair uses finish 8.
+* [complexion.png](complexion.png) stores facial pigmentation in RGB, with half intensity as the neutral multiplier, and a sheen mask in alpha. Finish 12 uses UV to locate the portrait and UV2.y to blend it into the skin. The quadrants run left to right, top to bottom, for the courier, Lia (00), Yoni (01) and Gili (02). Keep those UVs aligned with the eyes, cheeks and mouth.
+* Finish 13 draws the visible eyes of Lia, Yoni and Gili on the same surface. UV measures distance from the pupil in iris radii and UV2.y marks the catchlight. The courier wears tinted lenses with finish 6.
 
 ## Surface maps
 

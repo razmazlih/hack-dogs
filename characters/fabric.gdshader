@@ -11,6 +11,9 @@ uniform sampler2D twill : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D twill_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D webbing : repeat_enable, filter_linear_mipmap_anisotropic;
 
+uniform sampler2D complexion : repeat_disable, filter_linear_mipmap;
+uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
+
 void fragment() {
     vec3 dye = COLOR.rgb;
     int finish = int(round(UV2.x * 32.0));
@@ -42,8 +45,8 @@ void fragment() {
         SPECULAR = 0.18;
     } else if (finish == 9 || finish == 10) {
         vec2 cord = finish == 9 ? UV * vec2(6.1, 11.25) : UV.yx * vec2(5.3, 3.2);
-        float grain = texture(webbing, cord).g;
-        dye *= clamp(1.0 + (grain - 0.28) * 1.34, 0.39, 1.87);
+        float weave = texture(webbing, cord).g;
+        dye *= clamp(1.0 + (weave - 0.28) * 1.34, 0.39, 1.87);
         dye += fuzz * 0.039;
         NORMAL_MAP = texture(twill_normal, cord).rgb;
         NORMAL_MAP_DEPTH = 1.25;
@@ -52,22 +55,51 @@ void fragment() {
         ROUGHNESS = 0.39;
         METALLIC = 0.28;
     } else if (finish == 6) {
-        // Smoke tint and cool reflected sky at the upper rim.
-        dye += vec3(0.084, 0.123, 0.139) * (grazing + max(0.0, NORMAL.y) * 0.63);
-        ROUGHNESS = 0.21;
-        SPECULAR = 0.42;
-    } else if (finish == 7) {
-        float pores = texture(twill, UV * vec2(5.3, 3.0)).g - 0.295;
-        dye *= 1.0 + 0.63 * pores;
-        dye += vec3(0.028, 0.009, 0.005) * fuzz;
-        ROUGHNESS = 0.62 + pores * 0.34;
-        SPECULAR = 0.22;
+        // Smoke-tinted lenses. Darken the zenith reflection under the brim.
+        float horizon = smoothstep(-0.12, 0.29, NORMAL.y);
+        dye += vec3(0.126, 0.179, 0.197) * (0.35 + horizon * 0.48 + fuzz);
+        ROUGHNESS = 0.35;
+        SPECULAR = 0.10;
+    } else if (finish == 7 || finish == 12) {
+        // The four principal portraits have a UV quadrant each. The weight
+        // fades around the ear, so the head and neck share continuous skin.
+        vec2 grain_uv = UV * 11.8;
+        float sheen = 0.0;
+        if (finish == 12) {
+            vec4 face = texture(complexion, UV);
+            dye *= mix(vec3(1.0), face.rgb * 2.0, UV2.y * 0.78);
+            sheen = face.a * UV2.y;
+            grain_uv = UV * 5.0;
+        }
+        vec3 pores = texture(grain, grain_uv).rgb;
+        dye *= 1.0 + (pores.z - 0.46) * 0.104;
+        dye += vec3(0.055, 0.018, 0.012) * fuzz;
+        NORMAL_MAP = vec3(pores.xy, 1.0);
+        NORMAL_MAP_DEPTH = 0.16;
+        ROUGHNESS = 0.60 + (pores.z - 0.46) * 0.11 - sheen * 0.24;
+        SPECULAR = 0.245 + 0.084 * sheen;
+    } else if (finish == 13) {
+        // UV radius 1 is the outside of the limbal ring. Darken the iris
+        // under the upper lid, and let a corneal glint catch the sky.
+        float r = length(UV);
+        float iris = 1.0 - smoothstep(1.02, 1.16, r);
+        float iris_color = smoothstep(0.40, 0.55, r) * (1.0 - smoothstep(0.80, 1.07, r));
+        vec3 sclera = vec3(0.67, 0.58, 0.52) * (0.90 - 0.32 * smoothstep(-0.21, 0.65, UV.y));
+        vec3 amber = vec3(0.057, 0.043, 0.042) + iris_color * vec3(0.281, 0.168, 0.085);
+        amber += vec3(0.09, 0.098, 0.11) * smoothstep(-0.052, 0.61, UV.y);
+        dye = mix(sclera, amber, iris);
+        dye = mix(dye, vec3(0.95, 0.91, 0.85), UV2.y);
+        ROUGHNESS = 0.29;
+        SPECULAR = 0.145;
     } else if (finish == 8) {
-        float strands = texture(webbing, UV.yx * vec2(5.0, 9.5)).g;
-        dye *= 0.75 + strands;
-        dye += fuzz * 0.024;
-        ROUGHNESS = 0.63;
-        SPECULAR = 0.19;
+        // Pigmented strands with a broad, soft rim.
+        vec4 hair = texture(grain, UV * vec2(8.1, 4.8));
+        dye *= 0.80 + hair.a * 0.68;
+        dye += vec3(0.052, 0.044, 0.035) * fuzz * (hair.a + 0.5);
+        NORMAL_MAP = vec3(hair.rg, 1.0);
+        NORMAL_MAP_DEPTH = 0.55;
+        ROUGHNESS = 0.60 - (hair.a - 0.5) * 0.25;
+        SPECULAR = 0.23;
     } else if (finish == 11) {
         // Filter the dashes as a single thread once smaller than a pixel.
         float stitch = UV.x * 185.0;
@@ -75,7 +107,9 @@ void fragment() {
         dye *= mix(0.4, 1.0, thread);
     }
     ALBEDO = OUTPUT_IS_SRGB ? dye : pow(max(dye, vec3(0.0)), vec3(2.2));
-    if (finish == 4 || finish == 5) {
+    if (finish == 13) {
+        EMISSION = vec3(0.84, 0.90, 1.0) * (0.001 + UV2.y * 0.43);
+    } else if (finish == 4 || finish == 5) {
         EMISSION = ALBEDO * (finish == 5 ? 0.79 : 0.23);
     }
 }
