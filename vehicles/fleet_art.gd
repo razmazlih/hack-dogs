@@ -58,6 +58,8 @@ var tail := Vector3.ZERO
 var seat := Vector4.ZERO
 var shell: MeshInstance3D
 var driver: MeshInstance3D
+var interior: MeshInstance3D
+var model := ""
 var distant: MeshInstance3D
 var _distant_slots: Dictionary[String, int] = {}
 var wheels: Array[MeshInstance3D] = []
@@ -69,6 +71,7 @@ var radius: float
 var _wheel_angle := 0.0
 var _slots: Dictionary[String, int] = {}
 var _state: Dictionary[String, bool] = {}
+const TRIM_SHADER := preload("res://vehicles/cabin_trim.gdshader")
 const PAINT_SHADER := preload("res://vehicles/enamel.gdshader")
 const GLASS_SHADER := preload("res://vehicles/laminated.gdshader")
 const RUBBER_SHADER := preload("res://vehicles/rubber.gdshader")
@@ -94,14 +97,14 @@ static func _reflections(surface: ShaderMaterial) -> void:
 static func wet_finish(on: bool) -> void:
 	_rain = on
 	for surface: Material in _materials.values():
-		if surface is ShaderMaterial:
+		if surface is ShaderMaterial and surface.shader != TRIM_SHADER:
 			surface.set_shader_parameter("rain", on)
 
 
 static func night_probes(on: bool) -> void:
 	_night = on
 	for surface: Material in _materials.values():
-		if surface is ShaderMaterial and surface.shader != RUBBER_SHADER:
+		if surface is ShaderMaterial and surface.shader in [PAINT_SHADER, GLASS_SHADER]:
 			_reflections(surface)
 
 
@@ -109,12 +112,20 @@ static func _finish(slot: String, pigment := Color.WHITE, active := false) -> Ma
 	var key := slot + pigment.to_html() + str(active)
 	if _materials.has(key):
 		return _materials[key]
-	if slot in ["body", "metal", "glass", "rubber"]:
+	if slot == "hide":
+		var trim := ShaderMaterial.new()
+		trim.shader = TRIM_SHADER
+		trim.set_shader_parameter("grain", GRAIN)
+		_materials[key] = trim
+		return trim
+	if slot in ["body", "metal", "glass", "rubber", "inside"]:
 		var finish := ShaderMaterial.new()
 		finish.shader = {"body": PAINT_SHADER, "metal": PAINT_SHADER,
-				"glass": GLASS_SHADER, "rubber": RUBBER_SHADER}[slot]
+				"glass": GLASS_SHADER, "inside": GLASS_SHADER, "rubber": RUBBER_SHADER}[slot]
 		finish.set_shader_parameter("grain", GRAIN)
 		finish.set_shader_parameter("rain", _rain)
+		if slot == "inside":
+			finish.set_shader_parameter("inside", true)
 		if slot in ["body", "metal"]:
 			finish.set_shader_parameter("pigment", pigment)
 			finish.set_shader_parameter("alloy", slot == "metal")
@@ -216,7 +227,8 @@ static func _shadow(parent: Node3D, size: Vector2, axles: Vector4) -> void:
 			parent.add_child(shadow)
 
 
-func car(parent: Node3D, model: String, paint: Color, number: int, has_driver: bool) -> void:
+func car(parent: Node3D, vehicle_type: String, paint: Color, number: int, has_driver: bool) -> void:
+	model = vehicle_type
 	var cab := model == "taxi"
 	if cab:
 		model = "hatch"
@@ -235,7 +247,7 @@ func car(parent: Node3D, model: String, paint: Color, number: int, has_driver: b
 			_distant_slots[distant.mesh.surface_get_name(n)] = n
 	for n in shell.mesh.get_surface_count():
 		_slots[shell.mesh.surface_get_name(n)] = n
-	_part(shell, parts[1], Color.WHITE, 42.0)
+	interior = _part(shell, parts[1], Color.WHITE, 42.0)
 	driver = _part(shell, parts[2], Color.WHITE, 40.0)
 	driver.visible = has_driver
 	var axles: Vector4 = parts[3]
@@ -315,6 +327,10 @@ func _taxi() -> void:
 		sign_text.position = Vector3(0, 1.584, 0.317 + face * 0.084)
 		sign_text.visibility_range_end = 28.0
 		shell.add_child(sign_text)
+
+
+func cabin_view(on: bool) -> void:
+	shell.set_surface_override_material(_slots.glass, _finish("inside" if on else "glass"))
 
 
 func seat_hero(hero: Node3D) -> void:

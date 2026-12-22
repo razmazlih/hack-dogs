@@ -59,6 +59,12 @@ func setup(variant: int) -> void:
     animate(0.0, 0.0, "ground", false)
 
 
+## All ledge points are in actor space. +Z is the outward wall normal.
+func mantle(t: float, start: Vector3, edge: Vector3, landing: Vector3,
+        normal: Vector3, grip_offset: Vector3) -> void:
+    _motion.mantle(t, start / _size, edge / _size, landing / _size, normal, grip_offset / _size)
+
+
 func animate(delta: float, speed: float, state: String, phone: bool) -> void:
     _motion.animate(delta, speed / _size, state, phone)
 
@@ -67,3 +73,8 @@ func animate(delta: float, speed: float, state: String, phone: bool) -> void:
 ## Positive yaw speed turns left, in radians per second.
 func travel(local_dir: Vector2, yaw_speed: float) -> void:
     _motion.travel(local_dir, yaw_speed)
+
+
+func drive(delta: float, wheel_angle: float) -> void:
+    _motion.steering_angle = wheel_angle
+    _motion.animate(delta, 0.0, "drive", false)

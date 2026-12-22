@@ -3,6 +3,7 @@ extends Node3D
 const Parking = preload("res://vehicles/parking.gd")
 const RoadEffects = preload("res://vehicles/road_effects.gd")
 const StreetAudio = preload("res://vehicles/street_audio.gd")
+const Cockpit = preload("res://vehicles/cockpit.gd")
 const Courier = preload("res://characters/actor.gd")
 const Motorcar = preload("res://vehicles/motorcar.gd")
 const PortDrone = preload("res://vehicles/port_drone.gd")
@@ -26,6 +27,8 @@ var _blackout := false
 var _time := 0.0
 var _occupied := ""
 var _hero: Courier
+var _cockpit: Cockpit
+var _in_cabin := false
 var _effects := RoadEffects.new()
 var _audio := StreetAudio.new()
 
@@ -149,6 +152,8 @@ func tick(delta: float, target: Vector3, controlled: String, move: Vector2, vert
 		car.advance(delta, _time, _reservations, near, lights, piloted, move, boost)
 		if car.skidding and not skidding:
 			_audio.play(car, StreetAudio.BRAKES)
+	if _cars.has(_occupied):
+		_steer_driver(delta, _cars[_occupied])
 	for id in _drones:
 		_drones[id].advance(delta, _time, target, id == controlled, move, vertical, boost, lights)
 	_pursuit.tick(delta, _time, target, lights)
@@ -262,15 +267,42 @@ func set_occupied(id: String) -> void:
 		return
 	if _cars.has(_occupied):
 		_cars[_occupied].set_seated(false)
+		_cars[_occupied].art.interior.show()
+		_cars[_occupied].art.cabin_view(false)
+		_cockpit.hide()
+		_cockpit.reparent(self, false)
 		_hero.hide()
 		_hero.reparent(self, false)
 	_occupied = id
 	if _cars.has(id):
-		# A single rig is shared across all cabins. The seated pose is static.
+		# The courier and detailed dashboard follow only the occupied car.
 		if not _hero:
 			_hero = Courier.new()
 			add_child(_hero)
 			_hero.setup(-1)
-			_hero.animate(0.0, 0.0, "drive", false)
+			_cockpit = Cockpit.new()
+			add_child(_cockpit)
 		_cars[id].set_seated(true)
 		_cars[id].art.seat_hero(_hero)
+		_cars[id].art.interior.hide()
+		_cars[id].art.cabin_view(_in_cabin)
+		_cockpit.install(_cars[id].art)
+		_steer_driver(0.0, _cars[id])
+
+
+func _steer_driver(delta: float, car: Motorcar) -> void:
+	var angle := car._steer * 1.74
+	_hero.drive(delta, angle)
+	_cockpit.apply(angle, car.speed, delta)
+
+
+func cabin_transform(id: String, look: Vector2 = Vector2.ZERO) -> Transform3D:
+	if _cars.has(id):
+		return Cockpit.viewpoint(_cars[id].art, look)
+	return Transform3D.IDENTITY
+
+
+func cabin_view(on: bool) -> void:
+	_in_cabin = on
+	if _cars.has(_occupied):
+		_cars[_occupied].art.cabin_view(on)

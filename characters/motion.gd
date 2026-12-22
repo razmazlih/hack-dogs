@@ -37,6 +37,12 @@ var _clock := 0.0
 var _phase := 0.0
 var _blend := 1.0
 var _elapsed := 0.0
+var _climb := -1.0
+var _launch := Vector3.ZERO
+var _lip := Vector3.ZERO
+var _landing := Vector3.ZERO
+var _plane := Vector3.UP
+var _grip_offset := Vector3.ZERO
 var _speed := 0.0
 var _phone := 0.0
 var _heading := Vector2(0.0, 1.0)
@@ -51,6 +57,11 @@ var _blink_period := 0.0
 var _blinking := false
 var _sling := -1
 var _swing := Vector3.ZERO
+# In seated rig coordinates. Shared with the car's wheel hub.
+const WHEEL_CENTER := Vector3(0.0, .908, -.403)
+const WHEEL_TILT := -.254
+var steering_angle := 0.0
+
 var _singer := false
 var _lead := 1.0
 
@@ -99,7 +110,11 @@ func animate(delta: float, speed: float, state: String, phone: bool) -> void:
     _rotation.fill(Quaternion.IDENTITY)
     match state:
         "jump", "climb":
-            _airborne(state == "climb")
+            if state == "climb" and _climb >= 0.0:
+                _mantle(_climb)
+                _climb = -1.0
+            else:
+                _airborne()
         "drive":
             _seat()
         "sing", "talk", "react", "dance":
@@ -114,6 +129,9 @@ func animate(delta: float, speed: float, state: String, phone: bool) -> void:
         var curl := _rotation[fingers].get_angle() / DEG
         _rotation[LEFT_GRIP + i] = _angles(0, 0, -sign_side * (6.0 + curl * .44))
         _rotation[LEFT_THUMB + i] = _angles(0, 0, sign_side * (6.0 + curl * .26))
+        if state == "climb":
+            _rotation[LEFT_GRIP + i] = _angles(0, 0, sign_side * 16.0)
+            _rotation[LEFT_THUMB + i] = _angles(0, 0, sign_side * 32.0)
     if _phone > 0.0:
         _rotation[RIGHT_GRIP] = _rotation[RIGHT_GRIP].slerp(_angles(0, 0, 8), _phone)
         _rotation[RIGHT_THUMB] = _rotation[RIGHT_THUMB].slerp(_angles(0, 0, 18 + 3 * sin(_clock * 6)), _phone)
@@ -309,41 +327,140 @@ func _use_device() -> void:
 
 func _seat() -> void:
     _root.y = .551
-    _rotation[SPINE] = _angles(6.0)
-    _rotation[CHEST] = _angles(-3.0)
-    _rotation[HEAD] = _angles(-3.0, 3.0 * sin(_clock * .8))
+    var lean := steering_angle * 1.24
+    _rotation[SPINE] = _angles(6.0, lean, lean)
+    _rotation[CHEST] = _angles(-3.0 + .42 * sin(_clock * 2.57), lean, -.54 * lean)
+    _rotation[NECK] = _angles(0.0, lean * 1.3)
+    _rotation[HEAD] = _angles(-3.0, lean * 6.0 + 1.5 * sin(_clock * .8), -lean)
+    var chest := _rotation[SPINE] * _rotation[CHEST]
+    var pivot := _root + _rest[SPINE] + _rotation[SPINE] * _rest[CHEST]
+    var wheel := Quaternion(Vector3.RIGHT, WHEEL_TILT) * Quaternion(Vector3.BACK, steering_angle)
     for leg in [LEFT_LEG, RIGHT_LEG]:
         var side := 1.0 if leg == RIGHT_LEG else -1.0
         _foot(leg, Vector3(side * .136, .13, -.64), 19)
         var arm := RIGHT_ARM if leg == RIGHT_LEG else LEFT_ARM
-        _reach(arm, Quaternion.IDENTITY, Vector3(side * .163, -.018, -.38) - _rest[arm],
-                Vector3(.54 * side, -1, 0), _angles(98, side * 12.0))
-        _rotation[arm + 3] = _angles(0, 0, -side * 41)
+        var shoulder := pivot + chest * _rest[arm]
+        # Keep the wrist one palm's length behind the rim. The two-bone
+        # solver bends each elbow independently as the hand crosses the top.
+        var wrist := WHEEL_CENTER + wheel * Vector3(side * .204, .018, .068)
+        _reach(arm, chest, wrist - shoulder, Vector3(.49 * side, -1, .22),
+                wheel * _angles(99.0, side * 8.0))
+        _rotation[arm + 3] = _angles(0, 0, -side * 64.0)
 
 
-func _airborne(climbing: bool) -> void:
+## Targets follow the moving character origin, keeping the grips fixed on the ledge.
+func mantle(t: float, launch: Vector3, edge: Vector3, landing: Vector3,
+        normal: Vector3, grip_offset: Vector3) -> void:
+    _climb = t
+    _launch = launch
+    _lip = edge
+    _landing = landing
+    _plane = normal
+    _grip_offset = grip_offset
+
+
+func _mantle(t: float) -> void:
+    var high := smoothstep(.82, 2.10, _lip.y - _launch.y)
+    var takeoff := smoothstep(0.0, .32, t)
+    var press := smoothstep(.27 - high * .074, .66, t)
+    var stand := smoothstep(.60, 1.0, t)
+    var tuck := smoothstep(.19, .55, t) * (1.0 - stand)
+    # Jump to a tall ledge, squat to catch a low one. Transfer weight first
+    # to the right arm, then over the leading left shoe as the hips clear.
+    var catch := _lip.y + .019 - high * .423
+    _root.y = lerpf(_launch.y + .94, catch, takeoff)
+    _root.y = lerpf(_root.y, _lip.y + .412, press)
+    _root.y = lerpf(_root.y, _landing.y + .94, stand)
+    _root.x = .042 * takeoff - .103 * tuck - .021 * stand
+    _rotation[HIPS] = _angles(-13.0 * tuck, -12.0 * tuck, 5.0 * tuck)
+    var lean := lerpf(46.0, 20.0, high) * (1.0 - tuck) * (1.0 - stand)
+    _rotation[SPINE] = _angles(-.48 * lean - 25.0 * tuck, 7.0 * tuck)
+    _rotation[CHEST] = _angles(-.52 * lean - 30.0 * tuck, 9.0 * tuck, -7.0 * tuck)
+    _rotation[NECK] = _angles(.25 * lean + 12.0 * tuck)
+    _rotation[HEAD] = _angles(.53 * lean + 22.0 * tuck + 7.0 * high * (1.0 - press))
+    var spine := _rotation[HIPS] * _rotation[SPINE]
+    var chest := spine * _rotation[CHEST]
+    var pivot := _root + _rotation[HIPS] * _rest[SPINE] + spine * _rest[CHEST]
+    _brace(LEFT_ARM, t, chest, pivot)
+    _brace(RIGHT_ARM, t, chest, pivot)
+    _climb_step(LEFT_LEG, t)
+    _climb_step(RIGHT_LEG, t)
+
+
+func _brace(arm: int, t: float, chest: Quaternion, pivot: Vector3) -> void:
+    var side := -1.0 if arm == LEFT_ARM else 1.0
+    var release := .432 if arm == LEFT_ARM else .482
+    var lift := smoothstep(release, release + .21, t)
+    var settle := smoothstep(.65, 1.0, t)
+    var shoulder := pivot + chest * _rest[arm]
+    var wrist := _lip + Vector3(.28 * side, 0, -.026)
+    wrist.y += (_plane.dot(_lip - wrist) + .032) / _plane.y
+    wrist += _grip_offset
+    var reach := smoothstep(.13, .28, t)
+    wrist.x = lerpf(shoulder.x + .12 * side, wrist.x, reach)
+    wrist.z = lerpf(maxf(_lip.z + .23, shoulder.z - .31), wrist.z, reach)
+    wrist.y += .145 * (1.0 - smoothstep(.17, .30, t))
+    wrist.y = lerpf(shoulder.y - .43, wrist.y, smoothstep(.0, .225, t))
+    var swing := shoulder + Vector3(.193 * side, -.234 - side * .059, -.237 + .114 * side)
+    swing = swing.lerp(shoulder + Vector3(.136 * side, -.528, -.014), settle)
+    wrist = wrist.lerp(swing, lift)
+    var palm := Basis(Vector3.UP * side, Vector3.BACK, Vector3.RIGHT * side)
+    var hand := Quaternion(Vector3.UP, _plane) * palm.get_rotation_quaternion()
+    # Pronate the wrist so thumb and fingertips share the load.
+    hand *= _angles(0, -side * 20.0)
+    hand = hand.slerp(_angles(lerpf(53.0 - side * 16.0, 3.0, settle), 0, side * 6.0), lift)
+    _reach(arm, chest, wrist - shoulder, Vector3(.95 * side, -.15, 1), hand)
+    _rotation[arm + 3] = _angles(0, 0, side * (17.0 - lift * 21.0))
+
+
+func _climb_step(leg: int, t: float) -> void:
+    var leading := leg == LEFT_LEG
+    var side := -1.0 if leading else 1.0
+    var takeoff := smoothstep(.02 if leading else .072, .36, t)
+    var lift := smoothstep(.343 if leading else .475, .555 if leading else .73, t)
+    var sweep := smoothstep(.48 if leading else .662, .64 if leading else .84, t)
+    var plant := smoothstep(.572 if leading else .76, .648 if leading else .85, t)
+    var settle := smoothstep(.84, 1.0, t)
+    var start := _launch + Vector3(.114 * side, .087, side * .076)
+    var brace := _lip + Vector3(.16 * side, -.556, .285 if leading else .173)
+    brace.y = maxf(brace.y, _launch.y + .18)
+    var ankle := start.lerp(brace, takeoff)
+    ankle.y = lerpf(ankle.y, _lip.y + .137, lift)
+    ankle.z = lerpf(ankle.z, _lip.z + (.295 if leading else .361), lift)
+    var inset := minf(.217, (_lip.z - _landing.z) * .41)
+    var support := _landing + Vector3(.119 * side, 0, inset if leading else .076)
+    support.y += (_plane.dot(_landing - support) + .087) / _plane.y
+    ankle.x = lerpf(ankle.x, support.x, sweep)
+    ankle.z = lerpf(ankle.z, support.z, sweep)
+    ankle.y = lerpf(ankle.y, support.y, plant)
+    ankle = ankle.lerp(_landing + Vector3(.119 * side, .087, side * .076), settle)
+    if leading:
+        ankle.y += .051 * sin(PI * settle)
+    var hip := _root + _rotation[HIPS] * _rest[leg]
+    var tucked := takeoff * (1.0 - smoothstep(.63, .92, t))
+    # Keep clearance through the tuck. The pole is mostly lateral until
+    # the knee clears the wall, then swings forward as the shoe plants.
+    if leading:
+        ankle.y = minf(ankle.y, hip.y - .177)
+    var clear := 1.0 - smoothstep(.47 if leading else .61, .63 if leading else .79, t)
+    var knee := Vector3(side * (.07 + (1.0 + clear) * tucked), .68 * tucked, -1)
+    var pitch := (-35.0 if leading else -21.0) * takeoff * (1.0 - lift)
+    var shoe := _angles(pitch, -side * (5 + 14 * tucked))
+    shoe = Quaternion.IDENTITY.slerp(Quaternion(Vector3.UP, _plane), plant * (1.0 - settle)) * shoe
+    _reach(leg, _rotation[HIPS], ankle - hip, knee, shoe)
+
+
+func _airborne() -> void:
     var t := smoothstep(.02, .51, _elapsed)
     _rotation[SPINE] = _angles(-10.0)
     _rotation[CHEST] = _angles(-7.0, -8.0 + t * 13.0)
     _rotation[HEAD] = _angles(20.0 - 11.0 * t)
-    if climbing:
-        var pull := smoothstep(.14, .68, _elapsed)
-        _rotation[SPINE] = _angles(-9.0 - 23.0 * pull)
-        _rotation[HEAD] = _angles(28.0 - 19.0 * pull)
-        for arm in [LEFT_ARM, RIGHT_ARM]:
-            var side := 1.0 if arm == RIGHT_ARM else -1.0
-            var palm := Vector3(.225 * side, .56 - pull * .64, -.32)
-            _reach(arm, Quaternion.IDENTITY, palm - _rest[arm], Vector3(side, -.5, .25),
-                    _angles(93.0 - pull * 48.0, side * 6.0))
-        _foot(LEFT_LEG, Vector3(-.16, .38 + .26 * pull, -.19 + .12 * pull), -22)
-        _foot(RIGHT_LEG, Vector3(.13, .15 + .16 * pull, .12 + .24 * pull), -43)
-    else:
-        _rotation[LEFT_ARM] = _angles(47.0 - 86.0 * t, 0, -29.0 - t * 13.0)
-        _rotation[RIGHT_ARM] = _angles(-59.0 + 93.0 * t, 0, 26.0 + t * 11.0)
-        _rotation[LEFT_ARM + 1] = _angles(41.0 - t * 29.0)
-        _rotation[RIGHT_ARM + 1] = _angles(31.0 - t * 13.0)
-        _foot(RIGHT_LEG, Vector3(.15, .386 - t * .20, -.162 + t * .194), -11)
-        _foot(LEFT_LEG, Vector3(-.126, .27 - t * .138, .44 - t * .49), -52.0 + t * 43.0)
+    _rotation[LEFT_ARM] = _angles(47.0 - 86.0 * t, 0, -29.0 - t * 13.0)
+    _rotation[RIGHT_ARM] = _angles(-59.0 + 93.0 * t, 0, 26.0 + t * 11.0)
+    _rotation[LEFT_ARM + 1] = _angles(41.0 - t * 29.0)
+    _rotation[RIGHT_ARM + 1] = _angles(31.0 - t * 13.0)
+    _foot(RIGHT_LEG, Vector3(.15, .386 - t * .20, -.162 + t * .194), -11)
+    _foot(LEFT_LEG, Vector3(-.126, .27 - t * .138, .44 - t * .49), -52.0 + t * 43.0)
 
 
 func _performance(state: String) -> void:

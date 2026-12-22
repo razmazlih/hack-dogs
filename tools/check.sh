@@ -19,8 +19,8 @@ run() {
 printf 'Godot '
 "$godot" --version
 run --import
-for script in tests/grid_test tests/input_test characters/tests/pose_test vehicles/tests/fleet_test \
-    world/tests/harbour_test tests/play_test tests/resume_test tests/reel tests/exit_test
+for script in tests/grid_test tests/input_test characters/tests/pose_test characters/tests/mantle_test \
+    vehicles/tests/fleet_test vehicles/tests/cabin_test world/tests/harbour_test tests/play_test tests/resume_test tests/reel tests/exit_test
 do
     fps=60
     if [ "$script" = tests/reel ]; then fps=24; fi

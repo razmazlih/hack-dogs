@@ -9,6 +9,10 @@ var actor
 var _shadow: MeshInstance3D
 var _body: CollisionShape3D
 var _climb_time := 0.0
+var _climb_duration := 0.0
+var _lip := Vector3.ZERO
+var _grip_offset := Vector3.ZERO
+var _top_normal := Vector3.UP
 var _start := Vector3.ZERO
 var _finish := Vector3.ZERO
 var _jump_buffer := 0.0
@@ -129,6 +133,15 @@ func _mantle(direction: Vector3) -> bool:
     var top := _ray(ledge+Vector3.UP*2.03,ledge-Vector3.UP*.3)
     if top.is_empty() or top.normal.y < .69:
         return false
+    # A cabinet may hold a pair of shoes, but not a full stride. Check
+    # for support past the toe before committing to the deeper landing.
+    var toe: Vector3 = top.position + direction * .316
+    var support := _ray(toe + Vector3.UP * .15, toe - Vector3.UP * .15)
+    if support.is_empty():
+        var center: Vector3 = top.position - direction * .225
+        var shallow := _ray(center + Vector3.UP * .12, center - Vector3.UP * .12)
+        if not shallow.is_empty() and shallow.normal.y >= .69 and _free(shallow.position):
+            top = shallow
     var dest: Vector3 = top.position + Vector3.UP*.044
     if dest.y - global_position.y < .52 or not _free(dest):
         return false
@@ -137,12 +150,40 @@ func _mantle(direction: Vector3) -> bool:
         return false
     if not _ray(lift+Vector3.UP*.4,dest+Vector3.UP*.4).is_empty():
         return false
-    _climb_time = .625
+    # Face the wall, even on a diagonal approach. Project the chest hit
+    # onto the top plane, so both hands can stay anchored as the hips rise.
+    var outward: Vector3 = front.normal.slide(Vector3.UP).normalized()
+    _top_normal = top.normal
+    _lip = front.position
+    # The roof contact on a car sits inside the door, below the roof crown.
+    _grip_offset = Vector3(0, -.023, -.13) if (top.collider.collision_layer & 2) != 0 else Vector3.ZERO
+    _lip.y += _top_normal.dot(top.position - _lip) / _top_normal.y
     _start = position
     _finish = dest
+    _climb_duration = .625 + .355 * smoothstep(.90, 2.14, dest.y - position.y)
+    _climb_time = _climb_duration
     velocity = Vector3.ZERO
-    actor.rotation.y = atan2(-direction.x,-direction.z)
+    actor.rotation.y = atan2(outward.x, outward.z)
     return true
+
+
+func _climb(dt: float) -> void:
+    _climb_time = maxf(0, _climb_time - dt)
+    var t := 1.0 - _climb_time / _climb_duration
+    # Close the gap before transferring weight over the planted hands.
+    # Keep the camera's movement smooth while the rig crouches and extends.
+    var reach := smoothstep(.0, .34, t)
+    var across := smoothstep(.35, .98, t)
+    var near: Vector3 = _lip + actor.basis.z * .422
+    position = _start.lerp(near, reach).lerp(_finish, across)
+    var thrust := maxf(0.0, _finish.y - _start.y - .92)
+    position.y = lerpf(_start.y + thrust * reach, _finish.y, smoothstep(.21, .96, t))
+    _shadow.visible = false
+    state = "climb"
+    actor.mantle(t, actor.to_local(_start), actor.to_local(_lip),
+            actor.to_local(_finish - Vector3.UP * .044), actor.global_basis.inverse() * _top_normal, _grip_offset)
+    actor.animate(dt, 0, state, false)
+
 
 func step(dt: float, stick: Vector2, yaw: float, running: bool, phone: bool, scanning: bool) -> void:
     if driving:
@@ -150,13 +191,7 @@ func step(dt: float, stick: Vector2, yaw: float, running: bool, phone: bool, sca
     var heading := Basis(Vector3.UP,yaw)
     var move := heading*Vector3(stick.x,0,-stick.y)
     if _climb_time > 0:
-        _climb_time = maxf(0,_climb_time-dt)
-        var fraction := 1.0-_climb_time/.625
-        position = _start.lerp(_finish, smoothstep(.37,1.,fraction))
-        position.y = lerpf(_start.y,_finish.y,smoothstep(0,.72,fraction))+.11*sin(fraction*PI)
-        _shadow.visible = false
-        state = "climb"
-        actor.animate(dt,0,state,false)
+        _climb(dt)
         return
     _grace = .135 if is_on_floor() else maxf(0,_grace-dt)
     if _jump_buffer > 0:

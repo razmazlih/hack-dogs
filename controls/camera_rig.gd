@@ -11,6 +11,8 @@ var _spacing := 3.69
 var _aim := 0.0
 var _zoom := 0.0
 var _drone := false
+var in_cabin := false
+var cabin_look := Vector2.ZERO
 var _first := true
 
 func configure() -> void:
@@ -43,11 +45,30 @@ func return_view() -> void:
     _manual = 0
     _first = true
 
+func set_cabin(on: bool) -> void:
+    in_cabin = on
+    near = .025 if on else .048
+    cabin_look = Vector2.ZERO
+    _first = true
+    _manual = 0.
+
+func cabin(pose: Transform3D) -> void:
+    # Follow suspension and heading in local space. Interpolating a world-space
+    # target would let the windshield overtake the camera at high speeds.
+    global_transform = pose.orthonormalized()
+    yaw = global_rotation.y
+    pitch = global_rotation.x
+    fov = 70.
+
 func turn(dt: float, movement: Vector2) -> void:
     if movement.length_squared() > .000001:
         _manual = 1.35
     else:
         _manual = maxf(0.,_manual-dt)
+    if in_cabin:
+        cabin_look = (cabin_look-movement).clamp(Vector2(-.65,-.32),Vector2(.65,.22))
+        if _manual<=0.: cabin_look = cabin_look.lerp(Vector2.ZERO,1.-exp(-5.*dt))
+        return
     yaw = wrapf(yaw-movement.x,-PI,PI)
     pitch = clampf(pitch-movement.y,-1.2,.81)
 

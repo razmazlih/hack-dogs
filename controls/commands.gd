@@ -93,6 +93,9 @@ func receive(e: InputEvent) -> void:
         game.boost(game.remote_id)
     elif game.mode in ["car","drive"] and not scanning and e.is_action_pressed("r_focus"):
         game.horn(game.remote_id)
+    elif game.mode=="drive" and not scanning and (e.is_action_pressed("r_next") or
+            (e is InputEventKey and e.physical_keycode==KEY_V)):
+        game.toggle_cabin()
     elif game.chasing and not scanning and e.is_action_pressed("r_previous"):
         game.scramble()
     elif e.is_action_pressed("r_scan"):

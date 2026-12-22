@@ -14,6 +14,8 @@ class VisualStub:
 	extends Node3D
 	func setup(_index: int) -> void: pass
 	func travel(_direction: Vector2, _yaw_speed: float) -> void: pass
+	func mantle(_t: float, _start: Vector3, _edge: Vector3, _landing: Vector3,
+			_normal: Vector3, _offset: Vector3) -> void: pass
 	func animate(_dt: float, _speed: float, _state: String, _phone: bool) -> void: pass
 
 var city := City.new()

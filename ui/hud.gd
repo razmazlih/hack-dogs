@@ -119,7 +119,9 @@ func _hint_bar() -> void:
         if game.mode in ["car","drive"]:
             prompts.append(["sprint","טורבו"])
             prompts.append(["focus","צופר"])
-            var kmh:=roundi(game.drive_speed*3.6)
+            if game.mode=="drive":
+                prompts.append(["V" if c.family=="keyboard" else "next","מבט חוץ" if game.camera.in_cabin else "תא נהג"])
+            var kmh:=roundi(absf(game.drive_speed)*3.6)
             right("%03d" % kmh,x,y-83,56,WHITE,number,0,true)
             right("קמ״ש",x-108,y-74,17,MINT,bold,0,true)
         if game.mode=="drone":

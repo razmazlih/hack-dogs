@@ -295,10 +295,24 @@ func take_control(id: String, enter: bool) -> void:
     notify("על ההגה" if enter else "מחובר מרחוק  ·  "+dev.name)
     mark_dirty()
 
+func toggle_cabin() -> void:
+    if mode!="drive": return
+    camera.set_cabin(not camera.in_cabin)
+    fleet.cabin_view(camera.in_cabin)
+    if camera.in_cabin:
+        camera.cabin(fleet.cabin_transform(remote_id))
+    else:
+        camera.yaw = grid.devices[remote_id].node.global_rotation.y
+        camera.pitch = -.197
+    sound.cue("toggle",-18.,1.2)
+
 func release_control() -> void:
     if remote_id=="": return
     var dev: Dictionary = grid.devices[remote_id]
     if mode=="drive":
+        if camera.in_cabin:
+            fleet.cabin_view(false)
+            camera.set_cabin(false)
         fleet.set_occupied("")
         player.exit_at(dev.node)
         player.actor.rotation.y=dev.node.global_rotation.y
@@ -500,7 +514,10 @@ func _physics_process(dt: float) -> void:
         camera.cctv(grid.devices[remote_id].node)
     else:
         drive_speed=fleet.speed_of(remote_id)
-        camera.vehicle(dt,grid.devices[remote_id].node,drive_speed)
+        if camera.in_cabin:
+            camera.cabin(fleet.cabin_transform(remote_id,camera.cabin_look))
+        else:
+            camera.vehicle(dt,grid.devices[remote_id].node,drive_speed)
     var pos := pilot_position()
     if chasing:
         chase_duration+=dt

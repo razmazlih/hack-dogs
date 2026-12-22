@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 #include "res://vehicles/finish.gdshaderinc"
 
+uniform bool inside = false;
+
 void fragment() {
 	vec4 grime = imperfections(1.84);
 	float haze = smoothstep(0.48,0.96,grime.b)*0.047;
@@ -29,7 +31,7 @@ void fragment() {
 		EMISSION += vec3(0.05,0.066,0.08)*water.z;
 	}
 	if (!FRONT_FACING) {
-		ALPHA = 0.36;
+		ALPHA = inside ? 0.061 + 0.21 * water.z : 0.36;
 		EMISSION = vec3(0.0);
 	}
 }

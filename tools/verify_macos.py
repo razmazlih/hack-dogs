@@ -31,12 +31,14 @@ NOTICES = {
     "ui/fonts/SpaceGrotesk-OFL.txt", "ui/fonts/Symbols-license.txt",
 }
 CONTENT = {
-    "app/remote.tscn.remap", "app/play.gdc", "world/city.gdc", "ui/phone.gdc",
+    "app/remote.tscn.remap", "app/play.gdc", "world/city.gdc", "ui/phone.gdc", "ui/photo.gdc",
     "controls/input_rig.gdc", "gameplay/signal_grid.gdc", "characters/actor.gdc",
     "world/weather.gdc", "world/avenues.gdc", "world/street_life.gdc", "gameplay/conversations.gdc",
     "coast/port.gdc", "coast/yacht.gdc", "coast/dusk.gdshader", "coast/tide.gdshader",
     "art/skies/evening_road_01_puresky_2k.hdr.import", "art/interiors/comfy_cafe_1k.hdr.import",
-    "vehicles/traffic.gdc", "art/vehicles/coupe.res", "art/vehicles/quadcopter.res",
+    "vehicles/traffic.gdc", "vehicles/cockpit.gdc", "art/vehicles/coupe.res", "art/vehicles/quadcopter.res",
+    "art/vehicles/steering.res", "vehicles/nav_screen.gdshader",
+    *(f"art/vehicles/{car}_cabin.res" for car in ("coupe","hatch","suv")),
     "art/world/signs.webp.import", "art/people/courier.glb.import", "audio/mixer.gdc",
     "audio/motor.ogg.import", "audio/score.ogg.import", "ui/fonts/Heebo.ttf.import",
     *(f"art/people/market_{n:02d}.glb.import" for n in range(30)),

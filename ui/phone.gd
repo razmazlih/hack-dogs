@@ -112,6 +112,7 @@ func _guide() -> void:
         ["גז ובלם",triggers],
         ["טורבו בנהיגה",rig.glyph("sprint")],
         ["צופר בנהיגה",rig.glyph("focus")],
+        ["מבט מתא הנהג",rig.glyph("next") if pad else "V"],
         ["בלם יד",rig.glyph("jump")],
         ["שיבוש הסיירת במרדף",rig.glyph("previous")],
         ["גובה רחפן",triggers if pad else "Space / Shift"],

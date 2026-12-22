@@ -66,6 +66,11 @@ func run() -> void:
                 game.phone.open("chain")
             "car":
                 game.take_control("car_00",true)
+            "cabin","cabin_left","exterior":
+                if game.mode!="drive": game.take_control("car_00",true)
+                if game.camera.in_cabin!=(key!="exterior"): game.toggle_cabin()
+                if key=="cabin_left":
+                    game.camera.turn(0.,Vector2(-.25,-.076))
             "drone":
                 game.take_control("drone_00",false)
             "walk","avenue":
@@ -134,7 +139,8 @@ func run() -> void:
             "blackout":
                 game.grid.toggle_power()
         game.toast_until = -2.
-        for _i in 3: await process_frame
+        var delay := 15 if key in ["scan","profile","answer","wheel"] else 4
+        for _i in delay: await process_frame
         if key=="shutter":
             print("Saved ",game.photo.last_file)
             if game.photo.last_file=="":
