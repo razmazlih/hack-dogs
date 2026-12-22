@@ -64,7 +64,7 @@ func _cabinets(p: Vector3, yaw: float) -> void:
 	for i in [-1,1]:
 		var x := .448*float(i)
 		g.solid(Vector3(x,.929,0),Vector3(.876,1.12,.584),Color("79796c"),"alloy")
-		g.box(Vector3(x,1.501,0),Vector3(.92,.079,.638),STEEL,"alloy")
+		g.solid(Vector3(x,1.501,0),Vector3(.92,.079,.638),STEEL,"alloy")
 		g.box(Vector3(x,.884,.301),Vector3(.786,.951,.031),Color("8d8b77"),"alloy",Basis.IDENTITY,74)
 		g.box(Vector3(x+.314,.88,.341),Vector3(.037,.139,.044),BASALT,"alloy",Basis.IDENTITY,65)
 		if i>0:
