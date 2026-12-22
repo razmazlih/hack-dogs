@@ -75,6 +75,41 @@ func _headland(radius: float, centre: float, elevation: float) -> void:
 			old_a = a
 			old_b = b
 
+	# Terraces follow the nearer ridgeline, between the two industrial piers.
+	# Keep their randomness separate from the container terminal's layout.
+	if radius<600.:
+		_hillside(ridge,radius-63.,centre,elevation)
+
+func _hillside(ridge: FastNoiseLite, radius: float, centre: float, elevation: float) -> void:
+	var local:=RandomNumberGenerator.new()
+	local.seed=747
+	for mid: float in [-.81,-.59,-.349,-.192,.146,.49]:
+		var length:=local.randf_range(.028,.073)
+		for i in 14:
+			var angle:=mid+local.randf_range(-length,length)
+			var dir:=Vector3(-cos(angle),0.,sin(angle))
+			var p:=dir*radius+Vector3(0,0,centre)
+			var t:=inverse_lerp(-.94,1.42,angle)
+			var w:=(ridge.get_noise_2d(p.x,p.z)*.675+.77)*pow(maxf(0.,sin(t*PI)),1.23)
+			var rise:=maxf(.2,w*elevation*.418-1.9)
+			var back:=local.randf_range(.14,.98)
+			var top:=p-dir*back*30.+Vector3.UP*(rise*(1.-back))
+			var floor_height:=local.randi_range(1,3)*2.96
+			var turn:=Basis(Vector3.UP,angle+local.randf_range(-.17,.17))
+			var width:=local.randf_range(5.4,9.5)
+			var wall:=Color("b8987d").lerp(SUNBLEACHED,local.randf())
+			var block:=top+Vector3.UP*floor_height
+			m.box(block-Vector3.UP*(block.y*.5+.5),Vector3(6.,block.y+1.,width),wall,Hull.PLATE,turn)
+			if i%3==0:
+				m.box(block+Vector3.UP*.73,Vector3(2.71,1.48,2.99),wall,Hull.PLATE,turn)
+			for j in local.randi_range(1,3):
+				var trunk:=top+turn.z*(width*.5+local.randf_range(1.,3.7))+turn.x*1.1
+				var tip:=trunk+Vector3.UP*local.randf_range(4.3,10.1)
+				var spread:=turn.z*local.randf_range(.577,1.71)
+				var skirt:=trunk.lerp(tip,.273)
+				m.tri(skirt-spread,tip,skirt+spread,Color("324d39"),.38)
+				m.tri(skirt+spread,trunk,skirt-spread,Color("324d39"),.38)
+
 func _pole(p: Vector3, height: float) -> void:
 	m.spar(p,p+Vector3.UP*height,.19,STEEL)
 	m.box(p+Vector3.UP*height,Vector3(2.11,.473,.526),GOLD,Hull.LIGHT)

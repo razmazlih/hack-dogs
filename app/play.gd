@@ -202,7 +202,10 @@ func _step_on_ground(ankle: Transform3D, right: bool) -> void:
     var running: bool = player.stride_speed>4.
     if mode=="foot" and not access.active():
         camera.motion.step(right,player.stride_speed)
-    sound.step(running,footfalls.contact(ankle,right,coast.raining,running))
+    var surface := footfalls.contact(ankle,right,coast.raining,running)
+    if surface=="splash" and footfalls.last_foot.x<-114.65:
+        coast.disturb_surf(footfalls.last_foot,running)
+    sound.step(running,surface)
 
 func _land() -> void:
     if mode=="foot": camera.motion.land()

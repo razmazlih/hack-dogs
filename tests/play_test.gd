@@ -264,6 +264,10 @@ func run() -> void:
     await walk_surface(Vector3(-104.5,.11,13.),"plank")
     await walk_surface(Vector3(-111.4,.07,3.),"gravel")
     check(g.footfalls.visible and g.footfalls.multimesh.visible_instance_count>=4,"Sand tracks")
+    await walk_surface(Vector3(-115.07,-.39,3.),"splash")
+    var wave: Vector4 = g.coast._water_material.get_shader_parameter("step_%d" % ((g.coast._shore_step+3)%4))
+    check(wave.w>0. and absf(wave.x-g.footfalls.last_foot.x)<.005 and absf(wave.y-g.footfalls.last_foot.z)<.005,
+        "A planted shoe sends a ripple from its contact with the surf")
     g.footfalls.tick(13.3)
     check(not g.footfalls.visible,"Expired tracks")
     g.switch_hour()

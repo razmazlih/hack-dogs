@@ -7,6 +7,10 @@ uniform bool after_hours = false;
 uniform bool noon = false;
 uniform vec3 key_light = vec3(-.504,.173,-.846);
 uniform bool shower = false;
+uniform vec4 step_0;
+uniform vec4 step_1;
+uniform vec4 step_2;
+uniform vec4 step_3;
 uniform vec4 fire_a;
 uniform vec4 fire_b;
 uniform vec3 fire_color_a;
@@ -14,19 +18,17 @@ uniform vec3 fire_color_b;
 varying vec3 sea;
 varying float slope;
 
-// Compression near the beach keeps the shore undulating at metre scale while
-// the far plane continues beneath the hills, even when viewed from a drone.
+// SeaMesh keeps the moving edge under 30 cm per triangle near the player.
 void vertex() {
-    float x = clamp((710.-VERTEX.x)/1420.,0.,1.);
-    VERTEX.x = 710.-1420.*x*x;
-    float z = VERTEX.z/1090.;
-    VERTEX.z = z*(287.+803.*z*z*z*z);
     vec2 p = (MODEL_MATRIX*vec4(VERTEX,1.)).xz;
     float mask = 1.-smoothstep(68.,284.,-p.x-115.);
     float h = sin(dot(p,vec2(.615,-.19))-sea_time*1.13)*.076;
     h += sin(dot(p,vec2(.416,.253))-sea_time*.926)*.059;
     h += cos(dot(p,vec2(.353,.108))-sea_time*.799)*.034;
-    slope = h*mask;
+    // The wave steepens over the sand bar, then spreads along the bank.
+    float bank=1.-smoothstep(1.,9.,-p.x-115.);
+    float crest=sin(p.x*1.138+p.y*.061+.53*sin(p.y*.557)-sea_time*1.48);
+    slope = mix(h*mask,.69*h+.049*crest,bank);
     VERTEX.y += slope;
     sea = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 }
@@ -54,6 +56,20 @@ vec3 display_glint(vec4 light, vec3 tint, vec3 surface_ray, float crest) {
     return tint*light.w*strip*flicker*attenuation;
 }
 
+// An impulse generates a fast ring and a smaller trailing rim. Store
+// gradients in xy so the feet displace highlights, not just the base colour.
+vec3 wavelet(vec4 contact) {
+    float age=sea_time-contact.z;
+    if (contact.w<=0. || age<0. || age>1.32) return vec3(0.);
+    vec2 ray=sea.xz-contact.xy;
+    float r=max(.001,length(ray));
+    float u=r-.043-age*.883;
+    float strength=contact.w*(1.-smoothstep(.06,1.29,age));
+    float edge=1.-smoothstep(.0,.087,abs(u));
+    float tail=1.-smoothstep(.0,.058,abs(u+.126));
+    return vec3(ray/r*(edge*.244-tail*.118),edge+.37*tail)*strength;
+}
+
 void fragment() {
     vec2 uv = sea.xz;
     float d = length(VERTEX);
@@ -70,24 +86,46 @@ void fragment() {
     n *= mix(.86,.19,smoothstep(19.,156.,d));
     n.x += .05*cos(dot(uv,vec2(.615,-.19))-sea_time*1.13);
     n.y -= .033*cos(dot(uv,vec2(.416,.253))-sea_time*.926);
+    float near_shore = -sea.x-115.;
+    vec3 step_rings=vec3(0.);
+    if (near_shore<2.1 && d<26.) {
+        step_rings=wavelet(step_0)+wavelet(step_1)+wavelet(step_2)+wavelet(step_3);
+        n+=step_rings.xy;
+    }
     vec3 v = normalize(vec3(n.x,1.,n.y));
     NORMAL = normalize((VIEW_MATRIX * vec4(v,0.)).xyz);
-    float near_shore = -sea.x-115.;
     float depth = smoothstep(.0,27.,near_shore);
     float curl = texture(surface,uv*.087+vec2(-t*2.,t)).r;
-    float line = near_shore+1.05*sin(uv.y*.347+sea_time*1.02)+curl*.94+slope*5.9;
-    float foam = (1.-smoothstep(.14,2.57,line))*smoothstep(.16,.74,curl+flecks.g*.227);
-    foam += .74*(1.-smoothstep(.01,.34,abs(line-2.82)))*smoothstep(.35,.55,curl);
+    float foam=0.;
+    float edge=0.;
+    if (near_shore<11.) {
+        // Same sand height as BeachProps._shore. Swash stays attached to
+        // sloping sand when the swell runs up the beach and drains back.
+        float run=(sea.y+.40437-(sea.x+112.)*.079165)*12.632;
+        edge=1.-smoothstep(.03,.84,run);
+        vec2 flow=vec2(-sea_time*.086,sea_time*.016);
+        float fizz=texture(surface,uv*.538+flow+curl*.086).r;
+        float wash=texture(surface,uv*vec2(.148,.088)+flow*.58).r;
+        float pore=smoothstep(.384,.707,fizz*.58+wash*.5+(flecks.r-.73)*.48);
+        float front=1.-smoothstep(.026,.298+wash*.24,run+fizz*.128);
+        float lace=(1.-smoothstep(.1,1.78,run+wash-.46))*pore;
+        float breaker=near_shore+.731*sin(uv.y*.363+sea_time*.438)+wash*1.19+slope*5.86;
+        float curl_line=1.-smoothstep(.0,.64,abs(breaker-3.27));
+        float ripple=1.-smoothstep(.0,.343,abs(breaker-6.6+fizz*.53));
+        foam=front*.83+lace*.86+curl_line*(.137+.93*pore)+ripple*pore*.43;
+        foam+=step_rings.z*(.62+pore*.28);
+    }
     float angle = clamp(dot(NORMAL,VIEW),0.,1.);
     float fresnel = pow(1.-angle,4.);
     vec3 water = mix(vec3(.031,.223,.208),vec3(.012,.068,.106),depth);
     water *= (.72+curl*.38+.37*slope)*(1.-.49*fresnel);
     vec3 to_light=key_light;
-    if (noon) water*=vec3(.87,1.22,1.33);
+    if (noon) water*=vec3(.68,1.03,1.18);
+    water=mix(water,vec3(.363,.325,.211),edge*.77);
     vec3 reflected = reflect(-VIEW,NORMAL);
     float sun = clamp(dot(reflected,(VIEW_MATRIX*vec4(to_light,0.)).xyz),0.,1.);
     float glint = (.16*pow(sun,43.)+.31*pow(sun,262.)+2.63*pow(sun,1734.))*(shower?.17:1.);
-    vec3 foam_color=vec3(.718,.821,.848)*(.55+.42*flecks.r);
+    vec3 foam_color=vec3(.69,.795,.817)*(.38+.57*flecks.r);
     vec3 pigment=mix(water,foam_color,clamp(foam,0.,1.)*.83);
     ALBEDO = OUTPUT_IS_SRGB ? pow(pigment,vec3(.4545)) : pigment;
     ROUGHNESS = clamp(.164+lod*.025+.063*curl+foam*.51,.11,.68);

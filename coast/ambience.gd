@@ -25,6 +25,7 @@ var night := false
 var noon := false
 var raining := false
 var _water_material: ShaderMaterial
+var _shore_step := 0
 
 func build() -> void:
     name = "GoldenHour"
@@ -158,6 +159,7 @@ func set_night(on: bool, midday := false) -> void:
     noon = midday
     environment.sky.sky_material.set_shader_parameter("noon",noon)
     _water_material.set_shader_parameter("noon",noon)
+    _distant.set_shader_parameter("noon",noon)
     environment.sky.sky_material.set_shader_parameter("after_hours",on)
     _water_material.set_shader_parameter("after_hours",on)
     _marine.set_shader_parameter("night",on)
@@ -219,14 +221,11 @@ func _noise(seed_value: int, frequency: float, size_px: int) -> NoiseTexture2D:
     return tex
 
 func _make_water() -> void:
-    var plane := PlaneMesh.new()
-    plane.size = Vector2(1420,2180)
-    plane.subdivide_width = 136
-    plane.subdivide_depth = 345
     var ocean := MeshInstance3D.new()
     ocean.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    ocean.mesh = plane
-    ocean.position = Vector3(-825,-.62,0)
+    ocean.mesh = preload("res://coast/sea_mesh.gd").create()
+    ocean.extra_cull_margin=.25
+    ocean.position.y=-.62
     var material := ShaderMaterial.new()
     _water_material = material
     material.shader = TIDE
@@ -234,6 +233,12 @@ func _make_water() -> void:
     material.set_shader_parameter("local",preload("res://art/world/sand.webp"))
     ocean.material_override = material
     add_child(ocean)
+
+func disturb_surf(at: Vector3, running: bool) -> void:
+    # The rings expand in world space and follow the displacement of the water.
+    _water_material.set_shader_parameter("step_%d" % _shore_step,
+        Vector4(at.x,at.z,_elapsed,1. if running else .71))
+    _shore_step=(_shore_step+1)%4
 
 func _make_sailboats() -> void:
     _marine.shader = Marine.FINISH
