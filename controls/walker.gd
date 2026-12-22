@@ -19,11 +19,9 @@ var _jump_buffer := 0.0
 var _grace := 0.0
 var _grounded := false
 var _ground_pos := START
-var _footing := 0.0
 var stride_speed := 0.0
 var driving := false
 var state := "ground"
-signal footstep(running: bool)
 signal landed
 
 func build(visual: Node3D) -> void:
@@ -233,11 +231,6 @@ func step(dt: float, stick: Vector2, yaw: float, running: bool, phone: bool, sca
     state = "ground" if _grounded else "jump"
     var v := get_real_velocity()
     stride_speed = lerpf(stride_speed,Vector2(v.x,v.z).length(),1.0-exp(-19.0*dt))
-    if _grounded and stride_speed > .62:
-        _footing += dt*stride_speed/(1.03+stride_speed*.092)
-        if _footing > 1.:
-            _footing = fmod(_footing,1.)
-            footstep.emit(stride_speed>4.)
     var local: Vector3 = actor.basis.inverse()*v
     var yaw_speed := angle_difference(before_turn,actor.rotation.y)/maxf(.001,dt)
     actor.travel(Vector2(local.x,-local.z).normalized(),yaw_speed)

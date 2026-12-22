@@ -1,7 +1,7 @@
 extends Node3D
 ## Distance-based stems occupy the scene, while music and interface clicks stay wide.
 const BEDS := ["waves","crowd","score","escape","siren","rotor","motor","rain"]
-const FOLEY := ["sole0","sole1","sole2","sole3","power","alert","scan","blip","toggle","link","ring"]
+const FOLEY := ["sole0","sole1","sole2","sole3","gravel","plank","splash","power","alert","scan","blip","toggle","link","ring"]
 var _tracks := {}
 var _effects := {}
 var _party := {}
@@ -72,9 +72,13 @@ func cue(label: String, volume := -10., pitch := 1.) -> void:
     player.pitch_scale = pitch
     if not _silent: player.play()
 
-func step(running: bool) -> void:
+func step(running: bool, surface: String = "") -> void:
     _step = (_step + 1) % 4
-    cue("sole"+str(_step),-17. if running else -21.,randf_range(.92,1.09))
+    var db := -17. if running else -21.
+    var gain := 0. if surface.is_empty() else (-7. if surface=="splash" else -11.)
+    cue("sole"+str(_step),db+gain,randf_range(.92,1.09))
+    if not surface.is_empty():
+        cue(surface,db+1.,randf_range(.88,1.14))
 
 func device(id: String, kind: String, mode: int, at: Vector3) -> void:
     if kind == "speaker":

@@ -39,8 +39,10 @@ CONTENT = {
     "vehicles/traffic.gdc", "vehicles/cockpit.gdc", "art/vehicles/coupe.res", "art/vehicles/quadcopter.res",
     "art/vehicles/steering.res", "vehicles/nav_screen.gdshader", "vehicles/wipers.gdc",
     *(f"art/vehicles/{car}_cabin.res" for car in ("coupe","hatch","suv")),
+    "art/people/complexion.png.import", "art/people/grain.png.import",
     "art/world/signs.webp.import", "art/people/courier.glb.import", "audio/mixer.gdc",
-    "audio/motor.ogg.import", "audio/score.ogg.import", "ui/fonts/Heebo.ttf.import",
+    "world/footfalls.gdc", "world/footfalls.gdshader", "audio/gravel.ogg.import",
+    "audio/splash.ogg.import", "audio/plank.ogg.import", "audio/motor.ogg.import", "audio/score.ogg.import", "ui/fonts/Heebo.ttf.import",
     *(f"art/people/market_{n:02d}.glb.import" for n in range(42)),
 }
 

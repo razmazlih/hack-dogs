@@ -112,6 +112,25 @@ func run() -> void:
                 game.camera.yaw=-1.421 if east else 1.75
                 game.camera.pitch=-.1
                 game.player.actor.rotation.y = game.camera.yaw
+            "tracks","splashes":
+                game.release_control()
+                if game.coast.raining!=(key=="splashes"): game.switch_rain()
+                var beach := key=="tracks"
+                game.player.stand(Vector3(-111.4,.04,3.1) if beach else Vector3(-88.,.04,25.))
+                game.camera.yaw=0.
+                game.camera.pitch=-.66
+                game.player.actor.rotation.y=game.camera.yaw
+                for i in 25: await physics_frame
+                Input.action_press("r_north")
+                var marks: int = game.footfalls.planted
+                for i in 110:
+                    await physics_frame
+                    if game.footfalls.planted-marks>=4: break
+                Input.action_release("r_north")
+                if beach:
+                    game.camera.yaw = 2.79
+                    game.camera.pitch = -.433
+                print("Last foot strike ",game.footfalls.last_foot," on ",game.footfalls.last_sound)
             "gulls":
                 game.photo.open()
                 game.photo.guides=false

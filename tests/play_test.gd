@@ -51,6 +51,17 @@ func key(code: Key, pressed: bool) -> void:
     Input.flush_buffered_events()
     await process_frame
 
+func walk_surface(start: Vector3, expected: String) -> void:
+    g.player.stand(start)
+    g.camera.yaw=0.
+    var contacts: int = g.footfalls.planted
+    await frames(25)
+    await axis(JOY_AXIS_LEFT_Y,-1.)
+    await frames(65)
+    await axis(JOY_AXIS_LEFT_Y,0.)
+    check(g.footfalls.planted-contacts>=2 and g.footfalls.last_sound==expected,
+        "Terrain contact at %s expected %s, got %s"%[start,expected,g.footfalls.last_sound])
+
 func run() -> void:
     g = load("res://app/remote.tscn").instantiate()
     root.add_child(g)
@@ -144,6 +155,8 @@ func run() -> void:
     await frames(48)
     await axis(JOY_AXIS_LEFT_Y,0.)
     check(g.player.position.distance_to(start)>1.55,"Forward with left stick")
+    check(g.footfalls.planted>=1 and g.footfalls.last_sound=="","Shoes strike dry paving")
+    check(g.footfalls.last_foot.distance_to(g.player.position)<1.6,"Grounded sole follows walker")
     await tap(JOY_BUTTON_A)
     await frames(11)
     check(g.player.position.y>.35,"Jump")
@@ -197,8 +210,15 @@ func run() -> void:
     check(g.coast.night and g.controls.options.night,"Night ambience")
     g.switch_rain()
     check(g.coast.raining and g.weather.visible and g.sound._rain,"Local rain enabled")
+    await walk_surface(Vector3(-88.,.11,23.),"splash")
+    check(g.footfalls.visible,"Spray while stepping in rain")
     g.switch_rain()
     check(not g.coast.raining and not g.weather.visible,"Local rain disabled")
+    await walk_surface(Vector3(-104.5,.11,13.),"plank")
+    await walk_surface(Vector3(-111.4,.07,3.),"gravel")
+    check(g.footfalls.visible and g.footfalls.multimesh.visible_instance_count>=4,"Sand tracks")
+    g.footfalls.tick(13.3)
+    check(not g.footfalls.visible,"Expired tracks")
     g.switch_hour()
     g.grid.toggle_power()
     check(g.grid.blackout,"Block-wide outage")

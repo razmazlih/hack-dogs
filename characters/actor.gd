@@ -49,7 +49,9 @@ const CAST := [
     preload("res://art/people/market_41.glb"),
 ]
 
+signal foot_planted(ankle: Transform3D, right: bool)
 var _model: Node3D
+var _courier := false
 var _motion: Motion
 var _size := 1.0
 
@@ -58,6 +60,7 @@ func setup(variant: int) -> void:
     if is_instance_valid(_model):
         _model.queue_free()
     var hero := variant < 0
+    _courier = hero
     var scene: PackedScene = HERO if hero else CAST[variant % CAST.size()]
     _model = scene.instantiate()
     add_child(_model)
@@ -79,6 +82,8 @@ func mantle(t: float, start: Vector3, edge: Vector3, landing: Vector3,
 
 func animate(delta: float, speed: float, state: String, phone: bool) -> void:
     _motion.animate(delta, speed / _size, state, phone)
+    if _courier and _motion.foot_index>=0 and speed>.62 and is_inside_tree():
+        foot_planted.emit(_motion.shoe_pose(),_motion.foot_index==Motion.RIGHT_LEG+2)
 
 
 ## Optional input before animate(). In the actor's frame, +x is right, +y forward.

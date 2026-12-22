@@ -23,6 +23,7 @@ var weather := preload("res://world/weather.gd").new()
 var fleet := Fleet.new()
 var crowd := People.new()
 var street_life := preload("res://world/street_life.gd").new()
+var footfalls := preload("res://world/footfalls.gd").new()
 var grid := Grid.new()
 var archive := Archive.new()
 var scanner := Scanner.new(grid)
@@ -99,7 +100,9 @@ func _ready() -> void:
     story_lens.setup(camera,player,footprints)
     add_child(sound)
     sound.build(crowd.devices[0].node.position+Vector3.UP*1.44,controls.options)
-    player.footstep.connect(sound.step)
+    add_child(footfalls)
+    footfalls.build()
+    player.actor.foot_planted.connect(_step_on_ground)
     player.landed.connect(_land)
     grid.register(city.devices)
     grid.register(fleet.devices)
@@ -168,6 +171,11 @@ func apply_settings() -> void:
         if not _loading or settings.full_screen:
             DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if settings.full_screen else DisplayServer.WINDOW_MODE_WINDOWED)
     if not _loading: mark_dirty()
+
+func _step_on_ground(ankle: Transform3D, right: bool) -> void:
+    if not player.is_on_floor() or player.driving: return
+    var running: bool = player.stride_speed>4.
+    sound.step(running,footfalls.contact(ankle,right,coast.raining,running))
 
 func _land() -> void:
     sound.step(true)
@@ -492,6 +500,7 @@ func _physics_process(dt: float) -> void:
     if commands.wheel_open:
         dt*=.18
     _play_time+=dt
+    footfalls.tick(dt)
     _traffic_phase()
     var stick := controls.motion()
     var car := mode in ["car","drive"]

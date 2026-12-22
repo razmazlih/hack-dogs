@@ -44,6 +44,7 @@ var _landing := Vector3.ZERO
 var _plane := Vector3.UP
 var _grip_offset := Vector3.ZERO
 var _speed := 0.0
+var foot_index := -1
 var _phone := 0.0
 var _heading := Vector2(0.0, 1.0)
 var _target_heading := _heading
@@ -101,6 +102,7 @@ func animate(delta: float, speed: float, state: String, phone: bool) -> void:
         _previous = _rotation.duplicate()
         _old_root = _root
         _state = state
+    foot_index = -1
     _elapsed += delta
     _clock += delta
     _speed = lerpf(_speed, clampf(speed, 0.0, 9.0), 1.0 - exp(-delta * 16.0))
@@ -220,7 +222,12 @@ func _locomotion(delta: float) -> void:
     var sprint := smoothstep(4.0, 7.8, _speed)
     var cadence := lerpf(.71 + .176 * minf(_speed, 2.5), 1.23 + .072 * _speed, run)
     cadence *= 1.0 + .60 * strafe + .12 * backward
+    var before := fposmod(_phase-.027,1.)
     _phase = fposmod(_phase + cadence * minf(1.0, _speed / .38) * delta, 1.0)
+    var after := fposmod(_phase-.027,1.)
+    if _speed>.62 and _blend>.45:
+        if after<before: foot_index = RIGHT_LEG+2
+        elif before<.5 and after>=.5: foot_index = LEFT_LEG+2
     var cycle := _phase * TAU
     var breath := sin(_clock * 2.12)
     var stride := _speed / cadence
@@ -310,6 +317,10 @@ func _step(leg: int, t: float, contact: float, span: float, moving: float,
         roll *= cos(angle)
     z += roll
     _foot(leg, Vector3(x, y, z), pitch, maxf(0.0, -pitch * .69), yaw)
+
+
+func shoe_pose() -> Transform3D:
+    return _rig.global_transform * _rig.get_bone_global_pose(_index[foot_index])
 
 
 func _use_device() -> void:

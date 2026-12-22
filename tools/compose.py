@@ -176,7 +176,36 @@ def rain():
     save('rain',shower)
 
 
+def terrain():
+    # Separate random stream keeps the recorded foley stable across score edits.
+    local = np.random.default_rng(4752)
+    t = time(.49)
+    grit = local.normal(size=t.shape)
+    def layer(low, high):
+        band = butter(3, (low, high), btype="bandpass", fs=RATE, output="sos")
+        wave = sosfilt(band, grit)
+        return wave / np.std(wave)
+
+    # Sand compresses under the heel and scrapes a second time on toe-off.
+    pressure = np.exp(-t*19.) + .36*np.exp(-((t-.143)/.041)**2)
+    grains = np.maximum(.04, 1 + .62*layer(24, 146))
+    save("gravel", (layer(200, 963)*.68 + layer(760,6100)*.52)*grains*pressure)
+    # A hollow timber impact with a short, more distant echo beneath the boards.
+    plank = sum(sine(t*hz) * np.exp(-t*rate)*a for hz,rate,a in
+                [(99., 16., .42), (157., 24., .54), (343., 34., .35), (563., 42., .19)])
+    plank += layer(140,3940)*np.exp(-t*66.)*.59
+    save("plank", plank + .13*np.roll(plank, int(RATE*.057)))
+    # Small upward glissandi catch the individual drops as the shoe breaks the film.
+    spray = (layer(134,563)*.73 + layer(450,4900)*.48)*np.exp(-t*16.)
+    for _ in range(52):
+        bubble = np.maximum(0.,t-local.exponential(.043))
+        hz = local.uniform(390,2640)
+        spray += sine(hz*(bubble+6*bubble**2))*np.exp(-bubble*local.uniform(55,157))*.104
+    save("splash", spray)
+
+
 if __name__ == "__main__":
+    terrain()
     rain()
     sounds()
     compose('score',96,16)
