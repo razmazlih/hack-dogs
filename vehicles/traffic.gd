@@ -33,6 +33,7 @@ var _cockpit: Cockpit
 var _in_cabin := false
 var _rear_view := preload("res://vehicles/rear_view.gd").new()
 var _mirror_enabled := true
+var _lighting := preload("res://vehicles/road_lighting.gd").new()
 var _effects := RoadEffects.new()
 var _audio := StreetAudio.new()
 
@@ -40,6 +41,7 @@ var _audio := StreetAudio.new()
 func _ready() -> void:
 	add_child(_audio)
 	add_child(_effects)
+	add_child(_lighting)
 
 
 func build() -> void:
@@ -143,6 +145,7 @@ func tick(delta: float, target: Vector3, controlled: String, move: Vector2, vert
 		return
 	_time += delta
 	var lights := _night or _blackout
+	var low_beams := lights or _rain
 	var camera := get_viewport().get_camera_3d()
 	var eye := camera.global_position if camera else target
 	_reservations.clear()
@@ -153,14 +156,15 @@ func tick(delta: float, target: Vector3, controlled: String, move: Vector2, vert
 		var piloted := id == controlled
 		var near := piloted or eye.distance_squared_to(car.global_position) < 32.0 * 32.0
 		var skidding := car.skidding
-		car.advance(delta, _time, _reservations, near, lights, piloted, move, boost)
+		car.advance(delta, _time, _reservations, near, low_beams, piloted, move, boost)
 		if car.skidding and not skidding:
 			_audio.play(car, StreetAudio.BRAKES)
 	if _cars.has(_occupied):
 		_steer_driver(delta, _cars[_occupied])
 	for id in _drones:
 		_drones[id].advance(delta, _time, target, id == controlled, move, vertical, boost, lights)
-	_pursuit.tick(delta, _time, target, lights)
+	_pursuit.tick(delta, _time, target, low_beams)
+	_lighting.tick(_cars, _pursuit.cruiser, controlled, eye, _rain, lights)
 	_effects.tick(_time, _cars, controlled, eye, _rain)
 	_audio.tick(delta, _cars, controlled, eye)
 

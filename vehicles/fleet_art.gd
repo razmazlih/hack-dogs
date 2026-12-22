@@ -66,6 +66,10 @@ var wheels: Array[MeshInstance3D] = []
 var brakes_fixed: Array[MeshInstance3D] = []
 var rotors_blur: Array[MeshInstance3D] = []
 var headlamp: SpotLight3D
+var passenger_lamp: SpotLight3D
+var beam_request := false
+var tail_wash := .0
+var reversing := false
 var beacon: OmniLight3D
 var radius: float
 var _wheel_angle := 0.0
@@ -158,7 +162,7 @@ static func _finish(slot: String, pigment := Color.WHITE, active := false) -> Ma
 			mat.albedo_color = Color("d3edff")
 			intensity = 3.5 if active else 0.46
 		"tail", "running":
-			mat.albedo_color = Color("ff1636")
+			mat.albedo_color = Color("ff0909")
 			intensity = 4.1 if active else 1.16 if slot == "running" else 0.18
 		"reverse":
 			mat.albedo_color = Color("f0ffff")
@@ -283,15 +287,7 @@ func car(parent: Node3D, vehicle_type: String, paint: Color, number: int, has_dr
 	if cab:
 		_taxi()
 	_shadow(parent, Vector2(axles.x * 3.7, plate.w * 2.68), axles)
-	headlamp = SpotLight3D.new()
-	headlamp.spot_range = 17.0
-	headlamp.spot_angle = 29.0
-	headlamp.light_color = Color("d3eaff")
-	headlamp.light_energy = 4.8
-	headlamp.position = Vector3(0, plate.x + 0.24, plate.y - 0.05)
-	headlamp.rotation.x = -0.12
-	headlamp.visible = false
-	shell.add_child(headlamp)
+	headlamp = _low_beam(Vector3(-axles.x*.82, plate.x+.243, plate.y-.025), -1.)
 	if model == "patrol":
 		for side in [-1, 1, 0]:
 			var marking := Label3D.new()
@@ -312,6 +308,37 @@ func car(parent: Node3D, vehicle_type: String, paint: Color, number: int, has_dr
 		beacon.light_energy = 4.0
 		shell.add_child(beacon)
 	roll(0.0, 0.0, 0.0, 0.0)
+
+
+func _low_beam(origin: Vector3, side: float) -> SpotLight3D:
+	var lamp := SpotLight3D.new()
+	lamp.spot_range = 19.5
+	lamp.spot_angle = 20.5
+	lamp.spot_angle_attenuation = 1.08
+	lamp.spot_attenuation = 1.16
+	lamp.light_color = Color("e1efff")
+	lamp.light_energy = 12.8
+	lamp.distance_fade_enabled = true
+	lamp.distance_fade_begin = 19.0
+	lamp.distance_fade_length = 12.0
+	lamp.light_volumetric_fog_energy = .12
+	lamp.position = origin
+	# Right-hand traffic. Dip the beam on the oncoming side a little more.
+	lamp.rotation = Vector3(-.175 if side < 0. else -.151, -side*.045, 0.)
+	lamp.visible = false
+	shell.add_child(lamp)
+	return lamp
+
+
+func project_beams(on: bool) -> void:
+	if headlamp.visible == on:
+		return
+	if on and not passenger_lamp:
+		var origin := headlamp.position
+		origin.x = -origin.x
+		passenger_lamp = _low_beam(origin, 1.)
+	headlamp.visible = on
+	passenger_lamp.visible = on
 
 
 func _taxi() -> void:
@@ -360,7 +387,9 @@ func lights(time: float, brakes: bool, reverse: bool, hazards: bool, night: bool
 	_switch("tail", brakes, night)
 	_switch("beam", night or pulse)
 	_switch("reverse", reverse)
-	headlamp.visible = (night or pulse) and near
+	beam_request = (night or pulse) and near
+	tail_wash = (1. if brakes else .26 if night else .0) if near else .0
+	reversing = near and reverse
 	if beacon:
 		var red := fmod(time, 0.57) < 0.285
 		var siren := not scrambled and fmod(time, 0.1425) < 0.091
