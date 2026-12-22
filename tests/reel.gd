@@ -33,22 +33,27 @@ func _init() -> void:
     _record.call_deferred()
 
 
+func _duration() -> int: return LENGTH
+func _keys() -> Array: return KEYFRAMES
+
+
 func _record() -> void:
+    var frames := _duration()
     game = load("res://app/remote.tscn").instantiate()
     root.add_child(game)
     game.controls.set_pad(0)
-    for frame in LENGTH:
+    for frame in frames:
         _direct(frame)
-        if frame >= LENGTH - 16:
-            AudioServer.set_bus_volume_linear(0, 1. - smoothstep(LENGTH - 16, LENGTH - 4, frame))
-        if frame == LENGTH - 4 or failed:
+        if frame >= frames - 16:
+            AudioServer.set_bus_volume_linear(0, 1. - smoothstep(frames - 16, frames - 4, frame))
+        if frame == frames - 4 or failed:
             # Allow the final audio buffer to clear before the engine closes the streams.
             game.sound.silence()
             game.fleet.silence()
         if failed:
             break
         await process_frame
-        if not contact_sheet.is_empty() and frame in KEYFRAMES:
+        if not contact_sheet.is_empty() and frame in _keys():
             RenderingServer.force_draw(false)
             var img := root.get_texture().get_image()
             var out := contact_sheet.path_join("%04d.png"%frame)
@@ -59,7 +64,7 @@ func _record() -> void:
         await game.sound.drain()
         game.queue_free()
         await process_frame
-    print("REEL  |  ",LENGTH," frames at ",FPS," fps · ", "interrupted" if failed else "OK")
+    print("REEL  |  ",frames," frames at ",FPS," fps · ", "interrupted" if failed else "OK")
     quit(1 if failed else 0)
 
 

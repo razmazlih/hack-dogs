@@ -19,11 +19,11 @@ run() {
 printf 'Godot '
 "$godot" --version
 run --import
-for script in tests/grid_test tests/input_test tests/show_test tests/crowd_test characters/tests/pose_test characters/tests/mantle_test characters/tests/gaze_test characters/tests/umbrella_test \
-    vehicles/tests/fleet_test vehicles/tests/lighting_test vehicles/tests/cabin_test vehicles/tests/boarding_test world/tests/harbour_test tests/door_test tests/play_test tests/resume_test tests/reel tests/exit_test
+for script in tests/grid_test tests/input_test tests/camera_test tests/show_test tests/crowd_test characters/tests/pose_test characters/tests/mantle_test characters/tests/gaze_test characters/tests/umbrella_test \
+    vehicles/tests/fleet_test vehicles/tests/lighting_test vehicles/tests/cabin_test vehicles/tests/boarding_test world/tests/harbour_test tests/door_test tests/play_test tests/resume_test tests/reel tests/after_hours tests/exit_test
 do
     fps=60
-    if [ "$script" = tests/reel ]; then fps=24; fi
+    if [ "$script" = tests/reel ] || [ "$script" = tests/after_hours ]; then fps=24; fi
     printf '%s  ' "$script"
     run --fixed-fps "$fps" --script "res://$script.gd" -- --qa --exercise-audio
 done
