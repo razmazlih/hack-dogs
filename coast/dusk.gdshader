@@ -20,6 +20,9 @@ void sky() {
     vec2 uv = vec2(.596+longitude,.5-angle/PI);
     vec3 base = min(vec3(36.),texture(harbour,uv).rgb)*vec3(.569,.43,.352);
     base *= mix(vec3(.96,1.09,1.31),vec3(1.21,.844,.709),edge);
+    float lum = max(base.r,max(base.g,base.b));
+    float ceiling = 1.66 + 7.2*pow(sun,163.);
+    base *= (1.+lum/(ceiling*7.))/(1.+lum/ceiling);
     base += vec3(1.,.366,.063)*pow(sun,35.)*.34;
     base += vec3(1.4,.77,.35)*pow(sun,490.);
     base += vec3(9.,6.4,4.1)*smoothstep(.99996,.999984,sun);

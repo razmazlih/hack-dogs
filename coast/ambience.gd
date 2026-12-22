@@ -6,7 +6,13 @@ const DUSK := preload("res://coast/dusk.gdshader")
 const TIDE := preload("res://coast/tide.gdshader")
 var environment := Environment.new()
 var sunlight := DirectionalLight3D.new()
+var _bounce := OmniLight3D.new()
 var _lens := CameraAttributesPractical.new()
+const Port = preload("res://coast/port.gd")
+const Yacht = preload("res://coast/yacht.gd")
+const Marine = preload("res://coast/marine_mesh.gd")
+var _marine := ShaderMaterial.new()
+var _distant := ShaderMaterial.new()
 var _boats: Array[Node3D] = []
 var _flock := Node3D.new()
 var _elapsed := 0.0
@@ -23,11 +29,11 @@ func build() -> void:
     world.environment = environment
     world.camera_attributes = _lens
     # Keep nearby people and road signs sharp. Relax the focus at infinity.
-    _lens.dof_blur_far_distance = 33.0
-    _lens.dof_blur_far_transition = 114.0
+    _lens.dof_blur_far_distance = 42.0
+    _lens.dof_blur_far_transition = 132.0
     _lens.dof_blur_near_distance = .49
     _lens.dof_blur_near_transition = .35
-    _lens.dof_blur_amount = .068
+    _lens.dof_blur_amount = .031
     var sky_mat := ShaderMaterial.new()
     sky_mat.shader = DUSK
     sky_mat.set_shader_parameter("harbour",preload("res://art/skies/evening_road_01_puresky_2k.hdr"))
@@ -79,6 +85,16 @@ func build() -> void:
     environment.ssr_depth_tolerance = .33
     environment.ssao_horizon = .064
     environment.ssao_power = 1.68
+    # Approximate the soft sky and diffuse bounce from the pavement on the
+    # foreground cast only. It does not illuminate the pavement or the fog.
+    _bounce.name = "SkyFill"
+    _bounce.light_cull_mask = 2
+    _bounce.light_specular = .23
+    _bounce.light_volumetric_fog_energy = 0.
+    _bounce.omni_range = 10.5
+    _bounce.omni_attenuation = .65
+    _bounce.light_size = 1.7
+    add_child(_bounce)
     add_child(sunlight)
     sunlight.name = "SettingSun"
     sunlight.look_at(-SUN.normalized(),Vector3.UP)
@@ -120,16 +136,22 @@ func set_night(on: bool) -> void:
     night = on
     environment.sky.sky_material.set_shader_parameter("after_hours",on)
     _water_material.set_shader_parameter("after_hours",on)
+    _marine.set_shader_parameter("night",on)
+    _distant.set_shader_parameter("night",on)
     _atmosphere()
 
 func set_rain(enabled: bool) -> void:
     if enabled==raining: return
     raining=enabled
     environment.sky.sky_material.set_shader_parameter("raining",enabled)
+    _water_material.set_shader_parameter("shower",enabled)
+    _distant.set_shader_parameter("shower",enabled)
     _atmosphere()
 
 func _atmosphere() -> void:
     var on := night
+    _bounce.light_color = Color("b6d2f4") if on else Color("deebff")
+    _bounce.light_energy = .59 if on else 1.23
     sunlight.light_color = Color("a9c6ff") if on else Color("ffd1a6")
     sunlight.light_energy = (.55 if on else 2.56)*(.52 if raining else 1.)
     sunlight.look_at(-Vector3(-.512,.375,-.821).normalized() if on else -SUN.normalized(),Vector3.UP)
@@ -159,17 +181,18 @@ func _noise(seed_value: int, frequency: float, size_px: int) -> NoiseTexture2D:
 
 func _make_water() -> void:
     var plane := PlaneMesh.new()
-    plane.size = Vector2(460,920)
-    plane.subdivide_width = 200
-    plane.subdivide_depth = 176
+    plane.size = Vector2(1420,2180)
+    plane.subdivide_width = 136
+    plane.subdivide_depth = 345
     var ocean := MeshInstance3D.new()
     ocean.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     ocean.mesh = plane
-    ocean.position = Vector3(-345,-.62,0)
+    ocean.position = Vector3(-825,-.62,0)
     var material := ShaderMaterial.new()
     _water_material = material
     material.shader = TIDE
-    material.set_shader_parameter("surface",_noise(902,.039,256))
+    material.set_shader_parameter("surface",_noise(902,.041,384))
+    material.set_shader_parameter("local",preload("res://art/world/sand.webp"))
     ocean.material_override = material
     add_child(ocean)
 
@@ -194,24 +217,23 @@ func _sail(parent: Node3D, points: PackedVector3Array, col: Color) -> MeshInstan
     return _part(parent,surface.commit(),col,Vector3.ZERO)
 
 func _make_sailboats() -> void:
-    for i in 9:
-        var boat := Node3D.new()
+    _marine.shader = Marine.FINISH
+    _marine.set_shader_parameter("salt",preload("res://art/world/sand.webp"))
+    _distant.shader = preload("res://coast/headland.gdshader")
+    _distant.set_shader_parameter("stone",preload("res://art/world/cement.webp"))
+    Port.new().build(self,_marine,_distant)
+    # The active ferry route stays open. A moored sloop and five sailing craft
+    # occupy different ranges, all with their own aspect to the wind.
+    var positions := [Vector3(-191.,.28,-146.),Vector3(-283.,.86,-69.),
+        Vector3(-152.,1.17,-11.), Vector3(-170.,1.38,37.),
+        Vector3(-236.,-.71,61.),Vector3(-191.,.96,118.)]
+    for i in positions.size():
+        var loc: Vector3 = positions[i]
+        var boat := Yacht.new().build(i).instance(self,"Sloop_"+str(i),_marine,true)
         _boats.append(boat)
-        add_child(boat)
-        var hull := SphereMesh.new()
-        _part(boat,hull,Color("f7ede2"),Vector3.ZERO).scale = Vector3(7.7,.64,1.98)
-        _part(boat,hull,Color("1b4764"),Vector3(0,.165,0)).scale = Vector3(7.39,.53,1.923)
-        var mast := CylinderMesh.new()
-        mast.height = 9.1
-        mast.top_radius = .038
-        mast.bottom_radius = .068
-        _part(boat,mast,Color("51443e"),Vector3(0,4.65,0))
-        var col := Color("fcf8e6") if i % 3 != 2 else Color("d87d50")
-        _sail(boat,PackedVector3Array([Vector3(0,9.05,0),Vector3(0,1,0),Vector3(-3.54,1.02,.52)]),col)
-        _sail(boat,PackedVector3Array([Vector3(.28,8.8,0),Vector3(3.6,.4,0),Vector3(.68,.82,.55)]),Color("fcf2e6"))
-        boat.rotation.y = (i*19+3) * .15
-        boat.position = Vector3(-157 - (i * 17) % 81,-.55,-180 + i*38.5)
-        boat.scale = Vector3.ONE * (.88 + i%3*.31)
+        boat.position = Vector3(loc.x,-.55,loc.z)
+        boat.rotation.y = loc.y
+        boat.scale = Vector3.ONE * (.892 + (i%3)*.167)
 
 func _make_gulls() -> void:
     add_child(_flock)
@@ -227,11 +249,13 @@ func _make_gulls() -> void:
 
 func _process(delta: float) -> void:
     _elapsed += delta
+    var eye := get_viewport().get_camera_3d()
+    if eye: _bounce.global_position = eye.global_position+Vector3.UP*1.54-eye.global_basis.x*1.7
     for i in _boats.size():
         var boat := _boats[i]
         boat.position.y = -.54 + .114*sin(_elapsed*1.34+i*2)
-        boat.rotation.x = .083*cos(_elapsed*.85+i)
-        boat.rotation.z = .031*sin(_elapsed*1.27+i)
+        boat.rotation.x = .043*cos(_elapsed*.85+i)
+        boat.rotation.z = .021*sin(_elapsed*1.27+i)
     var t := _elapsed*.075
     _flock.position = Vector3(-104+cos(t)*39,19+sin(t*3)*4,-42+sin(t)*56)
     _flock.rotation.y = -t + PI

@@ -15,7 +15,7 @@ var _first := true
 
 func configure() -> void:
     near = .048
-    far = 780.
+    far = 1520.
     keep_aspect = Camera3D.KEEP_HEIGHT
     current = true
     fov = 62.
