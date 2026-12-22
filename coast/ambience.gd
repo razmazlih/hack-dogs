@@ -14,6 +14,7 @@ const Marine = preload("res://coast/marine_mesh.gd")
 var _marine := ShaderMaterial.new()
 var _distant := ShaderMaterial.new()
 var _boats: Array[Node3D] = []
+var _ferry := preload("res://coast/ferry.gd").new()
 var _flock := preload("res://coast/gulls.gd").new()
 var _elapsed := 0.0
 var _compat := false
@@ -111,6 +112,8 @@ func build() -> void:
     set_quality(false)
     _make_water()
     _make_sailboats()
+    add_child(_ferry)
+    _ferry.build(_marine)
     add_child(_flock)
     _flock.build()
     _atmosphere()
@@ -237,3 +240,4 @@ func _process(delta: float) -> void:
         boat.rotation.x = .043*cos(_elapsed*.85+i)
         boat.rotation.z = .021*sin(_elapsed*1.27+i)
     _flock.tick(_elapsed)
+    _ferry.tick(_elapsed)

@@ -140,6 +140,15 @@ func run() -> void:
                 game.photo.eye.global_position = gull*Vector3(-1.94,.85,-3.52)
                 game.photo.eye.look_at(gull.origin,Vector3.UP)
                 game.photo.eye.fov = 29.
+            "ferry","ferry_up":
+                game.release_control()
+                game.coast._elapsed=5.05
+                game.coast._ferry.tick(5.05)
+                var at: Vector3 = game.coast._ferry.global_position
+                game.photo.open()
+                game.photo.eye.global_position = at+(Vector3(20.,10.1,-19.) if key=="ferry_up" else Vector3(49.,3.,17.))
+                game.photo.eye.look_at(at+Vector3.UP*2.3,Vector3.UP)
+                game.photo.eye.fov = 26. if key=="ferry_up" else 15.
             "sea":
                 game.release_control()
                 game.player.stand(Vector3(-102,.03,22.3))
