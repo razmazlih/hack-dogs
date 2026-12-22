@@ -36,6 +36,7 @@ func build() -> void:
 	Districts.new().build(geometry,_network)
 	Furniture.new().build(geometry)
 	Avenues.new().build(geometry)
+	preload("res://world/street_wear.gd").new().build(geometry)
 	geometry.finish()
 	devices = _network.entries
 	_network.blackout(false)
