@@ -1,5 +1,8 @@
 extends Node3D
 ## Fleet facade. Controllers and remote commands share the same physical bodies.
+const Parking = preload("res://vehicles/parking.gd")
+const RoadEffects = preload("res://vehicles/road_effects.gd")
+const StreetAudio = preload("res://vehicles/street_audio.gd")
 const Courier = preload("res://characters/actor.gd")
 const Motorcar = preload("res://vehicles/motorcar.gd")
 const PortDrone = preload("res://vehicles/port_drone.gd")
@@ -18,9 +21,17 @@ var _reservations: Dictionary[Vector2i, Motorcar] = {}
 var _signals: Dictionary[Vector2i, int] = {}
 var _pursuit := Pursuit.new()
 var _night := false
+var _blackout := false
 var _time := 0.0
 var _occupied := ""
 var _hero: Courier
+var _effects := RoadEffects.new()
+var _audio := StreetAudio.new()
+
+
+func _ready() -> void:
+	add_child(_audio)
+	add_child(_effects)
 
 
 func build() -> void:
@@ -107,25 +118,85 @@ func tick(delta: float, target: Vector3, controlled: String, move: Vector2, vert
 	if delta <= 0.0:
 		return
 	_time += delta
+	var lights := _night or _blackout
 	_reservations.clear()
 	for id in _cars:
-		_cars[id].request_entry(_signals, _reservations, _night, id == controlled)
+		_cars[id].request_entry(_signals, _reservations, _blackout, id == controlled)
 	for id in _cars:
 		var car := _cars[id]
 		var piloted := id == controlled
 		var near := piloted or target.distance_squared_to(car.global_position) < 32.0 * 32.0
-		car.advance(delta, _time, _reservations, near, _night, piloted, move, boost)
+		var skidding := car.skidding
+		car.advance(delta, _time, _reservations, near, lights, piloted, move, boost)
+		if car.skidding and not skidding:
+			_audio.play(car, StreetAudio.BRAKES)
 	for id in _drones:
-		_drones[id].advance(delta, _time, target, id == controlled, move, vertical, boost, _night)
-	_pursuit.tick(delta, _time, target, _night)
+		_drones[id].advance(delta, _time, target, id == controlled, move, vertical, boost, lights)
+	_pursuit.tick(delta, _time, target, lights)
+	_effects.tick(_time, _cars, controlled)
+	var camera := get_viewport().get_camera_3d()
+	_audio.tick(delta, _cars, controlled, camera.global_position if camera else target)
+
+
+func silence() -> void:
+	_audio.silence()
+
+
+func remember() -> Dictionary:
+	var records := {}
+	for id in _cars:
+		var car := _cars[id]
+		if car.player_car and not car.cruising:
+			records[id] = [car.global_position.x, car.global_position.z, car.global_rotation.y]
+	return records
+
+
+func restore(parked: Dictionary) -> void:
+	set_occupied("")
+	Parking.restore(_cars, parked)
 
 
 func apply_device(id: String, mode: int) -> void:
 	var action := clampi(mode, 0, 3)
 	if _cars.has(id):
 		_cars[id].mode = action
+		if action != 2:
+			_cars[id].turbo = 0.0
 	if _drones.has(id):
 		_drones[id].issue_command(action)
+
+
+func horn(id: String) -> void:
+	if not _cars.has(id):
+		return
+	_cars[id].horn_elapsed = 0.0
+	_audio.play(_cars[id], StreetAudio.HORN)
+
+
+func boost_car(id: String) -> void:
+	if _cars.has(id):
+		_cars[id].launch()
+		_audio.play(_cars[id], StreetAudio.BURST)
+
+
+func boost_remaining(id: String) -> float:
+	return _cars[id].turbo if _cars.has(id) else 0.0
+
+
+func pursuit_positions() -> Array[Vector3]:
+	var positions: Array[Vector3] = []
+	if is_chasing():
+		positions.append(_pursuit.cruiser.global_position)
+		positions.append(_pursuit.scout.global_position)
+	return positions
+
+
+func disrupt_pursuit(duration: float) -> void:
+	_pursuit.disrupt(duration)
+
+
+func disruption_remaining() -> float:
+	return _pursuit.disrupted
 
 
 func set_signal(crossing: Vector3, mode: int) -> void:
@@ -147,6 +218,10 @@ func closest_pursuer(pos: Vector3) -> float:
 
 
 func set_blackout(on: bool) -> void:
+	_blackout = on
+
+
+func set_night(on: bool) -> void:
 	_night = on
 
 

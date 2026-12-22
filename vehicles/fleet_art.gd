@@ -45,6 +45,7 @@ const QUAD: ArrayMesh = preload("res://art/vehicles/quadcopter.res")
 const ROTOR: ArrayMesh = preload("res://art/vehicles/rotor.res")
 const TOURING: ArrayMesh = preload("res://art/vehicles/touring.res")
 
+var tail := Vector3.ZERO
 var seat := Vector4.ZERO
 var shell: MeshInstance3D
 var driver: MeshInstance3D
@@ -160,6 +161,7 @@ func car(parent: Node3D, model: String, paint: Color, number: int, has_driver: b
 	driver.visible = has_driver
 	var axles: Vector4 = parts[3]
 	var plate: Vector4 = parts[4]
+	tail = Vector3(axles.x * 0.74, plate.z + 0.233, plate.w - 0.013)
 	radius = axles.y
 	for z in [axles.z, axles.w]:
 		for sign_x in [-1.0, 1.0]:
@@ -243,21 +245,21 @@ func _switch(slot: String, on: bool) -> void:
 
 
 func lights(time: float, brakes: bool, reverse: bool, hazards: bool, night: bool, near: bool,
-		turn := 0) -> void:
+		turn := 0, pulse := false, scrambled := false) -> void:
 	var flash := fmod(time, 0.77) < 0.39
-	_switch("indicator_l", flash and (hazards or turn < 0))
-	_switch("indicator_r", flash and (hazards or turn > 0))
+	_switch("indicator_l", pulse or (flash and (hazards or turn < 0)))
+	_switch("indicator_r", pulse or (flash and (hazards or turn > 0)))
 	_switch("tail", brakes)
-	_switch("beam", night)
+	_switch("beam", night or pulse)
 	_switch("reverse", reverse)
-	headlamp.visible = night and near
+	headlamp.visible = (night or pulse) and near
 	if beacon:
 		var red := fmod(time, 0.57) < 0.285
-		var pulse := fmod(time, 0.1425) < 0.091
-		beacon.visible = pulse and near
+		var siren := not scrambled and fmod(time, 0.1425) < 0.091
+		beacon.visible = siren and near
 		beacon.light_color = Color("ff1220") if red else Color("114dff")
-		_switch("red", red and pulse)
-		_switch("blue", not red and pulse)
+		_switch("red", red and siren)
+		_switch("blue", not red and siren)
 
 
 func roll(distance: float, steer: float, lean: float, pitch: float) -> void:

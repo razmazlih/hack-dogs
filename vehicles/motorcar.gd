@@ -1,10 +1,16 @@
 extends CharacterBody3D
 ## A kinematic bicycle with controlled sideways slip. Ordinary drivers track
 ## smooth lane curves, but every wheel metre still comes from a physics sweep.
+# Ground pavement ends at x = -107. Keep even the longest diagonal on land.
+const MIN_WORLD := Vector3(-104.47, 0.0, -147.5)
+const MAX_WORLD := Vector3(147.5, 0.0, 147.5)
 const FleetArt = preload("res://vehicles/fleet_art.gd")
 const RoadLoop = preload("res://vehicles/road_loop.gd")
 
 var art := FleetArt.new()
+var hull := CollisionShape3D.new()
+var half_size := Vector3.ZERO
+var player_car := false
 var route: RoadLoop
 var progress := 0.0
 var speed := 0.0
@@ -12,6 +18,10 @@ var mode := 0
 var cruising := false
 var police := false
 var jammed := 0.0
+var turbo := 0.0
+var horn_elapsed := 1.0
+var skidding := false
+var scrambled := false
 var _cruise := 10.0
 var _speed_cap := 21.0
 var _thrust := 8.0
@@ -41,7 +51,6 @@ func setup(model: String, paint: Color, serial: int, lane: RoadLoop, start: floa
 	collision_layer = 2
 	collision_mask = 1 | 2 | 4
 	safe_margin = 0.008
-	var hull := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	match model:
 		"coupe":
@@ -50,7 +59,8 @@ func setup(model: String, paint: Color, serial: int, lane: RoadLoop, start: floa
 			box.size = Vector3(1.68, 1.27, 3.91)
 		_:
 			box.size = Vector3(1.86, 1.47, 4.60)
-	hull.position.y = box.size.y * 0.5 + 0.16
+	half_size = box.size * 0.5
+	hull.position.y = half_size.y + 0.16
 	hull.shape = box
 	add_child(hull)
 	art.car(self, model, paint, serial, cruising or police)
@@ -63,10 +73,30 @@ func setup(model: String, paint: Color, serial: int, lane: RoadLoop, start: floa
 
 func set_seated(occupied: bool) -> void:
 	if occupied:
+		player_car = true
 		cruising = false
 		_resume = false
 	art.driver.visible = not occupied and (cruising or police)
 	collision_mask = 1 | 2 if occupied else 1 | 2 | 4
+
+
+func park_at(pose: Transform3D) -> void:
+	global_transform = pose
+	cruising = false
+	player_car = true
+	_resume = false
+	_steer = 0.0
+	_slip = 0.0
+	speed = 0.0
+	mode = 0
+	turbo = 0.0
+	velocity = Vector3.ZERO
+	set_seated(false)
+	art.roll(0.0, 0.0, 0.0, 0.0)
+
+
+func launch() -> void:
+	turbo = 3.0
 
 
 func _forward_clearance(range_m: float, backwards := false) -> float:
@@ -76,8 +106,10 @@ func _forward_clearance(range_m: float, backwards := false) -> float:
 	return range_m
 
 
-func request_entry(signals: Dictionary, occupied: Dictionary, night: bool, piloted: bool) -> void:
-	if piloted or mode in [2, 3]:
+func request_entry(signals: Dictionary, occupied: Dictionary, blackout: bool, piloted: bool) -> void:
+	if piloted:
+		player_car = true
+	if piloted or turbo > 0.0 or mode in [2, 3]:
 		_resume = _resume or cruising
 		cruising = false
 		return
@@ -92,8 +124,8 @@ func request_entry(signals: Dictionary, occupied: Dictionary, night: bool, pilot
 		return
 	_approach = route.approach(progress)
 	_distance = route.remaining(progress, _approach)
-	_cautious = night or signals.get(route.crossing(_approach)) == 3
-	if _distance > 28.0 or (_distance >= -1.3 and not route.may_enter(_approach, signals, night)):
+	_cautious = blackout or signals.get(route.crossing(_approach)) == 3
+	if _distance > 28.0 or (_distance >= -1.3 and not route.may_enter(_approach, signals, blackout)):
 		return
 	var key := route.crossing(_approach)
 	if not occupied.has(key) or occupied[key]._distance > _distance:
@@ -122,16 +154,24 @@ func _traffic(delta: float, occupied: Dictionary) -> Vector3:
 
 func _driving(delta: float, input: Vector2, handbrake: bool) -> Vector3:
 	var throttle := clampf(input.y, -1.0, 1.0)
-	var target_speed := throttle * (_speed_cap if throttle > 0 else 8.1)
+	if handbrake or throttle < -0.08:
+		turbo = 0.0
+	if turbo > 0.0:
+		throttle = 1.0
+	var limit := _speed_cap + 14.0 if turbo > 0.0 else _speed_cap
+	var target_speed := throttle * (limit if throttle > 0 else 8.1)
 	var braking := speed * throttle < -0.1
 	var rate := 17.9 if braking else _thrust
+	if turbo > 0.0:
+		rate = 24.5
 	if absf(throttle) < 0.05:
 		rate = 2.45 + absf(speed) * 0.155
 	if handbrake:
 		target_speed = 0.0
 		rate = 13.5 if absf(input.x) > 0.2 else 21.0
 	speed = move_toward(speed, target_speed, delta * rate)
-	var angle := clampf(0.63 - absf(speed) * 0.017, 0.215, 0.63)
+	# Reduce steering lock at high velocity without reversing the controls.
+	var angle := clampf(0.63 - absf(speed) * 0.017, 0.112, 0.63)
 	_steer = move_toward(_steer, -input.x * angle, delta * 2.9)
 	var turn := clampf(speed * tan(_steer) / 2.64, -1.76, 1.76)
 	if handbrake:
@@ -146,13 +186,21 @@ func _driving(delta: float, input: Vector2, handbrake: bool) -> Vector3:
 func _override(delta: float) -> Vector3:
 	var reverse := mode == 3
 	var limit := 0.0
-	if mode in [2, 3]:
+	if turbo > 0:
+		# Hacked vehicles retain obstacle detection. At maximum boost a safe
+		# braking envelope is over 35 m, longer than the ordinary cruise scan.
+		var clear := _forward_clearance(49.0)
+		limit = minf(_speed_cap + 14.0, sqrt(maxf(0.0, clear - 0.5) * 35.0))
+		if clear < 1.5:
+			turbo = 0.0
+	elif mode in [2, 3]:
 		var clear := _forward_clearance(20.0, reverse)
 		limit = minf(8.5 if reverse else 16.5, sqrt(maxf(0.0, clear - 0.31) * 20.0))
 		if reverse:
 			limit = -limit
 	var stop := mode == 1 or absf(limit) < absf(speed)
-	speed = move_toward(speed, limit, (19.2 if stop else _thrust) * delta)
+	var thrust := 24.5 if turbo > 0.0 else _thrust
+	speed = move_toward(speed, limit, (19.2 if stop else thrust) * delta)
 	_steer = move_toward(_steer, 0.0, delta * 4.0)
 	_slip = 0.0
 	return -basis.z * speed * delta
@@ -188,14 +236,18 @@ func _integrate(delta: float, time: float, old_speed: float, motion: Vector3, on
 			var sideways := hit.get_remainder().slide(normal)
 			sideways.y = 0.0
 			move_and_collide(sideways)
-		speed *= maxf(0.0, 0.93 - absf(normal.dot(basis.z)))
+		var impact := absf(normal.dot(basis.z))
+		if impact > 0.35:
+			turbo = 0.0
+		speed *= maxf(0.0, 0.93 - impact)
 		if absf(speed) < 0.2:
 			speed = 0.0
 		_slip = 0.0
-	global_position = global_position.clamp(Vector3(-114.0, 0.0, -147.5), Vector3(147.5, 0.0, 147.5))
+	global_position = global_position.clamp(MIN_WORLD, MAX_WORLD)
 	var travel := global_position - origin
 	if motion.length_squared() > 0.0001 and travel.length_squared() < 0.000001:
 		speed = 0.0
+		turbo = 0.0
 	if on_route:
 		progress = fposmod(progress + clampf(travel.dot(-basis.z), 0.0, motion.length()), route.length)
 	velocity = travel / delta
@@ -207,7 +259,11 @@ func _integrate(delta: float, time: float, old_speed: float, motion: Vector3, on
 	_brakes = _brakes or (absf(speed) < absf(old_speed) - delta * 4.2)
 	art.roll(travel.dot(-basis.z), _steer, lean, pitch)
 	var turn := route.indicator(_approach, _distance) if on_route else 0
-	art.lights(time + _indicator_phase, _brakes, speed < -0.18, mode == 1, _night, _near, turn)
+	var pulse := horn_elapsed < 0.17 or (horn_elapsed > 0.255 and horn_elapsed < 0.49)
+	art.lights(time + _indicator_phase, _brakes, speed < -0.18, mode == 1, _night, _near,
+		turn, pulse, scrambled)
+	horn_elapsed = minf(1.0, horn_elapsed + delta)
+	turbo = maxf(0.0, turbo - delta)
 
 
 func advance(delta: float, time: float, occupied: Dictionary, near: bool, night: bool,
@@ -215,6 +271,7 @@ func advance(delta: float, time: float, occupied: Dictionary, near: bool, night:
 	_near = near
 	_night = night
 	_brakes = handbrake if piloted else mode == 1
+	skidding = piloted and handbrake and absf(speed) > 4.1
 	var old_speed := speed
 	var on_route := cruising and mode in [0, 1]
 	var motion: Vector3

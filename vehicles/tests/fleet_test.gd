@@ -83,26 +83,97 @@ func _flight() -> void:
 	_check(quad.position.y > 2.5, "Release command restarts local patrol")
 
 
+func _power_and_parking() -> void:
+	var car := fleet._cars["car_00"]
+	car.park_at(Transform3D(Basis.IDENTITY, Vector3(-96, 0, 105)))
+	fleet.horn("car_00")
+	await _step(3)
+	_check(car.art._state.get("indicator_l", false) and car.art._state.get("indicator_r", false),
+		"Horn flashes both lights")
+	await _step(10)
+	_check(not car.art._state.indicator_l, "Two horn pulses have a silent gap")
+	await _step(5)
+	_check(car.art._state.indicator_l, "Second horn pulse")
+	fleet.boost_car("car_00")
+	await _step(98, "car_00")
+	_check(car.speed > 34.0 and fleet.boost_remaining("car_00") > 1.0,
+		"Boost launches a piloted car beyond normal top speed")
+	_check(not fleet._effects._tails.is_empty(), "Boost trails follow lamps")
+	await _step(25, "car_00", Vector2.ZERO, 0.0, true)
+	_check(fleet.boost_remaining("car_00") == 0.0 and not fleet._effects._marks.is_empty(),
+		"Handbrake cancels boost and lays tyre tracks")
+	var pose := car.global_transform
+	var save: Dictionary = JSON.parse_string(JSON.stringify(fleet.remember()))
+	_check(save.keys() == ["car_00"], "Do not save unrelated traffic")
+	await _step(15, "car_00", Vector2(0.4, 1.0))
+	fleet.restore(save)
+	_check(car.speed == 0.0 and car.global_transform.is_equal_approx(pose),
+		"Reload a moving car at rest, in its original heading")
+	# An old parking space may now be occupied by a newly spawned driver.
+	var ai := fleet._cars["car_08"]
+	var dest := ai.global_position
+	fleet.restore({"car_00": [dest.x, dest.z, ai.rotation.y]})
+	_check(car.global_position.distance_to(dest) < 0.015 and ai.position.distance_to(dest) > 5.0,
+		"Move displaced traffic to a safe point on its route")
+	fleet.restore({"car_00": [-110, 0, 1.2], "car_01": [NAN, 0, 0], "car_02": ["x", 3, 1]})
+	_check(car.position.distance_to(dest) < 0.015 and fleet.remember().size() == 1,
+		"Reject water, nonfinite or malformed positions")
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(12, 2.0, 0.13)
+	shape.shape = box
+	root.add_child(wall)
+	wall.add_child(shape)
+	wall.position = Vector3(-96, 1.0, 0)
+	await physics_frame
+	fleet.restore({"car_00": [-96, 0, 0]})
+	_check(car.position.distance_to(dest) < 0.015, "Reject parking inside a wall")
+	car.park_at(Transform3D(Basis.IDENTITY, Vector3(-96, 0, 78)))
+	fleet.boost_car("car_00")
+	await _step(185, "car_00")
+	_check(car.position.z >= 2.24 and car.position.z <= 2.64 and absf(car.speed) < 0.1,
+		"A thin barrier stops a full-speed boost without tunnelling")
+	wall.queue_free()
+	var a := fleet._cars["car_01"].position
+	var b := fleet._cars["car_02"].position
+	fleet.restore({"car_01": [b.x, b.z, 0.0], "car_02": [a.x, a.z, PI]})
+	_check(fleet._cars["car_01"].position == b and fleet._cars["car_02"].position == a,
+		"Two cars may exchange their original parking spaces")
+
+
 func _chase() -> void:
+	var baseline := fleet.get_child_count()
 	fleet.set_blackout(true)
 	fleet.set_chase(true, SPAWN)
+	_check(fleet.pursuit_positions().size() == 2, "Cruiser and scout are visible to HUD")
 	var initial := fleet.closest_pursuer(SPAWN)
 	await _step(164)
 	_check(fleet.is_chasing() and fleet.closest_pursuer(SPAWN) < initial - 3.0,
 		"Patrol closes on a stationary player")
 	_check(fleet._pursuit.cruiser.art.headlamp.visible, "Headlights turn on during blackout")
+	fleet.disrupt_pursuit(2.5)
+	await _step(91)
+	_check(fleet.disruption_remaining() > 0.8 and not fleet._pursuit.scout.art.headlamp.visible,
+		"Scramble cuts the searchlight")
+	_check(absf(fleet._pursuit.cruiser.speed) < 0.1 and fleet._pursuit.scout.velocity.length() < 0.1,
+		"Disrupted patrol brakes and hovers")
+	await _step(77)
+	_check(fleet.disruption_remaining() == 0.0 and fleet._pursuit.scout.art.headlamp.visible,
+		"Patrol reacquires the target")
 	fleet.set_chase(true, SPAWN)
 	fleet.set_chase(false, SPAWN)
 	await _step(2)
-	_check(not fleet.is_chasing() and is_inf(fleet.closest_pursuer(SPAWN)),
+	_check(not fleet.is_chasing() and is_inf(fleet.closest_pursuer(SPAWN)) and fleet.pursuit_positions().is_empty(),
 		"Restart then stop leaves no pursuers")
-	_check(fleet.get_child_count() == fleet.devices.size() + 1, "No chase objects leaked")
+	_check(fleet.get_child_count() == baseline, "No chase objects leaked")
 	fleet.set_blackout(false)
 
 
 func _junctions() -> void:
 	# A northbound hatchback and an opposing left turn approach the same
 	# junction. Releasing both at once used to deadlock the crossing.
+	await _stop_sound()
 	fleet.queue_free()
 	await physics_frame
 	fleet = Traffic.new()
@@ -114,9 +185,11 @@ func _junctions() -> void:
 	fleet._register_car("suv", 1, turning, 58.0, Vector3.ZERO, 0.0)
 	var a := fleet._cars["car_00"]
 	var b := fleet._cars["car_01"]
+	fleet.set_night(true)
 	fleet.set_signal(center, 2)
 	await _step(202)
-	_check(a.speed < 0.1 and b.speed < 0.1, "Both drivers obey all-red")
+	_check(a.speed < 0.1 and b.speed < 0.1, "Both drivers obey all-red at night")
+	_check(a.art._state.get("beam", false), "Evening lights work without a power outage")
 	_check(a.position.z > 77.6 and b.position.z < 54.4, "Drivers stop before the junction")
 	fleet.set_signal(center, 1)
 	await _step(67)
@@ -136,6 +209,15 @@ func _junctions() -> void:
 		"Releasing a reversed traffic car resumes its lane")
 
 
+func _stop_sound() -> void:
+	fleet.silence()
+	if OS.get_cmdline_user_args().has("--exercise-audio"):
+		# Audio mixing runs on wall time even in a fixed-FPS simulation.
+		var until := Time.get_ticks_msec() + 160
+		while Time.get_ticks_msec() < until:
+			await process_frame
+
+
 func _run() -> void:
 	root.add_child(fleet)
 	fleet.build()
@@ -143,7 +225,9 @@ func _run() -> void:
 	_check(fleet.devices.size() == fleet._cars.size() + fleet._drones.size(), "Unique vehicle IDs")
 	await _driving()
 	await _flight()
+	await _power_and_parking()
 	await _chase()
 	await _junctions()
+	await _stop_sound()
 	print("Fleet test errors: ", errors)
 	quit(1 if errors else 0)

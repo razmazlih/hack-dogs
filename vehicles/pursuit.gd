@@ -8,6 +8,7 @@ const ZS := [-132, -66, 0, 66, 132]
 
 var cruiser: Motorcar
 var scout: PortDrone
+var disrupted := 0.0
 var _roads := AStar3D.new()
 var _path := PackedVector3Array()
 var _refresh := 0.0
@@ -84,7 +85,17 @@ func start(parent: Node3D, target: Vector3) -> void:
 	_backing = 0.0
 
 
+func disrupt(duration: float) -> void:
+	if not cruiser or duration <= 0.0:
+		return
+	disrupted = maxf(disrupted, duration)
+	_refresh = 0.0
+	_backing = 0.0
+	_reset_detour()
+
+
 func stop() -> void:
+	disrupted = 0.0
 	if cruiser:
 		for body: CharacterBody3D in [cruiser, scout]:
 			body.collision_layer = 0
@@ -126,6 +137,16 @@ func _steer_toward(target: Vector3, delta: float) -> Vector3:
 func tick(delta: float, time: float, target: Vector3, night: bool) -> void:
 	if not cruiser:
 		return
+	cruiser.scrambled = disrupted > 0.0
+	scout.scrambled = cruiser.scrambled
+	if disrupted > 0.0:
+		disrupted = maxf(0.0, disrupted - delta)
+		cruiser.mode = 1
+		cruiser.advance(delta, time, {}, false, night, false, Vector2.ZERO, false)
+		cruiser.jammed = 0.0
+		scout.advance(delta, time, target, false, Vector2.ZERO, 0.0, false, night)
+		return
+	cruiser.mode = 0
 	var goal := Vector3(target.x, 0.0, target.z)
 	var distance := cruiser.global_position.distance_to(goal)
 	_detour -= delta

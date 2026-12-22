@@ -6,6 +6,7 @@ const LANDING := 0.269
 var art := FleetArt.new()
 var mode := 0
 var patrol := false
+var scrambled := false
 var home := Vector3.ZERO
 var _phase := 0.0
 var _orbit := true
@@ -70,7 +71,9 @@ func _auto_velocity(delta: float, time: float, target: Vector3) -> Vector3:
 func advance(delta: float, time: float, target: Vector3, piloted: bool,
 		move: Vector2, vertical: float, turbo: bool, night: bool) -> void:
 	var wanted: Vector3
-	if piloted:
+	if scrambled:
+		wanted = Vector3.ZERO
+	elif piloted:
 		_orbit = false
 		rotation.y -= move.x * delta * 2.76
 		wanted = -basis.z * move.y * (22.0 if turbo else 10.2)
@@ -93,10 +96,10 @@ func advance(delta: float, time: float, target: Vector3, piloted: bool,
 		if limited[axis] != global_position[axis]:
 			velocity[axis] = 0.0
 	global_position = limited
-	if patrol:
+	if patrol and not scrambled:
 		var focus := target + Vector3.UP * 0.65
 		var gaze := art.headlamp.global_position.direction_to(focus)
 		if not gaze.is_zero_approx():
 			art.headlamp.look_at(focus, Vector3.FORWARD if absf(gaze.y) > 0.995 else Vector3.UP)
-	art.fly(delta, time + _phase, basis.inverse() * velocity, patrol, _grounded,
-		night and (piloted or global_position.distance_squared_to(target) < 400.0))
+	art.fly(delta, time + _phase, basis.inverse() * velocity, patrol and not scrambled, _grounded,
+		night and not scrambled and (piloted or global_position.distance_squared_to(target) < 400.0))
