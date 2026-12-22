@@ -516,6 +516,18 @@ func save_game(manual:=false) -> void:
     else:
         notify("השמירה לא הצליחה. יש לבדוק את המקום הפנוי")
 
+static func _queue_tail() -> void:
+    pass
+
+static func drain_renderer() -> void:
+    if not RenderingServer.get_rendering_device(): return
+    # Godot 4.7.2 can enter PRE_EXIT_LANGUAGES with pipeline builds still
+    # queued, leaving idle workers asleep. Submit the low-priority marker
+    # after the final render commands and wait until it clears the FIFO.
+    RenderingServer.force_sync()
+    var marker:=WorkerThreadPool.add_task(_queue_tail,false,"Remote last frame")
+    WorkerThreadPool.wait_for_task_completion(marker)
+
 func finish() -> void:
     if _closing: return
     _closing = true
@@ -529,8 +541,10 @@ func finish() -> void:
     await sound.drain()
     # Flush the detached camera textures before destroying their viewports.
     if DisplayServer.get_name()!="headless":
+        get_window().disable_3d=true
         await get_tree().process_frame
         await get_tree().process_frame
+        drain_renderer()
     get_tree().quit()
 
 func _physics_process(dt: float) -> void:

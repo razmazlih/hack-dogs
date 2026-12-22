@@ -252,8 +252,4 @@ func run() -> void:
         if status!=OK:
             quit(1)
             return
-    game.sound.silence()
-    if game.fleet.has_method("silence"): game.fleet.silence()
-    game.queue_free()
-    await process_frame
-    quit()
+    game.finish()

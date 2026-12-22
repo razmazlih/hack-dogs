@@ -56,6 +56,7 @@ func _run() -> void:
     scene.sound.silence()
     scene.fleet.silence()
     await scene.sound.drain()
+    scene.drain_renderer()
     scene.queue_free()
     await process_frame
     print("DOORS  |  ",snappedf(distance,.01)," metres  |  ", "error" if failed else "OK")
