@@ -1,6 +1,6 @@
 extends Node3D
 ## Distance-based stems occupy the scene, while music and interface clicks stay wide.
-const BEDS := ["waves","crowd","score","escape","siren","rotor","motor"]
+const BEDS := ["waves","crowd","score","escape","siren","rotor","motor","rain"]
 const FOLEY := ["sole0","sole1","sole2","sole3","power","alert","scan","blip","toggle","link","ring"]
 var _tracks := {}
 var _effects := {}
@@ -11,6 +11,7 @@ var _music := 1.
 var _step := 0
 var _last_ring := -1000
 var _silent := false
+var _rain := false
 
 func build(at: Vector3, options: Dictionary) -> void:
     # A headless export verifier may use a null driver without a mixing thread.
@@ -40,6 +41,7 @@ func place_singer(at: Vector3) -> void:
     _singer.global_position = at
 
 func levels(options: Dictionary) -> void:
+    _rain = options.rain
     _master = clampf(options.volume,0.,1.)
     _music = clampf(options.music,0.,1.)
     AudioServer.set_bus_volume_db(0,linear_to_db(maxf(.00001,_master)))
@@ -107,6 +109,7 @@ func mix_frame(dt: float, listener: Vector3, city_silent: bool, singing: bool, c
     _fade("score",(-63. if chase or party_near or near_singer else (-22. if quiet else -12.))+score_db,factor)
     _fade("escape",(-9.+score_db if chase else -69.),factor)
     _fade("waves",lerpf(-37.,-15.,coastal),factor)
+    _fade("rain",(-28. if quiet else -18.) if _rain else -72.,factor)
     _fade("crowd",-30. if city_silent else -22.,factor)
     _fade("siren",(-20.-minf(40.,patrol_distance*.63)) if chase else -69.,factor)
     _fade("rotor",-22. if drone else -70.,factor)

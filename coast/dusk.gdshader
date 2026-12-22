@@ -1,53 +1,47 @@
 shader_type sky;
-
-// Daylight scattering, long altocumulus streaks and a sun low over the port.
-// This is a static radiance map; the scene's dynamic motion lives below the sky.
-uniform vec3 sun_dir = vec3(-0.504, 0.173, -0.846);
+// Three measured, scene-linear radiance panoramas. Project just the sky. Local
+// architecture and the ocean supply the horizon and the reflected silhouettes.
+uniform sampler2D harbour : filter_linear_mipmap, repeat_enable;
+uniform sampler2D nightfall : filter_linear_mipmap, repeat_enable;
 uniform sampler2D clouds : filter_linear_mipmap, repeat_enable;
-uniform bool linear_output = true;
 uniform bool after_hours = false;
+uniform bool raining = false;
+uniform bool linear_output = true;
+uniform vec3 sun_dir = vec3(-.504,.173,-.846);
 
 void sky() {
     vec3 ray = normalize(EYEDIR);
-    float alt = max(0.0, ray.y);
-    float toward_sun = max(0.0, dot(ray,sun_dir));
-    float halo = pow(toward_sun, 6.0);
-    float corona = pow(toward_sun, 100.0);
-    vec3 horizon = mix(vec3(.84,.585,.418),vec3(1.23,.533,.225),halo);
-    vec3 atmosphere = mix(vec3(.25,.429,.609),vec3(.62,.37,.308),halo);
-    vec3 base = mix(horizon,atmosphere, smoothstep(-.03,.29,alt));
-    base = mix(base,vec3(.042,.131,.267), smoothstep(.12,.81,alt));
-    vec2 coord = ray.xz / (alt+.067) * vec2(.066,.105);
-    float n = texture(clouds,coord+.26).r * .69
-          + texture(clouds,coord*2.8-.317).r*.225
-          + texture(clouds,coord*7.8).r*.085;
-    float amount = smoothstep(.477,.607,n) * smoothstep(.012,.142,alt);
-    vec3 edge_color = mix(vec3(.683,.599,.625),vec3(1.14,.658,.375),halo);
-    vec3 shadow_color = mix(vec3(.304,.33,.446),vec3(.645,.342,.305),halo);
-    vec3 wisps = mix(edge_color, shadow_color, smoothstep(.51,.661,n));
-    base = mix(base, wisps, amount * .76);
-    base += (vec3(.67,.32,.079)*pow(toward_sun,21.) +
-             vec3(1.21,.674,.205)*corona +
-             vec3(3.4,2.2,1.12)*pow(toward_sun,2000.))*(1.-amount*.65);
-    float disk = smoothstep(.99985,.99991,toward_sun);
-    base += disk*vec3(12.,9.,5.);
-    base = mix(vec3(.149,.143,.18),base, smoothstep(-.26,.01,ray.y));
+    float azimuth = atan(ray.x,-ray.z)/(2.*PI);
+    float angle = asin(clamp(ray.y,-1.,1.));
+    float sun = clamp(dot(ray,sun_dir),0.,1.);
+    float edge = 1.-smoothstep(-.014,.29,ray.y);
+    vec2 uv = vec2(.686+azimuth,.5-max(.0,angle-.10)/PI);
+    // The photographed disk sits at 4.2 degrees. Align it with the virtual key
+    // light at 10 degrees while keeping the seaward horizon below the stalls.
+    uv.y = .5-(angle-.10*smoothstep(-.023,.166,angle))/PI;
+    vec3 base = max(vec3(.0),texture(harbour,uv).rgb);
+    base = min(base,vec3(34.))*vec3(.65,.49,.38);
+    base *= mix(vec3(.87,.98,1.19),vec3(1.05,.86,.78),edge);
+    base += vec3(.81,.33,.116)*pow(sun,37.)*.28;
+    base += vec3(1.1,.68,.31)*pow(sun,440.);
+    base += vec3(9.,6.4,4.1)*smoothstep(.999935,.999976,sun);
     if (after_hours) {
-        float moon_axis = max(0.,dot(ray, normalize(vec3(-.512,.375,-.821))));
-        vec3 midnight = mix(vec3(.095,.065,.153),vec3(.008,.026,.086),smoothstep(-.016,.25,alt));
-        midnight = mix(midnight, vec3(.002,.006,.032),smoothstep(.17,.82,alt));
-        vec3 stars = floor(ray * 242.);
-        float seed = fract(sin(dot(stars,vec3(1.7,7.78,2.83))) * 43758.54);
-        float distance_from_core = length(fract(ray * 242.)-.5);
-        float glimmer = (1.-smoothstep(.055,.266,distance_from_core)) * step(.977,seed) * smoothstep(.08,.33,alt);
-        midnight += vec3(.62,.83,1.24)*glimmer;
-        midnight += vec3(.116,.224,.488)*pow(moon_axis,54.);
-        midnight += vec3(2.36,2.56,2.76)*smoothstep(.99971,.99981,moon_axis);
-        midnight = mix(midnight,vec3(.035,.052,.118)+.14*pow(moon_axis,24.),amount*.54);
-        base = mix(vec3(.009,.029,.064),midnight,smoothstep(-.18,.025,ray.y));
+        float lunar_az = atan(-.512,-(-.821))/(2.*PI);
+        vec2 moon_uv = vec2(.60+azimuth-lunar_az,.5-(angle-.134)/PI);
+        vec3 moon = min(vec3(45.),texture(nightfall,moon_uv).rgb);
+        base = moon*vec3(.079,.116,.176);
+        base += vec3(.08,.028,.014)*edge*edge;
     }
-    if (!linear_output) {
-        base = pow(base,vec3(.4545));
+    if (raining) {
+        vec3 front = texture(clouds,vec2(azimuth+.61,.5-angle/PI)).rgb;
+        front *= after_hours ? vec3(.041,.057,.079) : vec3(.34,.356,.375);
+        base = mix(base,front,after_hours ? .56 : .73);
     }
-    COLOR = base;
+    vec3 quay = after_hours ? vec3(.009,.012,.022) : vec3(.086,.079,.065);
+    base = mix(quay,base,smoothstep(-.155,-.012,ray.y));
+    if (AT_CUBEMAP_PASS) {
+        // The sun is integrated separately as a shadow-casting direct source.
+        base = min(base,after_hours ? vec3(.56) : vec3(2.82));
+    }
+    COLOR = linear_output ? base : pow(max(vec3(.0),base),vec3(.454545));
 }

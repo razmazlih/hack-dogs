@@ -221,8 +221,13 @@ func set_blackout(on: bool) -> void:
 	_blackout = on
 
 
+func set_rain(on: bool) -> void:
+	Motorcar.FleetArt.wet_finish(on)
+
+
 func set_night(on: bool) -> void:
 	_night = on
+	Motorcar.FleetArt.night_probes(on)
 
 
 func speed_of(id: String) -> float:

@@ -35,6 +35,13 @@ func run() -> void:
             game.replay(index)
             game.story_lens.tick(1.7)
         match key:
+            "clean":
+                game.hud.visible=false
+            "interface":
+                game.hud.visible=true
+            "quality":
+                game.controls.options.quality = true
+                game.apply_settings()
             "scan":
                 game.commands.scanning = true
                 game.scanner.watch("person_00")
@@ -67,6 +74,7 @@ func run() -> void:
                 game.camera.yaw=-1.386
             "night":
                 game.switch_hour()
+            "rain","shower": game.switch_rain()
             "sunset":
                 if game.coast.night: game.switch_hour()
             "evening":

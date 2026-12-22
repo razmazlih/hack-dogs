@@ -158,7 +158,26 @@ def sounds():
     save("ring",np.maximum(0,sine(t*5))*(sine(t*1320)+sine(t*1068))*np.exp(-1.61*t))
 
 
+def rain():
+    # Seed it independently so revising the score never changes the raindrops.
+    local = np.random.default_rng(55501)
+    t = time(15.)
+    shower = np.empty((t.size, 2))
+    for c in range(2):
+        wet = sosfilt(butter(2, (120, 6150), btype="bandpass", fs=RATE, output="sos"),
+                      local.normal(size=t.shape))
+        shower[:,c] = wet * (.031 + .004*sine(t/5+c*.1)) + .004*local.normal(size=t.shape)
+    for _ in range(1587):
+        splash = time(.086)
+        pitch = local.uniform(370,1700)
+        sound = (sine(splash*pitch + splash**2*pitch*9) * .6 + local.normal(size=splash.shape))
+        sound *= np.exp(-splash*local.uniform(94,353))
+        add(shower,sound,local.uniform(0,14.88),local.uniform(.012,.094),local.uniform(-.9,.9))
+    save('rain',shower)
+
+
 if __name__ == "__main__":
+    rain()
     sounds()
     compose('score',96,16)
     compose('singer',96,8)

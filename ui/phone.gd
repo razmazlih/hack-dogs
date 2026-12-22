@@ -127,6 +127,7 @@ func _settings() -> void:
     var o: Dictionary = rig.options
     item("מצב תצוגה","איכות  ·  יעד 30" if o.quality else "ביצועים  ·  יעד 60","screen","setting","quality")
     item("שעת היום","לילה" if o.night else "שקיעה","lamp","setting","night")
+    item("גשם",_bool(o.rain),"lamp","setting","rain")
     item("מסך מלא",_bool(o.full_screen),"screen","setting","full_screen")
     item("רגישות מצלמה","%d%%" % roundi(o.sensitivity*100.),"focus","setting","sensitivity")
     item("היפוך מבט אנכי",_bool(o.invert),"swap","setting","invert")
@@ -253,6 +254,7 @@ func refresh() -> void:
                 item("שיבוש המרדף","עצירת הסיירת","chase","scramble")
             item("החזרת החשמל" if grid.blackout else "הפסקת חשמל","כל הרובע","power","power")
             item("חזרה לשקיעה" if game.coast.night else "אורות הלילה","שינוי שעת היום","lamp","hour")
+            item("הפסקת גשם" if game.coast.raining else "גשם מעל הנמל","מזג האוויר","lamp","rain")
             item("מסיבת רחוב","מוזיקה, ריקודים ואור","speaker","batch","festival")
             item("דממה בכבישים","עצירת התנועה","traffic","batch","freeze")
             item("דרך פתוחה","מחסומים, שערים ורמזורים","barrier","batch","open")
@@ -383,6 +385,9 @@ func choose() -> void:
             refresh()
         "batch":
             grid.batch(value)
+            close()
+        "rain":
+            game.switch_rain()
             close()
         "hour":
             game.switch_hour()

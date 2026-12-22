@@ -19,6 +19,7 @@ const HUD = preload("res://ui/hud.gd")
 
 var city := District.new()
 var coast := Coast.new()
+var weather := preload("res://world/weather.gd").new()
 var fleet := Fleet.new()
 var crowd := People.new()
 var grid := Grid.new()
@@ -74,6 +75,8 @@ func _ready() -> void:
     coast.build()
     add_child(city)
     city.build()
+    add_child(weather)
+    weather.build()
     add_child(fleet)
     fleet.build()
     add_child(crowd)
@@ -141,7 +144,10 @@ func apply_settings() -> void:
     var settings := controls.options
     sound.levels(settings)
     coast.set_night(settings.night)
+    coast.set_rain(settings.rain)
+    weather.set_rain(settings.rain)
     fleet.set_night(settings.night)
+    fleet.set_rain(settings.rain)
     var quality := bool(settings.quality)
     if _quality!=int(quality):
         _quality=int(quality)
@@ -216,6 +222,12 @@ func switch_hour() -> void:
     apply_settings()
     sound.cue("power",-12.,1.21)
     notify("נמל גלים  ·  אורות הלילה" if coast.night else "נמל גלים  ·  שקיעה")
+
+func switch_rain() -> void:
+    controls.options.rain = not controls.options.rain
+    apply_settings()
+    sound.cue("toggle",-13.,.87)
+    notify("גשם מעל נמל גלים" if coast.raining else "הגשם פסק")
 
 func area() -> String:
     return city.area_name(pilot_position())
@@ -503,6 +515,7 @@ func _process(dt: float) -> void:
         save_game()
     var singing: bool = grid.modes["person_00"]==0
     var listening_at := story_lens.global_position if story_lens.active() else camera.global_position
+    weather.tick(dt,listening_at)
     sound.mix_frame(dt,listening_at,grid.blackout,singing,chasing,INF if fleet.disruption_remaining()>0. else pursuit_distance,
         mode in ["car","drive"],drive_speed,mode=="drone",phone.is_open())
     hud.queue_redraw()

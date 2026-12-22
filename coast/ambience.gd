@@ -11,6 +11,7 @@ var _flock := Node3D.new()
 var _elapsed := 0.0
 var _compat := false
 var night := false
+var raining := false
 var _water_material: ShaderMaterial
 
 func build() -> void:
@@ -21,47 +22,51 @@ func build() -> void:
     world.environment = environment
     var sky_mat := ShaderMaterial.new()
     sky_mat.shader = DUSK
-    sky_mat.set_shader_parameter("clouds", _noise(421, .013, 512))
+    sky_mat.set_shader_parameter("harbour",preload("res://art/skies/industrial_sunset_puresky_2k.hdr"))
+    sky_mat.set_shader_parameter("nightfall",preload("res://art/skies/qwantani_moonrise_puresky_2k.hdr"))
+    sky_mat.set_shader_parameter("clouds",preload("res://art/skies/kloofendal_overcast_puresky_2k.hdr"))
     sky_mat.set_shader_parameter("sun_dir", SUN.normalized())
     sky_mat.set_shader_parameter("linear_output", not _compat)
     var sky := Sky.new()
     sky.sky_material = sky_mat
     sky.process_mode = Sky.PROCESS_MODE_QUALITY
-    sky.radiance_size = Sky.RADIANCE_SIZE_256
+    sky.radiance_size = Sky.RADIANCE_SIZE_512 if not _compat else Sky.RADIANCE_SIZE_256
     environment.sky = sky
     environment.background_mode = Environment.BG_SKY
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-    environment.ambient_light_sky_contribution = .84
-    environment.ambient_light_color = Color("ffdec5")
-    environment.ambient_light_energy = .69
+    environment.ambient_light_sky_contribution = .91
+    environment.ambient_light_color = Color("c5cddd")
+    environment.ambient_light_energy = .66
     environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-    environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-    environment.tonemap_exposure = 1.03
+    environment.tonemap_mode = Environment.TONE_MAPPER_AGX if not _compat else Environment.TONE_MAPPER_FILMIC
+    environment.tonemap_exposure = 1.16
     environment.tonemap_white = 5.5
     environment.adjustment_enabled = true
-    environment.adjustment_saturation = 1.09
-    environment.adjustment_contrast = 1.045
+    environment.adjustment_saturation = .96
+    environment.adjustment_contrast = 1.10
     environment.fog_enabled = true
-    environment.fog_light_color = Color("f2c0a5")
+    environment.fog_light_color = Color("ccac92")
     environment.fog_light_energy = .81
-    environment.fog_density = .0033
+    environment.fog_density = .0027
     environment.fog_sun_scatter = .156
     environment.fog_aerial_perspective = .34
     environment.fog_sky_affect = .07
     environment.glow_enabled = true
-    environment.glow_intensity = .44
-    environment.glow_bloom = .025
+    environment.glow_intensity = .36
+    environment.glow_bloom = .009
     environment.glow_hdr_threshold = 1.23
-    environment.ssao_radius = 1.15
-    environment.ssao_intensity = 2.38
+    environment.ssao_radius = 1.8
+    environment.ssao_intensity = 2.5
     environment.ssao_detail = .84
-    environment.ssil_intensity = .7
+    environment.ssil_intensity = 1.02
+    environment.ssao_horizon = .064
+    environment.ssao_power = 1.68
     add_child(sunlight)
     sunlight.name = "SettingSun"
     sunlight.look_at(-SUN.normalized(),Vector3.UP)
-    sunlight.light_color = Color("ffcc97")
-    sunlight.light_energy = 2.15
-    sunlight.light_angular_distance = 1.08
+    sunlight.light_color = Color("ffd1a6")
+    sunlight.light_energy = 2.56
+    sunlight.light_angular_distance = .69
     sunlight.shadow_enabled = true
     sunlight.shadow_opacity = .93
     sunlight.shadow_normal_bias = 1.17
@@ -74,6 +79,7 @@ func build() -> void:
     _make_water()
     _make_sailboats()
     _make_gulls()
+    _atmosphere()
 
 func set_quality(quality: bool) -> void:
     var plus := RenderingServer.get_current_rendering_method() == "forward_plus"
@@ -93,17 +99,27 @@ func set_night(on: bool) -> void:
     night = on
     environment.sky.sky_material.set_shader_parameter("after_hours",on)
     _water_material.set_shader_parameter("after_hours",on)
-    sunlight.light_color = Color("9dbeff") if on else Color("ffcc97")
-    sunlight.light_energy = .68 if on else 2.15
+    _atmosphere()
+
+func set_rain(enabled: bool) -> void:
+    if enabled==raining: return
+    raining=enabled
+    environment.sky.sky_material.set_shader_parameter("raining",enabled)
+    _atmosphere()
+
+func _atmosphere() -> void:
+    var on := night
+    sunlight.light_color = Color("a9c6ff") if on else Color("ffd1a6")
+    sunlight.light_energy = (.55 if on else 2.56)*(.52 if raining else 1.)
     sunlight.look_at(-Vector3(-.512,.375,-.821).normalized() if on else -SUN.normalized(),Vector3.UP)
-    environment.ambient_light_color = Color("adc4fe") if on else Color("ffdec5")
-    environment.ambient_light_sky_contribution = .69 if on else .84
-    environment.ambient_light_energy = .73 if on else .69
-    environment.fog_light_color = Color("6377af") if on else Color("f2c0a5")
+    environment.ambient_light_color = Color("a6bfea") if on else Color("c5cddd")
+    environment.ambient_light_sky_contribution = .85 if on else .91
+    environment.ambient_light_energy = .66 if on else (.82 if raining else .66)
+    environment.fog_light_color = Color("4c638e") if on else Color("a5b6c0" if raining else "ccac92")
     environment.fog_light_energy = .54 if on else .81
-    environment.glow_intensity = .99 if on else .44
-    environment.glow_bloom = .065 if on else .025
-    environment.fog_density = .0039 if on else .0033
+    environment.glow_intensity = .83 if on else .36
+    environment.glow_bloom = .035 if on else .009
+    environment.fog_density = (.0037 if on else .0027)*(1.72 if raining else 1.)
 
 func _noise(seed_value: int, frequency: float, size_px: int) -> NoiseTexture2D:
     var noise := FastNoiseLite.new()

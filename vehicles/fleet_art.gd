@@ -32,6 +32,7 @@ const MODELS := {
 		Vector4(0.58, -2.42, 0.778, 2.342)
 	]
 }
+const CALIPER: ArrayMesh = preload("res://art/vehicles/caliper.res")
 const ALLOY: ArrayMesh = preload("res://art/vehicles/alloy.res")
 const TAXI_SIGN: ArrayMesh = preload("res://art/vehicles/taxi_sign.res")
 # Driver root and uniform scale. Authored against the courier's seated pose.
@@ -50,19 +51,65 @@ var seat := Vector4.ZERO
 var shell: MeshInstance3D
 var driver: MeshInstance3D
 var wheels: Array[MeshInstance3D] = []
+var brakes_fixed: Array[MeshInstance3D] = []
 var headlamp: SpotLight3D
 var beacon: OmniLight3D
 var radius: float
 var _wheel_angle := 0.0
 var _slots: Dictionary[String, int] = {}
 var _state: Dictionary[String, bool] = {}
-static var _materials: Dictionary[String, StandardMaterial3D] = {}
+const PAINT_SHADER := preload("res://vehicles/enamel.gdshader")
+const GLASS_SHADER := preload("res://vehicles/laminated.gdshader")
+const RUBBER_SHADER := preload("res://vehicles/rubber.gdshader")
+const GRAIN := preload("res://art/vehicles/finish.res")
+const QUAY := preload("res://art/vehicles/quay.res")
+const AVENUE := preload("res://art/vehicles/avenue.res")
+const QUAY_NIGHT := preload("res://art/vehicles/quay_night.res")
+const AVENUE_NIGHT := preload("res://art/vehicles/avenue_night.res")
+static var _materials: Dictionary[String, Material] = {}
+static var _night := false
+static var _rain := false
 static var _contact: StandardMaterial3D
 
-static func _finish(slot: String, pigment := Color.WHITE, active := false) -> StandardMaterial3D:
+
+static func _reflections(surface: ShaderMaterial) -> void:
+	surface.set_shader_parameter("quay", QUAY_NIGHT if _night else QUAY)
+	surface.set_shader_parameter("avenue", AVENUE_NIGHT if _night else AVENUE)
+	surface.set_shader_parameter("night", _night)
+	surface.set_shader_parameter("rain", _rain)
+
+
+static func wet_finish(on: bool) -> void:
+	_rain = on
+	for surface: Material in _materials.values():
+		if surface is ShaderMaterial:
+			surface.set_shader_parameter("rain", on)
+
+
+static func night_probes(on: bool) -> void:
+	_night = on
+	for surface: Material in _materials.values():
+		if surface is ShaderMaterial and surface.shader != RUBBER_SHADER:
+			_reflections(surface)
+
+
+static func _finish(slot: String, pigment := Color.WHITE, active := false) -> Material:
 	var key := slot + pigment.to_html() + str(active)
 	if _materials.has(key):
 		return _materials[key]
+	if slot in ["body", "metal", "glass", "rubber"]:
+		var finish := ShaderMaterial.new()
+		finish.shader = {"body": PAINT_SHADER, "metal": PAINT_SHADER,
+				"glass": GLASS_SHADER, "rubber": RUBBER_SHADER}[slot]
+		finish.set_shader_parameter("grain", GRAIN)
+		finish.set_shader_parameter("rain", _rain)
+		if slot in ["body", "metal"]:
+			finish.set_shader_parameter("pigment", pigment)
+			finish.set_shader_parameter("alloy", slot == "metal")
+		if slot != "rubber":
+			_reflections(finish)
+		_materials[key] = finish
+		return finish
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
@@ -70,21 +117,14 @@ static func _finish(slot: String, pigment := Color.WHITE, active := false) -> St
 	mat.roughness = 0.63
 	var intensity := 0.0
 	match slot:
-		"body":
-			mat.metallic = 0.34
-			mat.roughness = 0.25
-			mat.clearcoat_enabled = true
-			mat.clearcoat = 0.52
-			mat.clearcoat_roughness = 0.12
-		"metal":
-			mat.metallic = 0.74
-			mat.roughness = 0.24
-		"glass":
-			mat.albedo_color = Color(0.12, 0.19, 0.25, 0.55)
+		"lens":
+			mat.albedo_color = Color(0.52, 0.63, 0.77, 0.22)
+			mat.roughness = 0.058
+			mat.metallic = 0.19
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			mat.roughness = 0.13
-			mat.metallic = 0.27
-			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			mat.clearcoat_enabled = true
+			mat.clearcoat = 0.88
+			mat.clearcoat_roughness = 0.092
 		"beam":
 			mat.albedo_color = Color("d3edff")
 			intensity = 3.5 if active else 0.46
@@ -121,7 +161,7 @@ static func _part(parent: Node3D, mesh: ArrayMesh, paint := Color.WHITE, cutoff 
 	return part
 
 
-static func _shadow(parent: Node3D, size: Vector2) -> void:
+static func _shadow(parent: Node3D, size: Vector2, axles: Vector4) -> void:
 	if not _contact:
 		var ramp := Gradient.new()
 		ramp.colors = PackedColorArray([Color(0.0, 0.0, 0.0, 0.72), Color(0, 0, 0, 0.56), Color(0, 0, 0, 0)])
@@ -144,6 +184,18 @@ static func _shadow(parent: Node3D, size: Vector2) -> void:
 	shade.position.y = 0.038
 	shade.visibility_range_end = 80.0
 	parent.add_child(shade)
+	# Small local contact shadows anchor the four tires on bright paving.
+	var footprint := PlaneMesh.new()
+	footprint.size = Vector2(0.51, 0.62)
+	for x in [-axles.x, axles.x]:
+		for z in [axles.z, axles.w]:
+			var shadow := MeshInstance3D.new()
+			shadow.mesh = footprint
+			shadow.material_override = _contact
+			shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			shadow.position = Vector3(x, 0.039, z)
+			shadow.visibility_range_end = 26.0
+			parent.add_child(shadow)
 
 
 func car(parent: Node3D, model: String, paint: Color, number: int, has_driver: bool) -> void:
@@ -169,6 +221,11 @@ func car(parent: Node3D, model: String, paint: Color, number: int, has_driver: b
 			wheel.scale = Vector3.ONE * (radius / 0.34)
 			wheel.position = Vector3(axles.x * sign_x, radius, z)
 			wheels.append(wheel)
+			if model == "coupe":
+				var caliper := _part(parent, CALIPER, Color.WHITE, 19.0)
+				caliper.scale = wheel.scale
+				caliper.position = wheel.position
+				brakes_fixed.append(caliper)
 	for front in [true, false]:
 		var label := Label3D.new()
 		label.text = "P%02d-%03d" % [number % 99, (number * 137) % 1000]
@@ -184,7 +241,7 @@ func car(parent: Node3D, model: String, paint: Color, number: int, has_driver: b
 		shell.add_child(label)
 	if cab:
 		_taxi()
-	_shadow(parent, Vector2(axles.x * 3.7, plate.w * 2.68))
+	_shadow(parent, Vector2(axles.x * 3.7, plate.w * 2.68), axles)
 	headlamp = SpotLight3D.new()
 	headlamp.spot_range = 17.0
 	headlamp.spot_angle = 29.0
@@ -268,6 +325,8 @@ func roll(distance: float, steer: float, lean: float, pitch: float) -> void:
 		var left := n % 2 == 0
 		wheels[n].rotation = Vector3(-_wheel_angle if left else _wheel_angle,
 			(PI if left else 0.0) + (steer if n < 2 else 0.0), 0.0)
+		if not brakes_fixed.is_empty():
+			brakes_fixed[n].rotation.y = wheels[n].rotation.y
 	shell.rotation = Vector3(pitch, 0.0, lean)
 
 
