@@ -35,7 +35,7 @@ CONTENT = {
     "controls/input_rig.gdc", "gameplay/signal_grid.gdc", "characters/actor.gdc",
     "world/weather.gdc", "world/avenues.gdc", "world/showcases.gdc", "world/workshops.gdc", "world/display_case.gdshader", "world/street_life.gdc", "gameplay/conversations.gdc",
     "coast/ferry.gdc", "coast/deck_camera.gdc", "controls/camera_motion.gdc", "coast/ferry_wake.gdshader", "characters/umbrella.gdc", "characters/umbrella.gdshader",
-    "vehicles/road_lighting.gdc", "vehicles/brake_wash.gdshader", "app/render_scale.gdc",
+    "vehicles/tire_wake.gdc", "vehicles/tire_spray.gdshader", "vehicles/road_lighting.gdc", "vehicles/brake_wash.gdshader", "app/render_scale.gdc",
     "world/street_wear.gdc", "world/street_wear.gdshader", "world/pavement_marks.gdshader",
     "coast/light_show.gdc", "coast/light_show.gdshader", "audio/harbour_show.ogg.import",
     "art/skies/kloofendal_48d_partly_cloudy_puresky_2k.hdr.import",

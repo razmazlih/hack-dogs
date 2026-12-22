@@ -2,6 +2,8 @@ extends Node3D
 ## Ribbons are laid down in world space from the actual lamps and wheel hubs.
 ## Reusing two dynamic meshes keeps the node count independent of trail length.
 const Motorcar = preload("res://vehicles/motorcar.gd")
+const TireWake = preload("res://vehicles/tire_wake.gd")
+const SPRAY_LIMIT := 6
 const AFTERGLOW := 0.245
 const TRACK_LIFE := 5.8
 const MAX_MARKS := 116
@@ -24,8 +26,12 @@ class Segment:
 		start = a
 		end = b
 
-var _spray: Array[MultiMeshInstance3D] = []
-var _drops: MultiMesh
+var under_roof: Callable
+var _spray: Array[TireWake] = []
+var _near: Array[Motorcar] = []
+var _scores := PackedFloat32Array()
+var _water := ShaderMaterial.new()
+var _pattern: ArrayMesh
 var _light := ImmediateMesh.new()
 var _rubber := ImmediateMesh.new()
 var _glow: StandardMaterial3D
@@ -152,59 +158,88 @@ func _speed_lines(car: Motorcar, time: float) -> void:
 			Vector3.UP * 0.018, Color(0.49, 0.89, 1.0, 0.48 * alpha))
 
 
-
-## Six draw calls at most. The GPU moves the droplets, even while steering.
-func _spray_emitter() -> MultiMeshInstance3D:
-	if not _drops:
-		var quad := QuadMesh.new()
-		var shader := ShaderMaterial.new()
-		shader.shader = preload("res://vehicles/tire_spray.gdshader")
-		quad.material = shader
-		_drops = MultiMesh.new()
-		_drops.transform_format = MultiMesh.TRANSFORM_3D
-		_drops.use_custom_data = true
-		_drops.mesh = quad
-		_drops.instance_count = 84
-		_drops.custom_aabb = AABB(Vector3(-3.0, -0.15, 0.0), Vector3(6.0, 1.4, 0.43))
-		var random := RandomNumberGenerator.new()
-		random.seed = 8523
-		for i in _drops.instance_count:
-			_drops.set_instance_transform(i, Transform3D.IDENTITY)
-			_drops.set_instance_custom_data(i, Color(float(i % 2), random.randf(),
-					random.randf(), random.randf()))
-	var emitter := MultiMeshInstance3D.new()
-	emitter.multimesh = _drops
-	emitter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	emitter.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	add_child(emitter)
-	_spray.append(emitter)
-	return emitter
+func clear_water() -> void:
+	for mist in _spray:
+		mist.stop()
 
 
-func _spray_for(car: Motorcar, index: int) -> void:
-	var mist := _spray[index] if index < _spray.size() else _spray_emitter()
-	var wheel := car.art.wheels[3]
-	var pose := car.global_transform
-	pose.origin += pose.basis.z * wheel.position.z
-	pose.basis = pose.basis.scaled_local(Vector3(wheel.position.x, 1.0, car.speed))
-	mist.global_transform = pose
-	mist.visible = true
+func _candidate(car: Motorcar, eye: Vector3, priority: bool) -> void:
+	# The wheel hubs on this flat street grid are one radius above y=0.
+	if absf(car.global_position.y) > .055 or car.velocity.length_squared() < 6.25:
+		return
+	var distance := eye.distance_squared_to(car.global_position)
+	if distance > 32. * 32.:
+		return
+	if under_roof.is_valid():
+		var trailing := car.art.wheels[1 if car.speed < .0 else 3].position.z
+		if under_roof.call(car.global_position + car.global_basis.z * trailing):
+			return
+	# Prefer the driver, then nearby existing streams to avoid swapping at ties.
+	var score := -1. if priority else distance
+	for mist in _spray:
+		if mist.car == car:
+			score *= .80
+			break
+	var i := _scores.bsearch(score)
+	if i >= SPRAY_LIMIT:
+		return
+	_scores.insert(i, score)
+	_near.insert(i, car)
+	if _near.size() > SPRAY_LIMIT:
+		_near.pop_back()
+		_scores.resize(SPRAY_LIMIT)
 
 
-func tick(time: float, cars: Dictionary, controlled: String, eye: Vector3, rain: bool) -> void:
-	var count := 0
+func _update_water(time: float, night: bool) -> void:
+	if not _pattern:
+		if _near.is_empty():
+			return
+		_water.shader = preload("res://vehicles/tire_spray.gdshader")
+		_water.set_shader_parameter("grain", preload("res://art/vehicles/finish.res"))
+		_pattern = TireWake.pattern(_water)
+	_water.set_shader_parameter("clock", fposmod(time, TireWake.CLOCK_PERIOD))
+	_water.set_shader_parameter("night", night)
+	var free_pool: Array[TireWake] = []
+	for mist in _spray:
+		if is_instance_valid(mist.car) and _near.has(mist.car):
+			mist.sample(mist.car, time)
+			_near.erase(mist.car)
+		else:
+			if (mist.car or mist.visible) and time - mist.last_sample > TireWake.FADE:
+				mist.stop()
+			if mist.visible:
+				free_pool.push_front(mist)
+			else:
+				free_pool.append(mist)
+	for car in _near:
+		var mist: TireWake
+		if free_pool.is_empty() or (free_pool.back().visible and _spray.size() < SPRAY_LIMIT):
+			mist = TireWake.new()
+			add_child(mist)
+			mist.setup(_pattern)
+			_spray.append(mist)
+		else:
+			mist = free_pool.pop_back()
+		mist.sample(car, time)
+
+
+func tick(time: float, cars: Dictionary, controlled: String, eye: Vector3, rain: bool,
+		night := false, cruiser: Motorcar = null) -> void:
+	_near.clear()
+	_scores.clear()
 	var piloted: Motorcar = cars.get(controlled)
 	for id in cars:
 		var car: Motorcar = cars[id]
-		if rain and count < 6 and car.speed > 4.2 and eye.distance_squared_to(car.global_position) < 1024.0:
-			_spray_for(car, count)
-			count += 1
+		if rain:
+			_candidate(car, eye, car == piloted)
 		if car.turbo > 0.0 and car.speed > 13.0:
 			_tails_for(car, time)
 		elif _last.has(car):
 			_last.erase(car)
-	for i in range(count, _spray.size()):
-		_spray[i].visible = false
+	if rain:
+		if cruiser:
+			_candidate(cruiser, eye, false)
+		_update_water(time, night)
 	if piloted and piloted.skidding:
 		_wheels_for(piloted, time)
 	else:

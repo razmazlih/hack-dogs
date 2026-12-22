@@ -96,6 +96,7 @@ func _ready() -> void:
     add_child(crowd)
     crowd.build(Actor)
     crowd.under_roof = weather.sheltered
+    fleet.under_roof = weather.sheltered
     add_child(player)
     player.build(Actor.new())
     add_child(camera)

@@ -17,6 +17,12 @@ const MODELS := ["hatch", "suv", "taxi", "coupe", "hatch", "suv", "suv"]
 const DISPLAY_NAMES := {"taxi": "מונית", "coupe": "קופה ספורטיבית", "hatch": "רכב עירוני", "suv": "רכב פנאי"}
 
 var devices: Array[Dictionary] = []
+## Optional Weather.sheltered callback. It is queried at the trailing axle.
+var under_roof: Callable:
+	set(check):
+		_effects.under_roof = check
+	get:
+		return _effects.under_roof
 var _cars: Dictionary[String, Motorcar] = {}
 var _drones: Dictionary[String, PortDrone] = {}
 var _reservations: Dictionary[Vector2i, Motorcar] = {}
@@ -165,7 +171,7 @@ func tick(delta: float, target: Vector3, controlled: String, move: Vector2, vert
 		_drones[id].advance(delta, _time, target, id == controlled, move, vertical, boost, lights)
 	_pursuit.tick(delta, _time, target, low_beams)
 	_lighting.tick(_cars, _pursuit.cruiser, controlled, eye, _rain, lights)
-	_effects.tick(_time, _cars, controlled, eye, _rain)
+	_effects.tick(_time, _cars, controlled, eye, _rain, _night, _pursuit.cruiser)
 	_audio.tick(delta, _cars, controlled, eye)
 
 
@@ -254,6 +260,8 @@ func set_blackout(on: bool) -> void:
 
 
 func set_rain(on: bool) -> void:
+	if _rain and not on:
+		_effects.clear_water()
 	_rain = on
 	Motorcar.FleetArt.wet_finish(on)
 
