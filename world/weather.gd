@@ -10,6 +10,7 @@ const CORNER := Vector2(-144,-160)
 
 var _raining := false
 var _clock := 0.0
+var _in_cabin := false
 var _shower: ShaderMaterial
 var _film: MeshInstance3D
 
@@ -20,9 +21,12 @@ func set_rain(on: bool) -> void:
 	_raining = on
 	visible = on
 
-func tick(dt: float, eye: Vector3) -> void:
+func tick(dt: float, eye: Vector3, cabin := false) -> void:
 	if not _raining or DisplayServer.get_name()=="headless": return
 	if not _shower: _prepare()
+	if _in_cabin != cabin:
+		_in_cabin = cabin
+		_shower.set_shader_parameter("in_cabin",cabin)
 	global_position = eye
 	_film.position.y = .016-eye.y
 	_film.visible = eye.y<18.0 and eye.x> -132.0

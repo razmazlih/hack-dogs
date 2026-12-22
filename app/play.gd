@@ -551,7 +551,7 @@ func _process(dt: float) -> void:
         save_game()
     var singing: bool = grid.modes["person_00"]==0
     var listening_at := story_lens.global_position if story_lens.active() else camera.global_position
-    weather.tick(dt,listening_at)
+    weather.tick(dt,listening_at,camera.in_cabin and not story_lens.active())
     sound.mix_frame(dt,listening_at,grid.blackout,singing,chasing,INF if fleet.disruption_remaining()>0. else pursuit_distance,
         mode in ["car","drive"],drive_speed,mode=="drone",phone.is_open())
     hud.queue_redraw()

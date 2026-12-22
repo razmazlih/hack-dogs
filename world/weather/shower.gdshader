@@ -4,6 +4,7 @@ render_mode unshaded, skip_vertex_transform, cull_disabled, depth_draw_never, sh
 // Positive height is the highest horizontal roof. Zero means street level.
 uniform sampler2D roofs : repeat_disable, filter_nearest;
 uniform float elapsed = 0.0;
+uniform bool in_cabin = false;
 varying flat vec3 tint;
 varying flat float strength;
 varying flat float ripple;
@@ -27,7 +28,9 @@ void vertex() {
 	float d = max(length(rel),.001);
 	float glint = smoothstep(.42,1.,sin(dot(p,vec3(.76,1.34,.57))+seed.x*56.));
 	tint = mix(vec3(.81,.90,1.),vec3(1.,.901,.724),glint);
-	strength = fade * smoothstep(.54,1.68,d);
+	// The windshield handles contact droplets and the wipers. Don't spawn
+    // screen-sized drops in the gap between the driver and the dashboard.
+    strength = fade * (in_cabin ? smoothstep(1.58,2.37,d) : smoothstep(.54,1.68,d));
 	ripple = -1.;
 	if (rise>0.) {
 		// Wind remains in world space even while orbiting the player.

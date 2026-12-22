@@ -9,6 +9,7 @@ const CABINS := {
 }
 const WHEEL := preload("res://art/vehicles/steering.res")
 
+var _wipers := preload("res://vehicles/wipers.gd").new()
 var _display := Node3D.new()
 var _dials := Node3D.new()
 var _speed: Label3D
@@ -30,6 +31,7 @@ func _ready() -> void:
 	_mirror.shader = preload("res://vehicles/rear_glass.gdshader")
 	Art._reflections(_mirror)
 	_chart.shader = preload("res://vehicles/nav_screen.gdshader")
+	add_child(_wipers)
 	add_child(_dials)
 	add_child(_display)
 	add_child(_axle)
@@ -47,6 +49,7 @@ func install(art: Art) -> void:
 	reparent(art.shell, false)
 	_seat = art.seat
 	var model := art.model
+	_wipers.fit(model)
 	if not _cabins.has(model):
 		_cabins[model] = Art._part(self, CABINS[model], Color.WHITE, 42.0)
 		for i in _cabins[model].mesh.get_surface_count():
@@ -117,7 +120,8 @@ func _instruments() -> void:
 	_label(_dials,"NML",Vector3(0,.004,.021),.021,Color("e5f2fa"))
 
 
-func apply(angle: float, speed: float, delta: float) -> void:
+func apply(angle: float, speed: float, delta: float, inside: bool) -> void:
+	_wipers.advance(delta, inside and Art._rain)
 	wheel.rotation.z = angle
 	if _night != Art._night:
 		_night = Art._night

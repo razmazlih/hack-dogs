@@ -50,7 +50,20 @@ func _seat(id: String) -> void:
 	fleet._steer_driver(.016, car)
 	_check(fleet._cockpit._speed.text == "11" and fleet._cockpit._gear.text == "R",
 			"Speedometer shows absolute km/h in reverse")
+	var wipers := fleet._cockpit._wipers
+	_check(not wipers.visible, "Dry glass needs no moving wipers")
+	fleet.set_rain(true)
+	fleet._steer_driver(.41, car)
+	_check(wipers.visible and wipers.mesh.get_surface_count() == 1, "A shared mesh wipes the wet cabin")
+	var wet_phase: float = glass.get_shader_parameter("phase")
+	_check(is_equal_approx(wet_phase, .41) and is_equal_approx(wet_phase,
+			wipers._blades.get_shader_parameter("phase")), "Clear water in step with both blades")
+	fleet._steer_driver(2.58, car)
+	_check(is_equal_approx(glass.get_shader_parameter("phase"), wet_phase), "Repeat the wipe cycle")
 	fleet.cabin_view(false)
+	fleet._steer_driver(.016, car)
+	_check(not wipers.visible, "Suspend cabin-specific rain detail in the exterior view")
+	fleet.set_rain(false)
 	fleet.set_occupied("")
 	glass = car.art.shell.get_surface_override_material(car.art._slots.glass) as ShaderMaterial
 	_check(not glass.get_shader_parameter("inside") and car.art.interior.visible

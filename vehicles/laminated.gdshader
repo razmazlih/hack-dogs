@@ -2,7 +2,36 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 #include "res://vehicles/finish.gdshaderinc"
 
+#include "res://vehicles/wiper_sweep.gdshaderinc"
 uniform bool inside = false;
+
+// Time since the outbound or return pass last crossed this point.
+// Drops build back up during the pause between strokes.
+float remaining_film(vec2 p) {
+	float radius = length(p);
+	float theta = atan(p.y,p.x);
+	float blade = smoothstep(0.063,0.069,radius) * (1.0-smoothstep(0.776,0.781,radius));
+	float k = (theta - REST_ANGLE) / TRAVEL;
+	float edge = smoothstep(-0.006,0.005,k) * (1.0-smoothstep(.996,1.004,k));
+	float outbound = acos(clamp(1.0-2.0*k,-1.,1.)) * SWEEP_TIME / TAU;
+	float inbound = SWEEP_TIME - outbound;
+	float age = phase - (phase < inbound ? outbound : inbound);
+	if (age < 0.) {
+		age = phase + PERIOD - inbound;
+	}
+	return 1.0 - blade * edge * (1.0 - smoothstep(0.04, 1.69, age));
+}
+
+float swept_glass() {
+	float t = (panel.z - windscreen.x) / windscreen.y;
+	float x = panel.x / span(t);
+	t += 0.026 * (1.0 - x*x) * sin(PI * t) / windscreen.y;
+	vec2 uv = vec2(panel.x / span(t), t);
+	if (abs(uv.x) > 0.94 || t > .924 || t < .069) {
+		return 1.;
+	}
+	return min(remaining_film(uv-spindle(0.)), remaining_film(uv-spindle(1.)));
+}
 
 void fragment() {
 	vec4 grime = imperfections(1.84);
@@ -13,6 +42,9 @@ void fragment() {
 	vec3 water = vec3(0.0);
 	if (rain) {
 		water = droplets(0.89,0.92);
+		if (inside && panel.z < 0.0 && abs(panel_normal.x) < 0.4) {
+			water *= swept_glass();
+		}
 		n = normalize(n + vec3(water.xy,0.0));
 	}
 	vec3 ray = normalize(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,n));

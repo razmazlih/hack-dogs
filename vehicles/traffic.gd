@@ -293,7 +293,7 @@ func set_occupied(id: String) -> void:
 func _steer_driver(delta: float, car: Motorcar) -> void:
 	var angle := car._steer * 1.74
 	_hero.drive(delta, angle)
-	_cockpit.apply(angle, car.speed, delta)
+	_cockpit.apply(angle, car.speed, delta, _in_cabin)
 
 
 func cabin_transform(id: String, look: Vector2 = Vector2.ZERO) -> Transform3D:
