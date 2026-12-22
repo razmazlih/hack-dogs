@@ -13,6 +13,10 @@ func handle_mouse(e: InputEvent) -> bool:
     var phone = game.phone
     if not phone.is_open() or not pending_mouse(e):
         return false
+    if not phone.pending_key.is_empty():
+        if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_RIGHT:
+            phone.back()
+        return true
     var m: Vector2 = e.position
     var pressed: bool = e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT
     if e is InputEventMouseButton and e.pressed:

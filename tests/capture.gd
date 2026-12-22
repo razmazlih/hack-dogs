@@ -23,8 +23,17 @@ func run() -> void:
     for _i in frames: await process_frame
     print("Viewport ",root.get_visible_rect().size," initial aim ",game.scanner.aimed)
     for key in shots.split(","):
+        game.story_lens.stop()
         if game.phone.is_open(): game.phone.close()
         game.commands.cancel()
+        if key.begins_with("finale"):
+            var index := int(key.get_slice("_",1))
+            var choice := int(key.get_slice("_",2))
+            for clue in game.grid.clues[index]:
+                game.grid.inspect(clue)
+            game.grid.resolve(index,choice)
+            game.replay(index)
+            game.story_lens.tick(1.7)
         match key:
             "scan":
                 game.commands.scanning = true

@@ -32,6 +32,8 @@ var sound := Mixer.new()
 var handset := Handset.new()
 var phone := Phone.new()
 var hud := HUD.new()
+var footprints := preload("res://world/footprints.gd").new()
+var story_lens := preload("res://app/story_lens.gd").new()
 var elapsed := 0.
 var chasing := false
 var chase_duration := 0.
@@ -79,6 +81,13 @@ func _ready() -> void:
     player.build(Actor.new())
     add_child(camera)
     camera.configure()
+    var anchors: Array = []
+    for i in Grid.Residents.CASES.size():
+        anchors.append(crowd.devices[i*5].node.global_position)
+    add_child(footprints)
+    footprints.build(anchors)
+    add_child(story_lens)
+    story_lens.setup(camera,player,footprints)
     add_child(sound)
     sound.build(crowd.devices[0].node.position+Vector3.UP*1.44,controls.options)
     player.footstep.connect(sound.step)
@@ -173,8 +182,14 @@ func _notification(what: int) -> void:
         save_game()
 
 func _input(e: InputEvent) -> void:
-    if ready_to_play:
-        commands.receive(e)
+    if not ready_to_play: return
+    if story_lens.active() and not phone.is_open():
+        if story_lens.skip_pressed(e):
+            controls.observe(e)
+            story_lens.stop()
+            commands.neutral()
+        return
+    commands.receive(e)
 
 func ui_focus(open: bool) -> void:
     commands.neutral()
@@ -185,6 +200,7 @@ func ui_focus(open: bool) -> void:
         refresh_aim()
 
 func return_home() -> void:
+    story_lens.stop()
     if remote_id!="": release_control()
     if chasing: toggle_chase()
     player.stand(Walker.START)
@@ -350,9 +366,17 @@ func _dark(on: bool) -> void:
 
 func _story(index: int, choice: int) -> void:
     crowd.set_story(index,choice)
+    footprints.resolve(index,choice)
     if not _loading:
         sound.cue("link",-8.,.85)
         controls.vibrate(.3,.24)
+
+func replay(index: int) -> void:
+    if not grid.outcomes.has(str(index)): return
+    if phone.is_open(): phone.close()
+    toast_until = -1.
+    commands.neutral()
+    story_lens.start(index,int(grid.outcomes[str(index)]))
 
 func _discovered(id: String) -> void:
     controls.vibrate(.16,.061)
@@ -412,6 +436,11 @@ func _physics_process(dt: float) -> void:
     if phone.is_open():
         if phone.page not in ["pause","settings","help","mapping"] and not player.driving:
             player.actor.animate(dt,0.,"ground",true)
+            if mode=="foot":
+                camera.follow(dt,player,false,true)
+        return
+    if story_lens.active():
+        crowd.tick(dt,story_lens.global_position,pilot_position())
         return
     if commands.wheel_open:
         dt*=.18
@@ -456,6 +485,9 @@ func _process(dt: float) -> void:
         flash.pop_front()
     if phone.is_open():
         phone.stick(dt)
+    elif story_lens.active():
+        story_lens.tick(dt)
+        if not story_lens.active(): commands.neutral()
     else:
         commands.tick(dt)
         if not commands.wheel_open:
@@ -463,7 +495,8 @@ func _process(dt: float) -> void:
     if _dirty_at>0 and elapsed>_dirty_at:
         save_game()
     var singing: bool = grid.modes["person_00"]==0 and grid.outcomes.get("0",1)==1
-    sound.mix_frame(dt,camera.global_position,grid.blackout,singing,chasing,INF if fleet.disruption_remaining()>0. else pursuit_distance,
+    var listening_at := story_lens.global_position if story_lens.active() else camera.global_position
+    sound.mix_frame(dt,listening_at,grid.blackout,singing,chasing,INF if fleet.disruption_remaining()>0. else pursuit_distance,
         mode in ["car","drive"],drive_speed,mode=="drone",phone.is_open())
     hud.queue_redraw()
     handset.queue_redraw()

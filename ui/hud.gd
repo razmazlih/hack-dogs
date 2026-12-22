@@ -13,20 +13,34 @@ func caption(t: String) -> void:
 func _draw() -> void:
     if not game or not game.ready_to_play: return
     if not game.phone.is_open():
+        if game.story_lens.active():
+            _story()
+            return
         if game.commands.scanning or game.mode=="camera":
             _vision()
+        _broadcast()
         _radar()
         _identity()
         _objectives()
         if not game.commands.wheel_open:
             _hint_bar()
             _tracking()
-        _broadcast()
         if game.commands.wheel_open: _wheel()
         if game.elapsed<_until and game.controls.options.subtitles:
             _banner("♪   "+_subtitle,size.y-143,Color("d6ebea"),16)
     if game.elapsed<game.toast_until:
         _banner(game.toast,70 if not game.phone.is_open() else size.y-52,MINT,19)
+
+func _story() -> void:
+    var lens = game.story_lens
+    var height := size.y*.09
+    draw_rect(Rect2(0,0,size.x,height),INK)
+    draw_rect(Rect2(0,size.y-height,size.x,height),INK)
+    right(lens.heading,size.x-58,height*.5,24,MINT,bold,size.x*.71)
+    left("לחיצה לדילוג",52,height*.5,17,SLATE)
+    label(lens.result,size.x*.5,size.y-height*.5,24,WHITE,bold,1,size.x-116.)
+    var w: float = size.x*(1.-lens.elapsed/lens.DURATION)
+    draw_rect(Rect2(size.x-w,size.y-height,w,2),Color(MINT,.7))
 
 func _banner(t: String, y: float, col: Color, sz: int) -> void:
     var w := minf(size.x*.51,px(t,sz,bold)+43.)
@@ -128,7 +142,7 @@ func _hint_bar() -> void:
         x-=w+9.
     var chain: Array = game.grid.chain
     if not chain.is_empty():
-        var center:=Vector2(size.x-67,size.y-(182 if game.mode=="drive" else 115))
+        var center:=Vector2(size.x-67,size.y-(193 if game.mode in ["drive","car"] else 115))
         box(Rect2(center.x-233,center.y-20,260,40),DARK,13)
         icon("link",center,22.,MINT)
         right("שרשרת   ·   %d פעולות" % chain.size(),center.x-23,center.y,17,WHITE,bold,145)
@@ -206,10 +220,20 @@ func _vision() -> void:
     var col:=Color(MINT,.43)
     brackets(size*.5,size*.5-Vector2(19,18),44.,col,2.)
     if game.commands.scanning:
-        for i in mini(16,game.scanner.candidates.size()):
-            var id: String = game.scanner.candidates[i]
-            if id==game.scanner.aimed: continue
+        # Retain every device in the input cycle even where only one glyph fits.
+        var occupied: Array[Vector2] = []
+        if game.scanner.points.has(game.scanner.aimed):
+            occupied.append(game.scanner.points[game.scanner.aimed])
+        for id in game.scanner.candidates:
+            if occupied.size()>=16: break
             var p: Vector2 = game.scanner.points[id]
+            var clear := true
+            for previous in occupied:
+                if previous.distance_squared_to(p)<31.*31.:
+                    clear = false
+                    break
+            if not clear: continue
+            occupied.append(p)
             draw_circle(p,12.,Color(INK,.73),true,-1,true)
             icon(game.grid.devices[id].kind,p,15.,MINT,1.4)
         var last := ""
@@ -235,8 +259,8 @@ func _tracking() -> void:
         var location: Vector3 = game.grid.locate(game.grid.target)
         var screen: Vector2 = game.camera.unproject_position(location)
         if game.camera.is_position_behind(location):
-            screen=center-(screen-center)
-            if screen.distance_to(center)<128.: screen=Vector2(center.x,size.y)
+            var side: float = (location-game.camera.global_position).dot(game.camera.global_basis.x)
+            screen=center+Vector2(signf(side)*size.x,size.y*.65) if absf(side)>.4 else Vector2(center.x,size.y)
         if not Rect2(Vector2(60,80),size-Vector2(120,160)).has_point(screen):
             var d := screen-center
             var half := center-Vector2(58,86)
@@ -273,11 +297,12 @@ func _tracking() -> void:
             ext=Vector2(span*.86,span*1.83)
             p+=Vector2(0.,span*.81)
         brackets(p,ext,12,tint,2.4)
-        var x:=size.x-456.
+        var mirror := p.x>size.x-495.
+        var x:=48. if mirror else size.x-456.
         var y:=size.y*.32
         var h:=271. if dev.kind=="person" else 199.
         var r:=Rect2(x,y,408,h)
-        line(p+Vector2(ext.x,0.),Vector2(x,y+40),Color(tint,.68),1.4)
+        line(p+Vector2(-ext.x if mirror else ext.x,0.),Vector2(r.end.x if mirror else x,y+40),Color(tint,.68),1.4)
         box(r,Color(.008,.042,.068,.94),16,Color(tint,.45))
         icon(dev.kind,Vector2(x+36,y+37),31,MINT)
         right(dev.name,r.end.x-23,y+37,26,WHITE,bold,312)

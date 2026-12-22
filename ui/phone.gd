@@ -188,6 +188,7 @@ func _case(i: int) -> void:
     text = story.evidence if ready else story.hook
     if solved:
         note = story.choices[int(grid.outcomes[str(i)])][1]
+        item("צפייה בתוצאה","שידור חוזר","play","replay",i)
     if ready:
         for j in 3:
             var label: String = story.choices[j][0]
@@ -363,8 +364,12 @@ func choose() -> void:
             close()
             game.take_control(value,false)
         "resolve":
-            grid.resolve(int(arg),int(value))
-            refresh()
+            if grid.resolve(int(arg),int(value)):
+                game.replay(int(arg))
+            else:
+                refresh()
+        "replay":
+            game.replay(int(value))
         "run":
             if grid.arm(): close()
         "condition","setting": adjust(1)
