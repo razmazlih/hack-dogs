@@ -2,6 +2,8 @@ extends RefCounted
 
 ## Shared procedural mesh library. Batch static details spatially and by draw distance.
 ## The local frame uses +Z as a shop front, +Y up, and metres throughout.
+const Botany = preload("res://world/botany.gd")
+const Library = preload("res://world/materials.gd")
 const SURFACE = preload("res://world/surface.gdshader")
 const ATLAS = preload("res://world/atlas.gdshader")
 const LEAF = preload("res://world/leaf.gdshader")
@@ -41,6 +43,7 @@ func _init(parent: Node3D) -> void:
 		mat.set_shader_parameter("metres", settings[0])
 		mat.set_shader_parameter("relief", settings[1])
 		mat.set_shader_parameter("finish", settings[2])
+		Library.setup(mat,name)
 		materials[name] = mat
 	materials["plain"] = _base(.85)
 	materials["alloy"] = _base(.46, .43)
@@ -177,7 +180,6 @@ func mesh(kind: String) -> Mesh:
 				cylinder.rings = 0
 				cylinder.height = 1.0
 				_meshes[kind] = cylinder
-			"frond": _meshes[kind] = _palm_frond()
 			"flag": _meshes[kind] = _triangle(Vector3(-.5,0,0),Vector3(.50,0,0),Vector3(0,-1,.126))
 			"umbrella": _meshes[kind] = _triangle(Vector3.ZERO,Vector3(0,-.28,1),Vector3(.50,-.28,.8660254))
 	return _meshes[kind]
@@ -214,51 +216,11 @@ func finish() -> void:
 	_shape_cache.clear()
 	_bodies.clear()
 
-func _palm_frond() -> ArrayMesh:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 9:
-		var t := float(i)/8.0
-		for j in 3:
-			var edge := float(j)-1.0
-			tool.set_uv(Vector2(.5 + .5 * edge, 1.0 - t))
-			tool.add_vertex(Vector3(.25*edge + .045*t*t, .63*t-.91*t*t-.064*abs(edge), t))
-		if i > 0:
-			for j in 2:
-				var a := (i-1)*3+j
-				for k: int in [a,a+1,a+3,a+1,a+4,a+3]:
-					tool.add_index(k)
-	tool.generate_normals()
-	return tool.commit()
-
 func palm(p: Vector3, height: float, scale := 1.0) -> void:
-	var bend := Vector3(rng.randf_range(-.85,.85),0,rng.randf_range(-.85,.85))
-	var trunk := Color("947659") * rng.randf_range(.78,1.10)
-	var prev := p
-	for i in range(1,7):
-		var t := float(i)/6.0
-		var point := p + Vector3.UP*height*t + bend*t*t
-		rod(prev-Vector3.UP*.055,point,.50*scale*(1.14-.33*t),trunk,"trunk")
-		prev = point
-	round_post(p+Vector3.UP*.18,.68*scale,.40,trunk,"trunk")
-	collider(p+Vector3.UP*1.5,Vector3(.48*scale,3,.48*scale))
-	shade(p,2.4,2.4,.59)
-	ball(prev-Vector3.UP*.20,Vector3(.87,1.22,.87)*scale,Color("63432a"),"trunk")
-	for i in 23:
-		var t := float(i)/22
-		var length := scale * (3.45 - 1.6*absf(t-.42)) * rng.randf_range(.88,1.14)
-		var turn := Basis(Vector3.UP,i*2.40)*Basis(Vector3.RIGHT,.88-t*2.0+rng.randf_range(-.11,.11))
-		turn *= Basis(Vector3.BACK,rng.randf_range(-.46,.46))
-		var tint := Color("b4854d") if i<4 else Color("afcf8b").lerp(Color("fcffe1"),t)
-		_add("frond","palm",prev,Vector3.ONE*length,tint,turn,0)
-	for i in 9:
-		var d := Basis(Vector3.UP, i*2.4).z*.44*scale
-		rod(prev+d*.5,prev+d*1.54-Vector3.UP*.69,.113,Color("896334"),"timber",82)
+	Botany.palm(self,p,height,scale)
 
 func shrub(p: Vector3, size: float, tint := Color("adc689")) -> void:
-	for i in 4:
-		var turn := Basis(Vector3.UP, i*1.63)*Basis(Vector3.RIGHT,.44)
-		_add("face", "shrub", p + turn.y*size*.46, Vector3(size*1.22,size,1), tint, turn, 112)
+	Botany.shrub(self,p,size,tint)
 
 func _triangle(a: Vector3, b: Vector3, c: Vector3) -> ArrayMesh:
 	var tool := SurfaceTool.new()
