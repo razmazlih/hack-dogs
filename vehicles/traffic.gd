@@ -1,0 +1,177 @@
+extends Node3D
+## Fleet facade. Controllers and remote commands share the same physical bodies.
+const Courier = preload("res://characters/actor.gd")
+const Motorcar = preload("res://vehicles/motorcar.gd")
+const PortDrone = preload("res://vehicles/port_drone.gd")
+const RoadLoop = preload("res://vehicles/road_loop.gd")
+const Pursuit = preload("res://vehicles/pursuit.gd")
+
+const PALETTE := ["e44a20", "e7e9e3", "1e536e", "c6ced3", "53615a", "232f40",
+		"9b2237", "dbc5a6", "e8b02f", "c9dae1", "f1efef", "156475"]
+const MODELS := ["hatch", "suv", "taxi", "coupe", "hatch", "suv", "suv"]
+const DISPLAY_NAMES := {"taxi": "מונית", "coupe": "קופה ספורטיבית", "hatch": "רכב עירוני", "suv": "רכב פנאי"}
+
+var devices: Array[Dictionary] = []
+var _cars: Dictionary[String, Motorcar] = {}
+var _drones: Dictionary[String, PortDrone] = {}
+var _reservations: Dictionary[Vector2i, Motorcar] = {}
+var _signals: Dictionary[Vector2i, int] = {}
+var _pursuit := Pursuit.new()
+var _night := false
+var _time := 0.0
+var _occupied := ""
+var _hero: Courier
+
+
+func build() -> void:
+	if not devices.is_empty():
+		return
+	_park("coupe", 0, -72.0, 23.0, PI)
+	_park("hatch", 1, -72.0, -39.0, PI)
+	_park("suv", 4, 4.03, -22.0, 0.0)
+	_park("hatch", 6, -28.0, 70.03, -PI * 0.5)
+	_park("coupe", 2, 72.03, 108.0, 0.0)
+	_park("suv", 3, 98.0, -70.03, PI * 0.5)
+	_drone(Vector3(-84.8, 5.5, 16.0), Color("f6a019"))
+	_drone(Vector3(-66, 6.3, -51), Color("d3ece9"))
+	_drone(Vector3(14, 7.1, 64), Color("e95325"))
+	_drone(Vector3(81, 7.5, -64), Color("d4dadd"))
+	_drone(Vector3(135, 9.0, 94), Color("d3fc48"))
+	# Overlapping loops serve different neighbourhoods and share junctions.
+	_line(RoadLoop.new(-68, -132, 136, 132, true), 5, 0.12)
+	_line(RoadLoop.new(-68, -66, 68, 66, false), 5, 0.43)
+	_line(RoadLoop.new(-68, 0, 0, 132, true), 3, 0.78)
+	_line(RoadLoop.new(0, -132, 136, 0, false), 4, 0.35)
+	_line(RoadLoop.new(68, 0, 136, 132, true), 3, 0.53)
+
+
+func _zone(p: Vector3) -> String:
+	if p.x < -74.0:
+		return "שוק המפרץ" if absf(p.z) < 67.0 else "טיילת הדקלים"
+	if p.z < -60.0:
+		return "המרינה"
+	if p.z > 60.0:
+		return "רובע המלאכה"
+	return "מרכז העסקים" if p.x > 65.0 else "לב העיר"
+
+
+func _register_car(model: String, paint: int, route: RoadLoop, metres: float, origin: Vector3, yaw: float) -> void:
+	var serial := _cars.size()
+	var id := "car_%02d" % serial
+	var car := Motorcar.new()
+	car.name = id
+	add_child(car)
+	car.position = origin
+	car.rotation.y = yaw
+	car.setup(model, Color(PALETTE[paint]), serial + 12, route, metres)
+	_cars[id] = car
+	devices.append({"id": id, "kind": "car", "node": car, "name": DISPLAY_NAMES[model],
+		"zone": _zone(car.position), "offset": 0.88 if model == "coupe" else 1.04})
+
+
+func _park(model: String, paint: int, x: float, z: float, yaw: float) -> void:
+	_register_car(model, paint, null, 0.0, Vector3(x, 0, z), yaw)
+
+
+func _line(route: RoadLoop, count: int, phase: float) -> void:
+	for n in count:
+		var metres := route.length * (n + phase) / count
+		for _attempt in 18:
+			var point := route.sample(metres)
+			var free := true
+			for other: Motorcar in _cars.values():
+				if other.position.distance_squared_to(point) < 47.0:
+					free = false
+					break
+			if free:
+				break
+			metres = fposmod(metres + 9.0, route.length)
+		var index := _cars.size()
+		_register_car(MODELS[index % MODELS.size()], (index * 5 + 4) % PALETTE.size(),
+			route, metres, Vector3.ZERO, 0.0)
+
+
+func _drone(origin: Vector3, paint: Color) -> void:
+	var index := _drones.size()
+	var id := "drone_%02d" % index
+	var drone := PortDrone.new()
+	drone.name = id
+	add_child(drone)
+	drone.setup(origin, paint, index)
+	_drones[id] = drone
+	devices.append({"id": id, "kind": "drone", "node": drone, "name": "רחפן נמל",
+		"zone": _zone(origin), "offset": 0.0})
+
+
+func tick(delta: float, target: Vector3, controlled: String, move: Vector2, vertical: float, boost: bool) -> void:
+	if delta <= 0.0:
+		return
+	_time += delta
+	_reservations.clear()
+	for id in _cars:
+		_cars[id].request_entry(_signals, _reservations, _night, id == controlled)
+	for id in _cars:
+		var car := _cars[id]
+		var piloted := id == controlled
+		var near := piloted or target.distance_squared_to(car.global_position) < 32.0 * 32.0
+		car.advance(delta, _time, _reservations, near, _night, piloted, move, boost)
+	for id in _drones:
+		_drones[id].advance(delta, _time, target, id == controlled, move, vertical, boost, _night)
+	_pursuit.tick(delta, _time, target, _night)
+
+
+func apply_device(id: String, mode: int) -> void:
+	var action := clampi(mode, 0, 3)
+	if _cars.has(id):
+		_cars[id].mode = action
+	if _drones.has(id):
+		_drones[id].issue_command(action)
+
+
+func set_signal(crossing: Vector3, mode: int) -> void:
+	_signals[Vector2i(roundi(crossing.x), roundi(crossing.z))] = mode
+
+
+func set_chase(on: bool, pos: Vector3) -> void:
+	_pursuit.stop()
+	if on:
+		_pursuit.start(self, pos)
+
+
+func is_chasing() -> bool:
+	return _pursuit.cruiser != null
+
+
+func closest_pursuer(pos: Vector3) -> float:
+	return _pursuit.nearest(pos)
+
+
+func set_blackout(on: bool) -> void:
+	_night = on
+
+
+func speed_of(id: String) -> float:
+	if _cars.has(id):
+		return absf(_cars[id].speed)
+	if _drones.has(id):
+		return _drones[id].velocity.length()
+	return 0.0
+
+
+func set_occupied(id: String) -> void:
+	if _occupied == id:
+		return
+	if _cars.has(_occupied):
+		_cars[_occupied].set_seated(false)
+		_hero.hide()
+		_hero.reparent(self, false)
+	_occupied = id
+	if _cars.has(id):
+		# A single rig is shared across all cabins. The seated pose is static.
+		if not _hero:
+			_hero = Courier.new()
+			add_child(_hero)
+			_hero.setup(-1)
+			_hero.animate(0.0, 0.0, "drive", false)
+		_cars[id].set_seated(true)
+		_cars[id].art.seat_hero(_hero)

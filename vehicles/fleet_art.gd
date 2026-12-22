@@ -1,0 +1,303 @@
+extends RefCounted
+## Shared body shells, running gear, paint finishes and lights.
+## Color swatches in the source meshes are sRGB. Vehicle models face -Z.
+
+const MODELS := {
+	"coupe": [
+		preload("res://art/vehicles/coupe.res"),
+		preload("res://art/vehicles/coupe_interior.res"),
+		preload("res://art/vehicles/coupe_driver.res"),
+		Vector4(0.817, 0.326, -1.4, 1.34),
+		Vector4(0.439, -2.379, 0.616, 2.355)
+	],
+	"hatch": [
+		preload("res://art/vehicles/hatch.res"),
+		preload("res://art/vehicles/hatch_interior.res"),
+		preload("res://art/vehicles/hatch_driver.res"),
+		Vector4(0.742, 0.32, -1.235, 1.233),
+		Vector4(0.466, -2.058, 0.671, 2.017)
+	],
+	"suv": [
+		preload("res://art/vehicles/suv.res"),
+		preload("res://art/vehicles/suv_interior.res"),
+		preload("res://art/vehicles/suv_driver.res"),
+		Vector4(0.805, 0.365, -1.435, 1.40),
+		Vector4(0.58, -2.42, 0.778, 2.342)
+	],
+	"patrol": [
+		preload("res://art/vehicles/patrol.res"),
+		preload("res://art/vehicles/patrol_interior.res"),
+		preload("res://art/vehicles/patrol_driver.res"),
+		Vector4(0.805, 0.365, -1.435, 1.40),
+		Vector4(0.58, -2.42, 0.778, 2.342)
+	]
+}
+const ALLOY: ArrayMesh = preload("res://art/vehicles/alloy.res")
+const TAXI_SIGN: ArrayMesh = preload("res://art/vehicles/taxi_sign.res")
+# Driver root and uniform scale. Authored against the courier's seated pose.
+const SEATS := {
+	"coupe": Vector4(-0.392, 0.152, 0.002, 0.799),
+	"hatch": Vector4(-0.392, 0.179, 0.028, 0.861),
+	"suv": Vector4(-0.392, 0.226, 0.073, 0.948),
+	"patrol": Vector4(-0.392, 0.226, 0.073, 0.948)
+}
+const QUAD: ArrayMesh = preload("res://art/vehicles/quadcopter.res")
+const ROTOR: ArrayMesh = preload("res://art/vehicles/rotor.res")
+const TOURING: ArrayMesh = preload("res://art/vehicles/touring.res")
+
+var seat := Vector4.ZERO
+var shell: MeshInstance3D
+var driver: MeshInstance3D
+var wheels: Array[MeshInstance3D] = []
+var headlamp: SpotLight3D
+var beacon: OmniLight3D
+var radius: float
+var _wheel_angle := 0.0
+var _slots: Dictionary[String, int] = {}
+var _state: Dictionary[String, bool] = {}
+static var _materials: Dictionary[String, StandardMaterial3D] = {}
+static var _contact: StandardMaterial3D
+
+static func _finish(slot: String, pigment := Color.WHITE, active := false) -> StandardMaterial3D:
+	var key := slot + pigment.to_html() + str(active)
+	if _materials.has(key):
+		return _materials[key]
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.albedo_color = pigment
+	mat.roughness = 0.63
+	var intensity := 0.0
+	match slot:
+		"body":
+			mat.metallic = 0.34
+			mat.roughness = 0.25
+			mat.clearcoat_enabled = true
+			mat.clearcoat = 0.52
+			mat.clearcoat_roughness = 0.12
+		"metal":
+			mat.metallic = 0.74
+			mat.roughness = 0.24
+		"glass":
+			mat.albedo_color = Color(0.12, 0.19, 0.25, 0.55)
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.roughness = 0.13
+			mat.metallic = 0.27
+			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		"beam":
+			mat.albedo_color = Color("d3edff")
+			intensity = 3.5 if active else 0.46
+		"tail":
+			mat.albedo_color = Color("ff1636")
+			intensity = 4.1 if active else 0.35
+		"reverse":
+			mat.albedo_color = Color("f0ffff")
+			intensity = 2.7 if active else 0.0
+		"indicator_l", "indicator_r":
+			mat.albedo_color = Color("ff9208") if active else Color("924b0e")
+			intensity = 3.5 if active else 0.0
+		"blue", "red":
+			mat.albedo_color = Color("005dff") if slot == "blue" else Color("ff0813")
+			intensity = 3.5 if active else 0.06
+		"lamp":
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if intensity > 0.0:
+		mat.emission_enabled = true
+		mat.emission = mat.albedo_color
+		mat.emission_energy_multiplier = intensity
+	_materials[key] = mat
+	return mat
+
+
+static func _part(parent: Node3D, mesh: ArrayMesh, paint := Color.WHITE, cutoff := 135.0) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.visibility_range_end = cutoff
+	for n in mesh.get_surface_count():
+		var slot := mesh.surface_get_name(n)
+		part.set_surface_override_material(n, _finish(slot, paint if slot == "body" else Color.WHITE))
+	parent.add_child(part)
+	return part
+
+
+static func _shadow(parent: Node3D, size: Vector2) -> void:
+	if not _contact:
+		var ramp := Gradient.new()
+		ramp.colors = PackedColorArray([Color(0.0, 0.0, 0.0, 0.72), Color(0, 0, 0, 0.56), Color(0, 0, 0, 0)])
+		ramp.offsets = PackedFloat32Array([0.0, 0.59, 1.0])
+		var tex := GradientTexture2D.new()
+		tex.fill = GradientTexture2D.FILL_RADIAL
+		tex.fill_from = Vector2(0.5, 0.5)
+		tex.fill_to = Vector2(1.0, 0.5)
+		tex.gradient = ramp
+		_contact = StandardMaterial3D.new()
+		_contact.albedo_texture = tex
+		_contact.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_contact.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var shape := PlaneMesh.new()
+	shape.size = size
+	var shade := MeshInstance3D.new()
+	shade.mesh = shape
+	shade.material_override = _contact
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shade.position.y = 0.038
+	shade.visibility_range_end = 80.0
+	parent.add_child(shade)
+
+
+func car(parent: Node3D, model: String, paint: Color, number: int, has_driver: bool) -> void:
+	var cab := model == "taxi"
+	if cab:
+		model = "hatch"
+		paint = Color("eef0ee")
+	seat = SEATS[model]
+	var parts: Array = MODELS[model]
+	shell = _part(parent, parts[0], paint, 165.0)
+	for n in shell.mesh.get_surface_count():
+		_slots[shell.mesh.surface_get_name(n)] = n
+	_part(shell, parts[1], Color.WHITE, 42.0)
+	driver = _part(shell, parts[2], Color.WHITE, 40.0)
+	driver.visible = has_driver
+	var axles: Vector4 = parts[3]
+	var plate: Vector4 = parts[4]
+	radius = axles.y
+	for z in [axles.z, axles.w]:
+		for sign_x in [-1.0, 1.0]:
+			var wheel := _part(parent, ALLOY if model == "coupe" else TOURING)
+			wheel.scale = Vector3.ONE * (radius / 0.34)
+			wheel.position = Vector3(axles.x * sign_x, radius, z)
+			wheels.append(wheel)
+	for front in [true, false]:
+		var label := Label3D.new()
+		label.text = "P%02d-%03d" % [number % 99, (number * 137) % 1000]
+		label.font_size = 40
+		label.outline_size = 0
+		label.modulate = Color("141515")
+		label.pixel_size = 0.0025
+		label.position = Vector3(0.021, plate.z, plate.w)
+		if front:
+			label.position = Vector3(-0.021, plate.x, plate.y)
+			label.rotation.y = PI
+		label.visibility_range_end = 22.0
+		shell.add_child(label)
+	if cab:
+		_taxi()
+	_shadow(parent, Vector2(axles.x * 3.7, plate.w * 2.68))
+	headlamp = SpotLight3D.new()
+	headlamp.spot_range = 17.0
+	headlamp.spot_angle = 29.0
+	headlamp.light_color = Color("d3eaff")
+	headlamp.light_energy = 4.8
+	headlamp.position = Vector3(0, plate.x + 0.24, plate.y - 0.05)
+	headlamp.rotation.x = -0.12
+	headlamp.visible = false
+	shell.add_child(headlamp)
+	if model == "patrol":
+		for side in [-1, 1, 0]:
+			var marking := Label3D.new()
+			marking.text = "סיירת נמל"
+			marking.modulate = Color("133675")
+			marking.font_size = 54
+			marking.outline_size = 0
+			marking.pixel_size = 0.00265
+			marking.position = Vector3(0.94 * side, 0.518, -0.53)
+			marking.rotation.y = side * PI * 0.5
+			if side == 0:
+				marking.position = Vector3(0, 0.445, 2.279)
+			marking.visibility_range_end = 36.0
+			shell.add_child(marking)
+		beacon = OmniLight3D.new()
+		beacon.position = Vector3(0.0, 1.99, 0.28)
+		beacon.omni_range = 8.0
+		beacon.light_energy = 4.0
+		shell.add_child(beacon)
+	roll(0.0, 0.0, 0.0, 0.0)
+
+
+func _taxi() -> void:
+	_part(shell, TAXI_SIGN, Color.WHITE, 76.0)
+	for face in [-1, 1]:
+		var sign_text := Label3D.new()
+		sign_text.text = "מונית" if face < 0 else "TAXI"
+		sign_text.modulate = Color("17191c")
+		sign_text.font_size = 45
+		sign_text.outline_size = 0
+		sign_text.pixel_size = 0.003
+		sign_text.rotation.y = PI if face < 0 else 0.0
+		sign_text.position = Vector3(0, 1.584, 0.317 + face * 0.084)
+		sign_text.visibility_range_end = 28.0
+		shell.add_child(sign_text)
+
+
+func seat_hero(hero: Node3D) -> void:
+	hero.reparent(shell, false)
+	hero.position = Vector3(seat.x, seat.y, seat.z)
+	hero.scale = Vector3.ONE * seat.w
+	hero.show()
+
+
+func _switch(slot: String, on: bool) -> void:
+	if _state.get(slot, false) != on:
+		_state[slot] = on
+		shell.set_surface_override_material(_slots[slot], _finish(slot, Color.WHITE, on))
+
+
+func lights(time: float, brakes: bool, reverse: bool, hazards: bool, night: bool, near: bool,
+		turn := 0) -> void:
+	var flash := fmod(time, 0.77) < 0.39
+	_switch("indicator_l", flash and (hazards or turn < 0))
+	_switch("indicator_r", flash and (hazards or turn > 0))
+	_switch("tail", brakes)
+	_switch("beam", night)
+	_switch("reverse", reverse)
+	headlamp.visible = night and near
+	if beacon:
+		var red := fmod(time, 0.57) < 0.285
+		var pulse := fmod(time, 0.1425) < 0.091
+		beacon.visible = pulse and near
+		beacon.light_color = Color("ff1220") if red else Color("114dff")
+		_switch("red", red and pulse)
+		_switch("blue", not red and pulse)
+
+
+func roll(distance: float, steer: float, lean: float, pitch: float) -> void:
+	_wheel_angle = fmod(_wheel_angle - distance / radius, TAU)
+	for n in wheels.size():
+		var left := n % 2 == 0
+		wheels[n].rotation = Vector3(-_wheel_angle if left else _wheel_angle,
+			(PI if left else 0.0) + (steer if n < 2 else 0.0), 0.0)
+	shell.rotation = Vector3(pitch, 0.0, lean)
+
+
+func drone(parent: Node3D, paint: Color, police: bool) -> void:
+	shell = _part(parent, QUAD, paint, 126.0)
+	for n in QUAD.get_surface_count():
+		_slots[QUAD.surface_get_name(n)] = n
+	for x in [-0.352, 0.352]:
+		for z in [-0.337, 0.337]:
+			var blade := _part(shell, ROTOR, Color.WHITE, 35.0)
+			blade.position = Vector3(x, 0.11, z)
+			wheels.append(blade)
+	headlamp = SpotLight3D.new()
+	headlamp.spot_range = 24.0 if police else 16.0
+	headlamp.spot_angle = 15.0 if police else 24.0
+	headlamp.position = Vector3(0.0, -0.157, -0.272)
+	headlamp.light_color = Color("c8dcff")
+	headlamp.light_energy = 17.0 if police else 6.0
+	headlamp.rotation.x = -0.38
+	headlamp.visible = false
+	parent.add_child(headlamp)
+
+
+func fly(delta: float, time: float, local: Vector3, police: bool, landed: bool, light: bool) -> void:
+	var blend := 1.0 - exp(-5.0 * delta)
+	var pitch := clampf(local.z * 0.018, -0.29, 0.29)
+	var bank := clampf(-local.x * 0.024, -0.24, 0.24)
+	shell.rotation.x = lerpf(shell.rotation.x, pitch, blend)
+	shell.rotation.z = lerpf(shell.rotation.z, bank, blend)
+	if not landed:
+		for n in wheels.size():
+			wheels[n].rotate_y(delta * (99.0 if n == 0 or n == 3 else -99.0))
+	_switch("blue", not landed and fmod(time, 0.6) < 0.3)
+	_switch("red", not landed and fmod(time, 0.6) >= 0.3)
+	headlamp.visible = (police or light) and not landed
