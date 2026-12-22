@@ -1,5 +1,6 @@
 extends RefCounted
 ## Small-scale roadside services are kept clear of the seven-metre pedestrian offsets.
+const Planters = preload("res://world/planters.gd")
 const Geometry = preload("res://world/geometry.gd")
 const STEEL := Color("566062")
 const BASALT := Color("303638")
@@ -41,7 +42,7 @@ func build(builder: Geometry) -> void:
 			# Dry leaves collect along the edges of the open walkway.
 			var q := p + Vector3(g.rng.randf_range(-.53,.53),.015,g.rng.randf_range(-1.24,1.24))
 			var b := Basis(Vector3.UP,g.rng.randf_range(-PI,PI))
-			g.box(q,Vector3(.034,.009,.127),g.pick([Color("936b39"),Color("ad8355"),Color("795732")]),"plain",b,49)
+			Planters.fallen(g,q,b,g.pick([.581,.729,.845]))
 
 func _hydrant(p: Vector3) -> void:
 	g.push(p)

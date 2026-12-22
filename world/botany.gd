@@ -154,7 +154,7 @@ static func _trunk() -> ArrayMesh:
 			var r := size*(1.+.027*cos(6.*a+i*.614)+.046*sin(a*4.+t*9.11))
 			var y := t+.0032*sin(a*2.0+i*.753)*sin(t*PI)
 			var point := Vector3(r*cos(a)+sin(t*PI)*.194,y,r*sin(a)+sin(t*TAU)*.115)
-			st.set_uv(Vector2(j*PI/FACES,1.-t))
+			st.set_uv(Vector2(float(j)/FACES,1.-t))
 			st.add_vertex(point)
 			if j<FACES and i>0: _quad(st,(i-1)*(FACES+1)+j,FACES+1)
 	st.generate_normals()

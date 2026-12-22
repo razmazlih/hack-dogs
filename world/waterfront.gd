@@ -1,13 +1,25 @@
 extends RefCounted
 
 const Geometry = preload("res://world/geometry.gd")
+const Planters = preload("res://world/planters.gd")
+const Market = preload("res://world/market.gd")
+const Awning = preload("res://world/awning.gd")
+const Produce = preload("res://world/produce.gd")
 const Devices = preload("res://world/devices.gd")
 var g: Geometry
 var d: Devices
+var food: Produce
+var cloth: Awning
+var shop: Market
+var plants: Planters
 
 func build(builder: Geometry, devices: Devices) -> void:
 	g = builder
 	d = devices
+	food = Produce.new(g)
+	cloth = Awning.new(g)
+	shop = Market.new(g)
+	plants = Planters.new(g)
 	_prom()
 	_market()
 	_beach()
@@ -58,9 +70,7 @@ func _prom() -> void:
 
 func _planter(p: Vector3) -> void:
 	g.push(p)
-	g.round_post(Vector3(0,.192,0),1.71,.394,Color("bda887"),"stone")
-	g.round_post(Vector3(0,.399,0),1.82,.108,Color("e6d3b0"),"stone")
-	g.round_post(Vector3(0,.455,0),1.51,.015,Color("584332"),"cement")
+	plants.planter()
 	g.collider(Vector3(0,.235,0),Vector3(1.45,.47,1.45))
 	for j in 6:
 		var offset := Vector3(sin(j*1.05),0,cos(j*1.05))*.50
@@ -162,7 +172,7 @@ func _garland(start: Vector3, end: Vector3, sag: float, flags: bool) -> void:
 		var p := start.lerp(end,t)-Vector3.UP*sin(PI*t)*sag
 		g.rod(last,p,.021,METAL,"plain",96)
 		if flags:
-			g._add("flag","plain",p,Vector3(.36,.46,.4),g.pick([CREAM,RED,TEAL,GOLD,Color("4699aa")]),Basis(Vector3.UP,-.44),92)
+			cloth.pennant(p,p-last,g.pick([CREAM,RED,TEAL,GOLD,Color("4699aa")]))
 		else:
 			g.round_post(p-Vector3.UP*.078,.059,.164,METAL,"plain",Basis.IDENTITY,82)
 			g.ball(p-Vector3.UP*.18,Vector3(.131,.164,.131),CREAM,"glow",92)
@@ -182,16 +192,7 @@ func _stall(z: float, east: bool, tile: int, tint: Color) -> void:
 		g.face(Vector3(2.62*side,2.68,-.01),2.84,.71,tile,"sign",Basis(Vector3.UP,side*PI/2))
 	g.solid(Vector3(0,3.09,-.48),Vector3(5.61,.18,3.74),tint,"timber")
 	g.box(Vector3(0,3.19,-.47),Vector3(5.76,.058,3.81),METAL,"alloy")
-	# Fabric awning with projecting ribs and striped valance.
-	for j in 16:
-		var x := (j-7.5)*.35
-		var band := CREAM if j%2==0 else tint
-		if tile in [2,4,6,9]: band = tint.lightened(.05) if j%2==0 else tint
-		g.box(Vector3(x,2.955,2.084),Vector3(.35,.072,2.16),band,"plaster",Basis(Vector3.RIGHT,.236))
-		g.box(Vector3(x,2.581,3.109),Vector3(.349,.235,.056),band,"plaster")
-		if tile in [1,5,7,11,27,28]:
-			g.ball(Vector3(x,2.47,3.108),Vector3(.35,.207,.065),band,"plain",70)
-		else: g.box(Vector3(x,2.47,3.108),Vector3(.35,.056,.065),CREAM,"plain",Basis.IDENTITY,71)
+	cloth.canopy(tile,tint)
 	if tile in [2,3,9]:
 		for side in [-1,1]:
 			g.box(Vector3(side*1.44,3.83,-.31),Vector3(3.14,.149,4.25),tint,"timber",Basis(Vector3.BACK,-.376*side))
@@ -226,24 +227,22 @@ func _stall(z: float, east: bool, tile: int, tint: Color) -> void:
 			var h := g.rng.randf_range(.19,.38)
 			if tile in [2,9,8,57] and y>1.46: continue
 			var x := i*.34-2.04
-			g.round_post(Vector3(x,y+.041+h/2,-.62),.243,h,c,"glass",Basis.IDENTITY,62)
-			g.round_post(Vector3(x,y+.041+h,-.62),.18,.055,GOLD,"alloy",Basis.IDENTITY,56)
+			shop.stock(x,y,h,c,i,tile)
+	shop.dress(tile,tint)
+	plants.basket(tile)
 	var fruit := tile in [1,5,6,7,28]
 	if tile in [8,57]:
 		_surf()
 	elif tile == 2:
-		_bakery()
+		food.bakery()
 	elif tile == 9:
 		_records()
 	elif fruit:
 		for i in 5:
 			var x := (i-2)*.939
-			_crate(Vector3(x,1.01,1.08),i)
-			if i%2==0: _crate(Vector3(x,0,2.03),4-i)
-			if i%2: g.face(Vector3(x,.762,1.566),.863,.217,48+i%4,"sign",Basis.IDENTITY,65)
-			if tile==1 and i in [0,4]:
-				for j in 3:
-					g.ball(Vector3(x,1.45+.16*j,1.05),Vector3(.23,.184,.24),ORANGE,"plain",55)
+			food.crate(Vector3(x,1.01,1.08),i)
+			if i%2==0: food.crate(Vector3(x,0,2.03),4-i)
+			if i%2: g.face(Vector3(x,.623,1.566),.863,.217,48+i%4,"sign",Basis.IDENTITY,65)
 	else:
 		g.box(Vector3(0,1.051,.96),Vector3(3.36,.08,.81),METAL,"alloy")
 		for i in 3:
@@ -268,26 +267,9 @@ func _stall(z: float, east: bool, tile: int, tint: Color) -> void:
 	d.add_light(Vector3(0,2.09,1.39),.82,3.84)
 	g.pop()
 
-func _crate(p: Vector3, index: int) -> void:
-	g.push(p)
-	var color: Color = [ORANGE,Color("a72e20"),Color("ebbe33"),Color("69912e"),Color("9fcb49")][index]
-	g.box(Vector3(0,.13,0),Vector3(.89,.255,.72),WOOD,"timber",Basis.IDENTITY,77)
-	g.box(Vector3(0,.24,0),Vector3(.824,.051,.644),DARK_WOOD,"timber",Basis.IDENTITY,72)
-	for x in [-.405,.405]:
-		g.box(Vector3(x,.162,.361),Vector3(.063,.311,.056),Color("d7a476"),"timber",Basis.IDENTITY,58)
-	for i in 5:
-		for j in 4:
-			var point := Vector3((i-2)*.16,.298+g.rng.randf_range(-.019,.034),(j-1.5)*.157)
-			g.ball(point,Vector3.ONE*g.rng.randf_range(.148,.176),color.darkened(g.rng.randf_range(.03,.21)),"plain",54)
-	if p.y<.1:
-		g.collider(Vector3(0,.22,0),Vector3(.88,.44,.718))
-		g.shade(Vector3.ZERO,1.49,1.28,.52)
-	g.pop()
-
 func _pot(p: Vector3, size: float) -> void:
 	g.push(p)
-	g.round_post(Vector3.UP*.21*size,.48*size,.42*size,Color("b0603b"),"cement")
-	g.round_post(Vector3.UP*.41*size,.53*size,.11*size,Color("d08352"),"cement")
+	plants.pot(size)
 	g.shrub(Vector3.UP*.39*size,size*.85,Color("d7f1b6"))
 	g.pop()
 
@@ -415,22 +397,6 @@ func _stairs() -> void:
 	g.solid(end+Vector3(0,-.107,-.819),Vector3(1.89,.218,1.718),Color("cdbfa2"),"cement")
 	g.solid(end+Vector3(0,.355,-1.649),Vector3(1.89,.71,.107),TEAL,"alloy")
 
-func _bakery() -> void:
-	for i in range(-2,3):
-		var x := i*.93
-		g.box(Vector3(x,1.05,1.02),Vector3(.89,.082,.74),DARK_WOOD,"timber")
-		for row in range(-1,2):
-			var bread := Vector3(x+row*.239,1.17,1.06)
-			g.ball(bread,Vector3(.21,.162,.623),Color("cd752e") if i%2 else Color("e9a54f"),"plain",66)
-			for slit in range(-1,2):
-				g.ball(bread+Vector3(0,.077,slit*.135),Vector3(.124,.024,.04),Color("f6de9e"),"plain",46)
-	for side in [-1,1]:
-		g.round_post(Vector3(side*1.74,.43,2.09),.67,.86,DARK_WOOD,"timber")
-		for j in 7:
-			var offset := Vector3(sin(2.39*j),0,cos(2.39*j))*.16
-			g.rod(Vector3(side*1.74,.62,2.09)+offset,Vector3(side*1.74,1.46-.06*(j%3),2.09)+offset*2.25,.141,Color("db8b38"),"timber",63)
-		g.collider(Vector3(side*1.74,.55,2.09),Vector3(.64,1.1,.61))
-
 func _records() -> void:
 	for i in range(-3,4):
 		var x := .61*i
@@ -446,9 +412,7 @@ func _menu(p: Vector3, tile: int) -> void:
 		g.box(Vector3(.387*j,.55,0),Vector3(.074,1.19,.061),WOOD,"timber",Basis(Vector3.RIGHT,-.19),67)
 		g.box(Vector3(.387*j,.55,-.23),Vector3(.074,1.19,.061),DARK_WOOD,"timber",Basis(Vector3.RIGHT,.19),67)
 	g.box(Vector3(0,.61,.061),Vector3(.81,.97,.057),METAL,"plain",Basis(Vector3.RIGHT,-.19),73)
-	g.face(Vector3(0,.91,.064),.76,.19,48 if tile==1 else 50,"sign",Basis(Vector3.RIGHT,-.19),69)
-	for j in range(4):
-		g.box(Vector3(-.03,.711-j*.117,.096+j*.023),Vector3(.31+j*.056,.023,.031),CREAM,"plain",Basis.IDENTITY,61)
+	shop.menu(tile)
 	g.collider(Vector3(0,.52,0),Vector3(.82,1.04,.31))
 	g.shade(Vector3.ZERO,1.32,.84,.57)
 	g.pop()
@@ -469,7 +433,7 @@ func _table(p: Vector3, yaw: float) -> void:
 		g.box(Vector3(0,.819,.253),Vector3(.55,.224,.064),TEAL,"timber",Basis(Vector3.RIGHT,.22))
 		g.collider(Vector3.UP*.43,Vector3(.52,.86,.54))
 		g.pop()
-	g.round_post(Vector3(.22,.888,.106),.138,.175,CREAM,"plain",Basis.IDENTITY,62)
+	shop.cafe_table()
 	g.pop()
 
 func _lifeguard(z: int) -> void:
