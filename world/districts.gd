@@ -1,6 +1,7 @@
 extends RefCounted
 ## Mixed-use blocks with recessed storefronts, apartment balconies, service yards,
 ## workshops, roof boilers, exterior lifts and an unplayable distant skyline.
+const Workshops = preload("res://world/workshops.gd")
 const Facades = preload("res://world/facades.gd")
 const Geometry = preload("res://world/geometry.gd")
 const Devices = preload("res://world/devices.gd")
@@ -279,16 +280,13 @@ func _garage(w: float, depth: float, wall: Color, height: float) -> void:
 		g.face(Vector3(side*(w*.25+1.4),1.91,front+.015),3.46,1.68,11,"window")
 		g.solid(Vector3(side*w*.31,.47,-front*.39),Vector3(1.84,.94,4.77),IRON,"alloy")
 		g.box(Vector3(side*w*.31,1.02,-front*.39),Vector3(1.97,.14,4.94),WOOD,"timber")
-		for j in 5:
-			g.round_post(Vector3(side*w*.31,1.38,-front*.39+(j-2)*.71),.46,.58,RUST)
-		g.box(Vector3(side*3.3,3.71,0),Vector3(.29,.12,4.24),CREAM,"glow")
-		d.add_light(Vector3(side*3.33,3.22,0),1.93,7.1)
 	g.solid(Vector3(0,3.67,front-.12),Vector3(5.61,.38,.24),wall,"stone")
 	if height<5: g.solid(Vector3(0,3.91,0),Vector3(w,.18,depth),SAND,"cement")
-	g.face(Vector3(0,2,-front+.27),4.44,1.11,63)
 	d.shutter(Vector3(0,0,front),5.6,3.49)
 	g.box(Vector3(0,4.32,front+.039),Vector3(6.17,1.36,.23),IRON,"alloy")
-	g.face(Vector3(0,4.32,front+.166),6.06,1.32,g.rng.randi_range(12,15),"lit_sign")
+	var trade := g.rng.randi_range(12,15)
+	g.face(Vector3(0,4.32,front+.166),6.06,1.32,trade,"lit_sign")
+	Workshops.new().dress(g,d,w,depth,trade)
 	if height<5:
 		g.push(Vector3(0,0,-front-1.55),PI)
 		d.lift(Vector3.ZERO,height)
