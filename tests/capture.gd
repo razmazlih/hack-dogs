@@ -47,6 +47,9 @@ func run() -> void:
                 game.scanner.watch("person_00")
                 game.refresh_aim()
             "profile": game.profile("person_00")
+            "thread","answer":
+                if key=="answer": game.grid.reply("person_00",1)
+                game.phone.open("thread","person_00")
             "home","powers","pause","help","settings","mapping","cases": game.phone.open(key)
             "map": game.phone.open("categories")
             "case":
@@ -70,6 +73,30 @@ func run() -> void:
                 game.camera.yaw=-1.44
                 game.camera.pitch=-.12
                 game.player.actor.rotation.y=game.camera.yaw
+            "port":
+                game.release_control()
+                game.player.stand(Vector3(-105.9,.03,-21.1))
+                game.camera.yaw=.899
+                game.camera.pitch=-.065
+                game.player.actor.rotation.y = game.camera.yaw
+            "rocks":
+                game.release_control()
+                game.player.stand(Vector3(-109,.04,95.3))
+                game.camera.yaw=2.1
+                game.camera.pitch=-.07
+                game.player.actor.rotation.y = game.camera.yaw
+            "flock":
+                game.release_control()
+                game.player.stand(Vector3(-90.3,.03,14.53))
+                game.camera.yaw=.05
+                game.camera.pitch=-.26
+                game.player.actor.rotation.y = game.camera.yaw
+            "cat":
+                game.release_control()
+                game.player.stand(Vector3(-86.21,.03,18.26))
+                game.camera.yaw=-.18
+                game.camera.pitch=-.37
+                game.player.actor.rotation.y = game.camera.yaw
             "sea":
                 game.release_control()
                 game.player.stand(Vector3(-102,.03,22.3))

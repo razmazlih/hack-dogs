@@ -22,6 +22,7 @@ var coast := Coast.new()
 var weather := preload("res://world/weather.gd").new()
 var fleet := Fleet.new()
 var crowd := People.new()
+var street_life := preload("res://world/street_life.gd").new()
 var grid := Grid.new()
 var archive := Archive.new()
 var scanner := Scanner.new(grid)
@@ -79,6 +80,9 @@ func _ready() -> void:
     weather.build()
     add_child(fleet)
     fleet.build()
+    add_child(street_life)
+    street_life.build()
+    street_life.watch_cars(fleet.devices)
     add_child(crowd)
     crowd.build(Actor)
     add_child(player)
@@ -461,6 +465,7 @@ func _physics_process(dt: float) -> void:
         return
     if story_lens.active():
         crowd.tick(dt,story_lens.global_position,pilot_position())
+        street_life.tick(dt,pilot_position(),story_lens.global_position)
         return
     if commands.wheel_open:
         dt*=.18
@@ -494,6 +499,7 @@ func _physics_process(dt: float) -> void:
         pursuit_distance=fleet.closest_pursuer(pos)
     grid.tick(dt,pos)
     crowd.tick(dt,camera.global_position,pos)
+    street_life.tick(dt,pos,camera.global_position)
     if stick.length_squared()>.04: _last_move=elapsed
     if _last_move>save_stamp and elapsed-save_stamp>18.:
         mark_dirty()

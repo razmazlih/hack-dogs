@@ -24,13 +24,18 @@ PREFIX = f"{APP}.app/Contents/"
 CPU = {0x01000007: "x86_64", 0x0100000C: "arm64"}
 RESOURCES = {"Resources/icon.icns", "Resources/PrivacyInfo.xcprivacy", f"Resources/{APP}.pck"}
 NOTICES = {
-    "licenses/Godot-license.txt", "licenses/Godot-third-party.txt",
+    "licenses/Godot-license.txt", "licenses/Godot-third-party.txt", "licenses/CC0-1.0.txt",
+    "art/world/market/SOURCES.md", "art/materials/README.md", "art/people/README.md",
+    "art/skies/README.md", "art/vehicles/README.md", "art/interiors/README.md",
     "ui/fonts/Heebo-OFL.txt", "ui/fonts/Noto-copyright.txt",
     "ui/fonts/SpaceGrotesk-OFL.txt", "ui/fonts/Symbols-license.txt",
 }
 CONTENT = {
     "app/remote.tscn.remap", "app/play.gdc", "world/city.gdc", "ui/phone.gdc",
     "controls/input_rig.gdc", "gameplay/signal_grid.gdc", "characters/actor.gdc",
+    "world/weather.gdc", "world/avenues.gdc", "world/street_life.gdc", "gameplay/conversations.gdc",
+    "coast/port.gdc", "coast/yacht.gdc", "coast/dusk.gdshader", "coast/tide.gdshader",
+    "art/skies/evening_road_01_puresky_2k.hdr.import", "art/interiors/comfy_cafe_1k.hdr.import",
     "vehicles/traffic.gdc", "art/vehicles/coupe.res", "art/vehicles/quadcopter.res",
     "art/world/signs.webp.import", "art/people/courier.glb.import", "audio/mixer.gdc",
     "audio/motor.ogg.import", "audio/score.ogg.import", "ui/fonts/Heebo.ttf.import",

@@ -20,6 +20,7 @@
 - [waterfront.gd](../../world/waterfront.gd) בונה את השוק, הטיילת, החוף, המדרגות ומגדל השעון.
 - [districts.gd](../../world/districts.gd), [streets.gd](../../world/streets.gd) ו־[street_furniture.gd](../../world/street_furniture.gd) בונים את הרבעים, הכבישים וריהוט הרחוב.
 - [avenues.gd](../../world/avenues.gd) בונה את עצי הרחוב ותעלות הניקוז. [facades.gd](../../world/facades.gd) מוסיף דלתות, תריסים, מרזבים, צמחייה ותאורת חנויות. [shop_glass.gdshader](../../world/shop_glass.gdshader) מקרין פנורמות על חדרים מדומים מאחורי הזגוגיות לפי זווית המבט.
+- [street_life.gd](../../world/street_life.gd) מדמה שלושה חתולי רחוב ולהקות יונים מגיבות. מודלי החיות נבנים בקוד בתיקייה [wildlife](../../world/wildlife).
 - [devices.gd](../../world/devices.gd) מנהל את המצלמות, התאורה, השלטים, הרמקולים, הרמזורים, התריסים, המחסומים והמעליות. מזהה המכשיר נגזר מסוגו וממיקום נקודת ההפעלה. הזזה של נקודה קיימת משפיעה על הזיהוי בשמירות קודמות.
 
 ## שינויים בעיר בעקבות בחירות השחקן
