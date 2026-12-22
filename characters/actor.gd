@@ -54,6 +54,7 @@ func setup(variant: int) -> void:
     var rig: Skeleton3D = _model.get_node("Skeleton3D")
     var surface: MeshInstance3D = rig.get_node("Silhouette")
     surface.material_override = FABRIC
+    surface.layers |= 2 # Local bounce light for the cast, alongside standard world lighting.
     _motion = Motion.new(rig, variant)
     animate(0.0, 0.0, "ground", false)
 

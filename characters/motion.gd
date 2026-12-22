@@ -1,4 +1,4 @@
-## Local joint authoring for Remote's shared 26-bone rig. Distances are metres.
+## Local joint authoring for Remote's shared rig. Distances are metres.
 ## Locomotion keeps the root stationary. The game's controller moves the actor.
 extends RefCounted
 
@@ -45,6 +45,10 @@ var _turn := 0.0
 var _target_turn := 0.0
 var _device := -1
 var _mic := -1
+var _lid_l := -1
+var _lid_r := -1
+var _blink_period := 0.0
+var _blinking := false
 var _sling := -1
 var _swing := Vector3.ZERO
 var _singer := false
@@ -65,6 +69,9 @@ func _init(skeleton: Skeleton3D, variant: int) -> void:
     _device = _rig.find_bone("Device")
     _mic = _rig.find_bone("Mic")
     _sling = _rig.find_bone("Sling")
+    _lid_l = _rig.find_bone("LidL")
+    _lid_r = _rig.find_bone("LidR")
+    _blink_period = 3.82 + .72 * sin(variant * 1.14)
 
 
 func travel(local_dir: Vector2, yaw_speed: float) -> void:
@@ -121,6 +128,19 @@ func animate(delta: float, speed: float, state: String, phone: bool) -> void:
         _rig.set_bone_pose_rotation(_index[i], _rotation[i])
     if _mic >= 0:
         _rig.set_bone_pose_scale(_mic, Vector3.ONE * maxf(.001, 1.0 - smoothstep(.0, .36, _phone)))
+    # Lids pivot about the eyeball. Leave them at rest between blinks.
+    if _lid_l >= 0 and _lid_r >= 0:
+        var phase := fposmod(_clock + 1.14, _blink_period)
+        if phase < .23 or _blinking:
+            _blinking = phase < .23
+            var close := smoothstep(.0, .076, phase) * (1.0 - smoothstep(.108, .23, phase))
+            var lid := _angles(-53.0 * close)
+            _rig.set_bone_pose_rotation(_lid_l, lid)
+            _rig.set_bone_pose_rotation(_lid_r, lid)
+            # Follow the cornea's curve at full closure.
+            var curvature := Vector3.ONE + Vector3(.055, .28, .135) * close
+            _rig.set_bone_pose_scale(_lid_l, curvature)
+            _rig.set_bone_pose_scale(_lid_r, curvature)
     if _sling >= 0:
         # The webbing is secured over the right shoulder. Let the free lower
         # end trail chest rotation, with a short rebound after each footfall.
@@ -346,8 +366,8 @@ func _performance(state: String) -> void:
         "sing":
             _root.x *= 2.3
             _rotation[HEAD] = _angles(5.0 + 5.0 * phrase, -4.0 * sway, 4.0 * beat)
-            _rotation[JAW] = _angles(-2.0 - 10.0 * syllable)
-            var wrist := Vector3(.083, .262 + .011 * phrase, -.296 + .012 * beat)
+            _rotation[JAW] = _angles(-.5 - 9.0 * syllable)
+            var wrist := Vector3(.068, .252 + .010 * phrase, -.235 + .014 * beat)
             _reach(RIGHT_ARM, Quaternion.IDENTITY, wrist - _rest[RIGHT_ARM],
                     Vector3(.57, -1, .18), _angles(138))
             _rotation[RIGHT_ARM + 3] = _angles(0, 0, -39)

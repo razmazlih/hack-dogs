@@ -29,6 +29,7 @@ func _run() -> void:
         var surface := rig.get_node("Silhouette") as MeshInstance3D
         _check(surface.mesh.get_surface_count() == 1, "Split surfaces on actor %d" % variant)
         _check(surface.material_override != null, "Missing material on actor %d" % variant)
+        _check((surface.layers & 3) == 3, "Missing world or bounce light layer on actor %d" % variant)
         _check(rig.find_bone("Device") >= 0, "Missing device on actor %d" % variant)
         for joint in Actor.Motion.JOINTS:
             _check(rig.find_bone(joint) >= 0, "Actor %d lacks joint %s" % [variant, joint])
@@ -51,6 +52,9 @@ func _run() -> void:
         if variant < 0:
             _check_shoes(actor, rig, surface.skin, arrays)
             _check_travel(actor, rig)
+            _check_sling(actor, rig)
+        elif variant == 0:
+            _check_blink(actor, rig)
         actor.free()
         if _failed:
             break
@@ -127,3 +131,33 @@ func _check_travel(actor: Node3D, rig: Skeleton3D) -> void:
             if frame >= 60:
                 lean += rig.get_bone_global_pose(neck).origin.x - rig.get_bone_global_pose(hips).origin.x
         _check(lean / 60.0 * signf(turn) < -.015, "Expected lean into the turn")
+
+
+func _check_sling(actor: Node3D, rig: Skeleton3D) -> void:
+    var sling := rig.find_bone("Sling")
+    _check(sling >= 0, "Missing shoulder attachment")
+    if sling < 0:
+        return
+    var peak := 0.0
+    for frame in 90:
+        actor.travel(Vector2(0, 1), 0.)
+        actor.animate(1.0 / 60.0, 6.0 if frame < 45 else 0.0, "ground", false)
+        peak = maxf(peak, rig.get_bone_pose_rotation(sling).get_angle())
+    _check(peak > .01 and peak < .14, "Unexpected sling movement")
+    _check(rig.get_bone_pose_rotation(sling).get_angle() < .01, "Sling failed to settle")
+
+
+func _check_blink(actor: Node3D, rig: Skeleton3D) -> void:
+    var left := rig.find_bone("LidL")
+    var right := rig.find_bone("LidR")
+    _check(left >= 0 and right >= 0, "Missing singer eyelids")
+    if left < 0 or right < 0:
+        return
+    var closed := 0
+    for frame in 120:
+        actor.animate(1.0 / 30.0, 0.0, "sing", false)
+        var angle := rig.get_bone_pose_rotation(left).get_angle()
+        _check(is_equal_approx(angle, rig.get_bone_pose_rotation(right).get_angle()), "Uneven blink")
+        if angle > .77:
+            closed += 1
+    _check(closed > 0 and closed < 10, "Unexpected blink timing")

@@ -2,9 +2,9 @@
 
 `courier.glb` is the playable character. The index of each `market_NN.glb` matches the resident in [residents.gd](../../gameplay/residents.gd). Index 00 is Lia, the market singer.
 
-Each model has one skinned mesh and a named skeleton. The bind pose faces Godot's −Z with both soles at ground level. [actor.gd](../../characters/actor.gd) selects a model and [motion.gd](../../characters/motion.gd) poses it at runtime. The character controller supplies speed, action and phone use. The optional `travel(local_dir, yaw_speed)` call before `animate` supplies the direction in character space and the turn rate in radians per second. Local +X means right, +Y means forward and positive yaw turns left. The model has no root motion, collision shape or navigation logic.
+Each model has one skinned mesh and a named skeleton. The bind pose faces Godot's −Z with both soles at ground level. [actor.gd](../../characters/actor.gd) selects a model and [motion.gd](../../characters/motion.gd) poses it at runtime. The character controller supplies speed, action and phone use. The optional `travel(local_dir, yaw_speed)` call before `animate` supplies the direction in character space and the turn rate in radians per second. Local +X means right, +Y means forward and positive yaw turns left. Render layers 1 and 2 receive world lighting and local bounce light respectively. The model has no root motion, collision shape or navigation logic.
 
-[fabric.gdshader](../../characters/fabric.gdshader) reads the fabric coordinates in metres from UV, the surface finish from UV2.x and the dye with baked local occlusion from COLOR. Preserve these channels, the named bone hierarchy and the `Silhouette` mesh if editing a GLB. The R mark, phone and microphone share the character surface. The courier’s `Sling` bone pivots at the right shoulder to follow the running cycle.
+[fabric.gdshader](../../characters/fabric.gdshader) reads the fabric coordinates in metres from UV, the surface finish from UV2.x and the dye with baked local occlusion from COLOR. Preserve these channels, the named bone hierarchy and the `Silhouette` mesh if editing a GLB. The R mark, phone and microphone share the character surface. The courier’s `Sling` bone pivots at the right shoulder to follow the running cycle. The optional `LidL` and `LidR` bones follow the cornea during a blink.
 
 ## Regression check
 
@@ -14,7 +14,7 @@ After importing the project, run the following from its root.
 godot --headless --script res://characters/tests/pose_test.gd
 ```
 
-The test checks the skeleton, skin weights and pose transforms for every character. It also measures the courier’s skinned soles against the ground over idle, walking, running and sprinting cycles. It checks turn lean and measures the velocity of planted ankles while walking backward, sideways and diagonally.
+The test checks the skeleton, skin weights and pose transforms for every character. It also measures the courier’s skinned soles against the ground over idle, walking, running and sprinting cycles. It checks turn lean and measures the velocity of planted ankles while walking backward, sideways and diagonally. The final two checks cover sling motion and the singer’s blink timing.
 
 ## Surface maps
 
