@@ -29,6 +29,8 @@ var _occupied := ""
 var _hero: Courier
 var _cockpit: Cockpit
 var _in_cabin := false
+var _rear_view := preload("res://vehicles/rear_view.gd").new()
+var _mirror_enabled := true
 var _effects := RoadEffects.new()
 var _audio := StreetAudio.new()
 
@@ -269,6 +271,7 @@ func set_occupied(id: String) -> void:
 		_cars[_occupied].set_seated(false)
 		_cars[_occupied].art.interior.show()
 		_cars[_occupied].art.cabin_view(false)
+		_rear_view.stop()
 		_cockpit.hide()
 		_cockpit.reparent(self, false)
 		_hero.hide()
@@ -294,6 +297,9 @@ func _steer_driver(delta: float, car: Motorcar) -> void:
 	var angle := car._steer * 1.74
 	_hero.drive(delta, angle)
 	_cockpit.apply(angle, car.speed, delta, _in_cabin)
+	if _in_cabin and _mirror_enabled:
+		var sky_state := int(_rain) + 2*int(_night)
+		_rear_view.refresh(delta,self,car.art.shell,_cockpit._mirror,sky_state)
 
 
 func cabin_transform(id: String, look: Vector2 = Vector2.ZERO) -> Transform3D:
@@ -304,5 +310,15 @@ func cabin_transform(id: String, look: Vector2 = Vector2.ZERO) -> Transform3D:
 
 func cabin_view(on: bool) -> void:
 	_in_cabin = on
+	if not on: _rear_view.stop()
 	if _cars.has(_occupied):
 		_cars[_occupied].art.cabin_view(on)
+
+
+func set_live_mirror(enabled: bool) -> void:
+	_mirror_enabled = enabled
+	if not enabled: _rear_view.stop()
+
+
+func _exit_tree() -> void:
+	_rear_view.close()

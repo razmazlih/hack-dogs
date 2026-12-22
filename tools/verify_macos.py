@@ -37,7 +37,7 @@ CONTENT = {
     "coast/port.gdc", "coast/yacht.gdc", "coast/gulls.gdc", "world/beach_props.gdc", "coast/dusk.gdshader", "coast/tide.gdshader",
     "art/skies/evening_road_01_puresky_2k.hdr.import", "art/interiors/comfy_cafe_1k.hdr.import",
     "vehicles/traffic.gdc", "vehicles/cockpit.gdc", "art/vehicles/coupe.res", "art/vehicles/quadcopter.res",
-    "art/vehicles/steering.res", "vehicles/nav_screen.gdshader", "vehicles/wipers.gdc",
+    "art/vehicles/steering.res", "vehicles/nav_screen.gdshader", "vehicles/wipers.gdc", "vehicles/rear_view.gdc",
     *(f"art/vehicles/{car}_cabin.res" for car in ("coupe","hatch","suv")),
     "art/people/complexion.png.import", "art/people/grain.png.import",
     "art/world/signs.webp.import", "art/people/courier.glb.import", "audio/mixer.gdc",

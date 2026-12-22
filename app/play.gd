@@ -163,6 +163,7 @@ func apply_settings() -> void:
     if _quality!=int(quality):
         _quality=int(quality)
         coast.set_quality(quality)
+        fleet.set_live_mirror(quality)
         if _interactive: Engine.max_fps=30 if quality else 60
         if OS.get_name()=="macOS":
             _resolution.configure(get_window(),quality)

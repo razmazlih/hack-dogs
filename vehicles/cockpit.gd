@@ -52,6 +52,7 @@ func install(art: Art) -> void:
 	_wipers.fit(model)
 	if not _cabins.has(model):
 		_cabins[model] = Art._part(self, CABINS[model], Color.WHITE, 42.0)
+		_cabins[model].layers = preload("res://vehicles/rear_view.gd").EXCLUDE_FROM_FEED
 		for i in _cabins[model].mesh.get_surface_count():
 			if _cabins[model].mesh.surface_get_name(i) == "mirror":
 				_cabins[model].set_surface_override_material(i, _mirror)
