@@ -207,7 +207,7 @@ func finish() -> void:
 		group.multimesh = mm
 		group.material_override = materials[mat]
 		group.visibility_range_end = batch[2]
-		if mat in ["shade", "glow", "sign", "lit_sign", "window", "mural", "paint", "case"]:
+		if mat in ["shade", "glow", "sign", "lit_sign", "window", "mural", "paint", "case", "steam"]:
 			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif mat in ["palm", "shrub", "laurel", "ivy", "bracts"]:
 			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED

@@ -15,6 +15,11 @@ func _init(builder: Geometry, shop: Market) -> void:
 	g = builder
 	cafe = shop
 	g._meshes["bentwood"] = _chair_frame()
+	g._meshes["coffee"] = _cup()
+	g.materials["glaze"] = g._base(.235)
+	var steam := ShaderMaterial.new()
+	steam.shader = preload("res://world/steam.gdshader")
+	g.materials["steam"] = steam
 	var disc := CylinderMesh.new()
 	disc.height = 1.
 	disc.radial_segments = 32
@@ -35,9 +40,61 @@ func table(p: Vector3, yaw: float, covered: bool) -> void:
 		g.push(Vector3(.43*side,0,.84*side),(.48 if side==1 else PI+.3))
 		_seat()
 		g.pop()
-	cafe.cafe_table()
+	_serve(covered and absf(p.z)<16.)
 	if covered: _canopy(Color("377775") if p.z>0. else Color("bd6846"))
 	g.pop()
+
+func _serve(fresh: bool) -> void:
+	var at := Vector3(-.171,.804,-.156)
+	g._add("coffee","glaze",at,Vector3.ONE,Color.WHITE,Basis.IDENTITY,34)
+	g.rod(at+Vector3(.117,.036,.065),at+Vector3(.057,.034,-.108),.008,IVORY,"alloy",34)
+	g.ball(at+Vector3(.052,.034,-.118),Vector3(.034,.009,.057),IVORY,"alloy",34)
+	var spot := Vector3(.201,.838,.105)
+	g._add("bistro","glaze",spot-Vector3.UP*.023,Vector3(.246,.022,.246),IVORY,Basis.IDENTITY,34)
+	cafe.cookie(spot,.024)
+	var paper := Basis(Vector3.UP,.26)*Basis(Vector3.RIGHT,-PI/2)
+	cafe.print_at(Vector3(.21,.806,-.183),.213,.283,8+cafe.rng.randi_range(0,2),paper,34)
+	if fresh:
+		g._add("face","steam",at+Vector3.UP*.285,Vector3(.256,.32,1.),Color.WHITE,Basis.IDENTITY,8)
+
+# Throw the saucer and cup as a pair. Each ring stores the radius and height
+# of the clay profile. Turn the lip inwards and finish at the crema.
+static func _cup() -> ArrayMesh:
+	const SIDES := 24
+	const COFFEE := Color("412819")
+	const CREMA := Color("c98c4d")
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var profile: Array[Vector2] = [
+		Vector2(.058,.0),Vector2(.083,.003),Vector2(.144,.026),Vector2(.147,.031),
+		Vector2(.142,.034),Vector2(.075,.017),Vector2(.04,.017),
+		Vector2(.042,.022),Vector2(.041,.03),Vector2(.062,.055),Vector2(.069,.091),
+		Vector2(.068,.124),Vector2(.066,.13),Vector2(.062,.131),Vector2(.06,.128),
+		Vector2(.06,.121),Vector2(.054,.12),Vector2(.048,.12)]
+	var dyes := [IVORY,IVORY,IVORY,BRASS,IVORY,IVORY,IVORY,Market.AZURE,Market.AZURE,
+		Market.AZURE,Market.AZURE,Market.AZURE,IVORY,IVORY,IVORY,CREMA,CREMA,COFFEE]
+	for j in profile.size():
+		var tangent := profile[mini(j+1,profile.size()-1)]-profile[maxi(0,j-1)]
+		st.set_color(dyes[j])
+		for i in SIDES:
+			var radial := Vector3(cos(TAU*i/SIDES),0.,sin(TAU*i/SIDES))
+			st.set_normal((radial*tangent.y-Vector3.UP*tangent.x).normalized())
+			st.add_vertex(radial*profile[j].x+Vector3.UP*profile[j].y)
+			var a := SIDES*j+i
+			var b := SIDES*j+(i+1)%SIDES
+			if j>0:
+				for k in [a-SIDES,b-SIDES,a,a,b-SIDES,b]: st.add_index(k)
+			if j==profile.size()-1:
+				for k in [a,b,SIDES*profile.size()]: st.add_index(k)
+	st.set_normal(Vector3.UP)
+	st.add_vertex(Vector3.UP*.12)
+	st.set_color(Market.AZURE)
+	var handle: Array[Vector3] = []
+	for i in 13:
+		var a := -2.31+i*.357
+		handle.append(Vector3(.067+.036*cos(a),.077+.035*sin(a),0.))
+	_tube(st,SIDES*profile.size()+1,handle,Vector3.BACK,.008)
+	return st.commit()
 
 func _seat() -> void:
 	g._add("bentwood","alloy",Vector3.ZERO,Vector3.ONE,ENAMEL,Basis.IDENTITY,105)

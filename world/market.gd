@@ -10,7 +10,6 @@ const HONEY := Color("cc974d")
 const PINE := Color("d5b282")
 const AZURE := Color("23625d")
 const PAPER := Color("f2e3bd")
-const COFFEE := Color("41291a")
 var g: Geometry
 var rng := RandomNumberGenerator.new()
 
@@ -188,13 +187,13 @@ func _pastries() -> void:
 	for i in range(-2,3):
 		for j in range(-1,2):
 			var p := Vector3(i*.159,1.119,1.0+j*.175)
-			_cookie(p)
+			cookie(p)
 
-func _cookie(p: Vector3) -> void:
-	g.round_post(p,.151,.036,Color("b17130"),"plain",Basis.IDENTITY,44)
+func cookie(p: Vector3, thickness := .036) -> void:
+	g.round_post(p,.151,thickness,Color("b17130"),"plain",Basis.IDENTITY,34)
 	var turn := Basis(Vector3.UP,rng.randf_range(-PI,PI))*Basis(Vector3.RIGHT,-PI/2)
 	var cell := Color(rng.randi_range(0,1)/3.,rng.randi_range(0,1)/3.,0.)
-	g._add("face","print",p+Vector3.UP*.021,Vector3(.156,.156,1),cell,turn,44)
+	g._add("face","print",p+Vector3.UP*(thickness*.5+.001),Vector3(.156,.156,1),cell,turn,34)
 
 func _coffee_station() -> void:
 	for j in 3:
@@ -206,16 +205,3 @@ func _coffee_station() -> void:
 	for i in 7:
 		var turn := Basis(Vector3.BACK,rng.randf_range(-.16,.16))
 		g.box(Vector3(-.74+i*.012,1.261,1.337+i*.021),Vector3(.241,.224,.018),PAPER,"plain",turn,44)
-
-func cafe_table() -> void:
-	var at := Vector3(-.171,.812,-.156)
-	g.round_post(at,.308,.023,PAPER,"plain",Basis.IDENTITY,44)
-	g.round_post(at+Vector3.UP*.055,.135,.108,AZURE,"plain",Basis.IDENTITY,44)
-	g.round_post(at+Vector3.UP*.11,.138,.015,PAPER,"plain",Basis.IDENTITY,44)
-	g.round_post(at+Vector3.UP*.12,.116,.009,COFFEE,"plain",Basis.IDENTITY,44)
-	g._add("tyre","plain",at+Vector3(.079,.067,0),Vector3(.081,.097,.083),AZURE,Basis(Vector3.RIGHT,PI/2),44)
-	g.rod(at+Vector3(.13,.022,.06),at+Vector3(.066,.022,-.131),.017,STEEL,"alloy",44)
-	var spot := Vector3(.201,.843,.105)
-	g.round_post(spot-Vector3.UP*.024,.246,.023,PAPER,"plain",Basis.IDENTITY,44)
-	_cookie(spot)
-	print_at(Vector3(.21,.811,-.183),.213,.283,8+rng.randi_range(0,2),Basis(Vector3.UP,.26)*Basis(Vector3.RIGHT,-PI/2),44)
