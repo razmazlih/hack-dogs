@@ -52,6 +52,22 @@ CONTENT = {
     "world/footfalls.gdc", "world/footfalls.gdshader", "audio/gravel.ogg.import",
     "audio/splash.ogg.import", "audio/plank.ogg.import", "audio/motor.ogg.import", "audio/score.ogg.import", "ui/fonts/Heebo.ttf.import",
     *(f"art/people/market_{n:02d}.glb.import" for n in range(42)),
+    "ui/chart.gdc", "characters/contact.gdc", "characters/contact.gdshader", "characters/contact.tres.remap",
+    "characters/portrait.gdc", "characters/portrait.gdshaderinc", "characters/fabric.gdshader",
+    "coast/street_probes.gdc", "coast/colour_grade.gdc", "coast/sun_lens.gdc", "coast/sun_lens.gdshader",
+    "coast/swell.gdc", "coast/swell.gdshaderinc", "coast/swash.gdshaderinc", "coast/moorings.gdshaderinc",
+    *(f"art/vehicles/{site}{phase}.res" for site in ("quay", "avenue") for phase in ("", "_night", "_noon")),
+    *(f"art/materials/{sand}_{layer}_1k.jpg.import" for sand in ("coast_sand_02", "damp_beach_sand")
+      for layer in ("arm", "diff", "nor_gl")),
+    "vehicles/cabin_details.gdc", "vehicles/lamps.gdc", "vehicles/suspension.gdc",
+    "vehicles/afterglow.gdshader", "vehicles/fascia.gdshader", "vehicles/lamp_lens.gdshader",
+    "vehicles/light_guide.gdshader", "vehicles/tire_scuff.gdshader", "vehicles/tire_smoke.gdshader",
+    "vehicles/window_finish.gdshaderinc", "vehicles/windscreen.gdshader", "art/vehicles/beads.res",
+    "world/bistro.gdc", "world/bougainvillea.gdc", "world/hardware.gdc", "world/light_haze.gdc",
+    "world/skyline.gdc", "world/spices.gdc", "world/date_bark.gdshader", "world/keel.gdshader",
+    "world/light_haze.gdshader", "world/roller_door.gdshader", "world/skyline.gdshader",
+    "world/steam.gdshader", "world/strand.gdshader", "world/weather/puddles.gdshaderinc",
+    "world/shop_glass.gdshader", "world/reflection.gdshaderinc",
 }
 
 
@@ -168,10 +184,12 @@ def pack_index(payload):
     return entries
 
 
-def game_content(entries):
+def game_content(entries, version):
     project = bytes(entries.get("project.binary", b""))
     require(project.startswith(b"ECFG") and b"res://app/remote.tscn" in project,
             "Missing Remote main scene setting in project.binary")
+    require(b"application/config/version" in project and version.encode() in project,
+            "Game and application versions disagree")
     for name, data in entries.items():
         if name.endswith((".import", ".remap")):
             targets = re.findall(rb'^path(?:\.[^=\n]+)?="res://([^"]+)"', data, re.M)
@@ -215,7 +233,11 @@ def check_archive(path):
         }.items():
             require(info.get(key) == expected_value, f"Unexpected {key}")
         version = info.get("CFBundleShortVersionString")
-        require(version and info.get("CFBundleVersion"), "Missing application version")
+        require(version and version == info.get("CFBundleVersion"), "Missing or inconsistent application version")
+        source = Path(__file__).resolve().parents[1] / "project.godot"
+        if source.is_file():
+            require(f'config/version="{version}"' in source.read_text(encoding="utf-8").splitlines(),
+                    "Application version does not match project.godot")
         require("MacOSX" in info.get("CFBundleSupportedPlatforms", []), "Missing macOS platform")
         minimum = info.get("LSMinimumSystemVersionByArchitecture", {})
         require(all(minimum.get(arch) for arch in CPU.values()), "Missing deployment targets")
@@ -234,7 +256,7 @@ def check_archive(path):
         privacy = plistlib.loads(resources["Resources/PrivacyInfo.xcprivacy"])
         require(privacy.get("NSPrivacyTracking") is False, "Unexpected privacy manifest")
         print("OK  ZIP CRCs, resource hashes, icon and privacy manifest")
-        game_content(pack_index(resources[f"Resources/{APP}.pck"]))
+        game_content(pack_index(resources[f"Resources/{APP}.pck"]), version)
 
 
 def main():
