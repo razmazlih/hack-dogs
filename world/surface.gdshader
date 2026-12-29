@@ -128,6 +128,9 @@ void fragment() {
             basin += track*.104+verge*.098;
             float fill = rain*(boardwalk ? .35 : (marking ? .41 : .51));
             pool = smoothstep(.39,.68,basin+fill)*(1.-.52*dust);
+            // Water held in low spots can darken dry stone. A continuous
+            // reflective film only builds up after the pores are saturated.
+            pool *= smoothstep(.041,.449,rain);
             damp = clamp(.27*layer.b+.68*pool+track*.083,0.,1.);
             if (marking) {
                 // Worn thermoplastic paint shows the asphalt through the edges.
@@ -157,8 +160,8 @@ void fragment() {
     AO_LIGHT_AFFECT = .32;
     NORMAL_MAP = vec3(slope,1.);
     NORMAL_MAP_DEPTH = relief;
-    SPECULAR = .43 + pool*.103;
-    float damp_finish = mix(clamp(micro,.38,.97),.174,damp);
+    SPECULAR = mix(ground ? .315 : .43,.506,max(pool,rain*.64));
+    float damp_finish = mix(clamp(micro,ground ? .54 : .38,.97),.213,damp);
     ROUGHNESS = mix(mix(damp_finish,min(damp_finish,.33),rain),.091,pool);
     CLEARCOAT = max(pool*.62,rain*.294);
     CLEARCOAT_ROUGHNESS = mix(.27,.121,pool);

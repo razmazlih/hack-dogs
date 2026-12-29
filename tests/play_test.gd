@@ -259,7 +259,9 @@ func run() -> void:
         "Canvas protects against a shower only inside the canopy")
     var start_level: float = g.weather.water_level
     check(start_level>0. and start_level<1.,"Rain wets the pores before pooling")
-    g.weather.tick(6.,g.camera.position)
+    g.weather.tick(3.,g.camera.position)
+    check(g.weather.water_level>start_level and g.weather.water_level<1.,"Puddles are still filling after three seconds")
+    g.weather.tick(3.,g.camera.position)
     check(g.weather.water_level==1. and g.city.rain_surfaces.size()==6,"Water level saturates")
     for material in g.city.rain_surfaces:
         check(material.get_shader_parameter("water_level")==1.,"Opaque surface receives rain")

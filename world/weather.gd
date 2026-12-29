@@ -2,6 +2,7 @@ extends Node3D
 ## Local coastal shower. Call tick with the active eye, including during story shots.
 ## All drops and impacts share a single draw. No per-frame ray casts or particle updates.
 const SHOWER = preload("res://world/weather/shower.gdshader")
+const SOAKED := .66
 const FILL_SECONDS := 6.0
 const DRAIN_SECONDS := 32.0
 const FIELD_SIZE := 8520
@@ -26,7 +27,7 @@ func set_rain(on: bool) -> void:
 	visible = on
 	if on:
 		# Immediately wet the dry pores, then let the depressions fill.
-		_level(maxf(water_level,.66))
+		_level(maxf(water_level,SOAKED))
 
 func _level(value: float) -> void:
 	if water_level == value: return
@@ -36,7 +37,7 @@ func _level(value: float) -> void:
 
 func tick(dt: float, eye: Vector3, cabin := false) -> void:
 	if _raining:
-		_level(minf(1.,water_level+dt/FILL_SECONDS))
+		_level(minf(1.,water_level+(1.-SOAKED)*dt/FILL_SECONDS))
 	elif water_level > 0.:
 		_level(maxf(0.,water_level-dt/DRAIN_SECONDS))
 	if not _raining or DisplayServer.get_name()=="headless": return
