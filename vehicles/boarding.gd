@@ -66,6 +66,17 @@ static func clear(car: Car, include_traffic := true) -> bool:
 	return true
 
 
+func _set_shell_layers(mask: int) -> void:
+	# In 4.7 Forward+, changing the layer of an indexed mesh can leave a
+	# passing light paired with it after the light moves away. Unpair using
+	# the old mask first. Only touch this mesh, keeping all its children live.
+	var shell := _art.shell
+	var active := shell.is_visible_in_tree()
+	if active: RenderingServer.instance_set_visible(shell.get_instance(), false)
+	shell.layers = mask
+	if active: RenderingServer.instance_set_visible(shell.get_instance(), true)
+
+
 func start(car: Car, hero: Courier, dash: Cockpit, entering: bool,
 		feet: Vector3, yaw: float) -> void:
 	_art = car.art
@@ -89,7 +100,7 @@ func start(car: Car, hero: Courier, dash: Cockpit, entering: bool,
 	_layers = shell.layers
 	# Keep the light nodes, plates and seat rig parented. Only the skin
 	# and card give way to the temporarily open versions.
-	shell.layers = 0
+	_set_shell_layers(0)
 	dash._cabins[_art.model].hide()
 	_open = _art.door_part(spec[5], dash._mirror)
 	_leaf = _art.door_part(spec[6], dash._mirror)
@@ -108,7 +119,7 @@ func pose(progress: float) -> void:
 
 
 func finish() -> void:
-	_art.shell.layers = _layers
+	_set_shell_layers(_layers)
 	_dash._cabins[_art.model].show()
 	_hero.transform = _seated
 	_open.hide()

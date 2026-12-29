@@ -1,5 +1,6 @@
 extends SceneTree
 ## Run with godot --headless --fixed-fps 60 --script res://vehicles/tests/boarding_test.gd.
+## Replace --headless with --disable-render-loop to test Forward+ light pairing too.
 const Traffic = preload("res://vehicles/traffic.gd")
 var fleet := Traffic.new()
 var errors := 0
@@ -13,6 +14,14 @@ func _check(ok: bool, message: String) -> void:
 	if not ok:
 		errors += 1
 		push_error(message)
+
+
+func _move_light(lamp: OmniLight3D, point: Vector3) -> void:
+	lamp.global_position = point
+	lamp.force_update_transform()
+	# Flush the spatial index even with automatic drawing disabled. Freeing the
+	# passing light below must not report a stale pairing with the closed shell.
+	RenderingServer.instances_cull_aabb(AABB(point, Vector3.ONE), lamp.get_world_3d().scenario)
 
 
 func _run() -> void:
@@ -45,12 +54,23 @@ func _run() -> void:
 		wall.queue_free()
 		await physics_frame
 		await physics_frame
+		var shell := car.art.shell
+		var normal_layers := shell.layers
+		var lamp: OmniLight3D
+		if RenderingServer.get_rendering_device():
+			lamp = OmniLight3D.new()
+			lamp.omni_range = 4.
+			root.add_child(lamp)
 		for entering in [true,false]:
+			if lamp: _move_light(lamp, car.global_position + Vector3.UP)
 			var ok := fleet.begin_boarding(id,entering,spot,yaw)
 			_check(ok, "Begin transition in " + id)
 			if not ok:
 				continue
 			var scene := fleet._boarding
+			_check(shell.layers == 0 and shell.is_visible_in_tree() and scene._leaf.is_visible_in_tree(),
+					"Only the closed body gives way to the animated door")
+			if lamp: _move_light(lamp, car.global_position + Vector3.BACK * 15.)
 			var rig := scene._rig
 			for i in range(76):
 				var phase := i/75.0
@@ -82,7 +102,9 @@ func _run() -> void:
 					_check(fleet._hero.transform.is_equal_approx(seat),"Return to exact seat transform")
 			fleet.end_boarding()
 			fleet.end_boarding()
-			_check(not fleet._boarding and car.art.shell.layers != 0,"Release temporary mesh and pose")
+			_check(not fleet._boarding and shell.layers == normal_layers and shell.is_visible_in_tree(),
+					"Restore the original shell, visibility and light layers")
+		if lamp: lamp.free()
 		fleet.begin_boarding(id,true,spot,yaw)
 		fleet.pose_boarding(.56)
 		fleet.set_occupied("")
