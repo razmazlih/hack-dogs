@@ -66,6 +66,9 @@ func _test_chart() -> void:
     const Chart = preload("res://ui/chart.gd")
     var map := Chart.raster(g.city)
     check(map.get_size()==Vector2i(g.chart.texture.get_size()),"Shared radar and phone chart")
+    var margin := Rect2(-152.,-152.,304.,304.)
+    for id in g.grid.devices:
+        check(margin.has_point(g.handset.on_chart(g.grid.locate(id))),"Map pin escaped the frame "+id)
     for sample in [[Vector2(-142.,33.),Chart.SEA],[Vector2(-112.,33.),Chart.FORESHORE],
             [Vector2(2.,33.),Chart.ROAD],[Vector2(-46.,-86.),Chart.ROOF],
             [Vector2(21.,84.),Chart.ROOF],[Vector2(34.,33.),Chart.LAND]]:

@@ -92,6 +92,7 @@ func _ready() -> void:
     weather.build(city.rain_surfaces)
     add_child(fleet)
     fleet.build()
+    fleet.set_chart(chart.texture,chart.METRES)
     add_child(street_life)
     street_life.build()
     street_life.watch_cars(fleet.devices)

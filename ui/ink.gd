@@ -18,10 +18,10 @@ var number: FontVariation
 var game
 var _styles := {}
 
-# Compress only the offshore strip. All land coordinates remain metric.
+# Compress the offshore strip and keep peripheral devices inside the bezel.
 func on_chart(at: Vector3) -> Vector2:
     var x:=at.x if at.x>=-116. else maxf(-151.,-116.+(at.x+116.)*.199)
-    return Vector2(x,at.z)
+    return Vector2(minf(x,151.),clampf(at.z,-151.,151.))
 
 func setup(owner_game) -> void:
     game = owner_game

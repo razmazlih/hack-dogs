@@ -7,28 +7,24 @@ func _map() -> void:
     var board = game.control_room
     var anchor := Vector2(821,326)
     box(Rect2(anchor-Vector2(112,110),Vector2(224,221)),DARK,5,Color(MINT,.43),2)
-    draw_rect(Rect2(anchor+Vector2(-105,-104), Vector2(29,209)),Color("134455"))
-    for j in range(-2,3):
-        var x: float = j*42.16
-        var y: float = j*40.92
-        if j>-2:
-            line(anchor+Vector2(x,-103),anchor+Vector2(x,104),Color("36555d"),6.)
-        line(anchor+Vector2(-74,y),anchor+Vector2(106,y),Color("36555d"),6.)
+    var ratio := .62
+    var extent := Vector2.ONE*320.*ratio
+    game.chart.draw_phone(self,Rect2(anchor-extent*.5,extent))
     for id in game.grid.devices:
         var kind: String = game.grid.devices[id].kind
         if kind not in ["car","person","camera","drone"]: continue
         var p: Vector3=game.grid.locate(id)
         var tint: Color = {"person":MINT,"car":WHITE,"drone":RED,"camera":GOLD}[kind]
-        draw_circle(anchor+on_chart(p)*.62,2.12,tint,true,-1.,true)
+        draw_circle(anchor+on_chart(p)*ratio,2.12,tint,true,-1.,true)
     var at: Vector3=board.beacon()
-    var beacon:=anchor+on_chart(at)*.62
+    var beacon:=anchor+on_chart(at)*ratio
     if board.at_sea():
         circle(beacon,10.,MINT,2.)
         icon("camera",beacon,15.,MINT)
         return
     var amount: float=board._signal
-    draw_circle(beacon,board.RADIUS*.62,Color(MINT,.16+.2*amount))
-    circle(beacon,board.RADIUS*.62,MINT,2.)
+    draw_circle(beacon,board.RADIUS*ratio,Color(MINT,.16+.2*amount))
+    circle(beacon,board.RADIUS*ratio,MINT,2.)
     draw_circle(beacon,3.47,MINT)
     if amount>0.: circle(beacon,(1.-amount)*46.,Color(MINT,amount),3.)
 
