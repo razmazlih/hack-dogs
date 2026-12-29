@@ -241,8 +241,9 @@ void fragment() {
         float distance = max(.001, length(ray));
         vec3 direction = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * (ray / distance);
         float incidence = max(.0, dot(direction, NORMAL));
-        float glow = 1.0 - smoothstep(.035,.132,distance);
+        // The palm and screen occlude the back of the fingers.
+        float glow = (1. - smoothstep(.035,.132,distance)) * (.058 + .37 * incidence);
         float spill = incidence * (1. - smoothstep(.24,.55,distance));
-        EMISSION += vec3(.012,.165,.21) * phone.w * (glow + .103 * spill);
+        EMISSION += vec3(.041,.133,.173) * phone.w * (glow + .116 * spill);
     }
 }
