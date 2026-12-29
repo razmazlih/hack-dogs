@@ -45,7 +45,13 @@ void fragment() {
 	color = mix(color,vec3(.009,.048,.084),band(length(q),11.8));
 	float arrow = max(abs(v.x) + .42 * v.y - 4.23, -v.y - abs(v.x)*.45 - 3.72);
 	color = mix(color,vec3(.36,1.16,1.),1.-smoothstep(-.64,.64,arrow));
-	color = mix(color,vec3(.016,.044,.065),band(length((UV-vec2(.938,.145))*vec2(2.,1.)),.107));
+	// Unlike the street markings the north indicator is fixed in screen
+	// space. Keep its backplate legible even over a bright crossroads.
+	float compass = length((UV-vec2(.938,.147))*vec2(1.97,1.));
+	float aa = max(.002,fwidth(compass)*.65);
+	float rim = smoothstep(.060-aa,.060+aa,compass);
+	vec3 bezel = mix(vec3(.010,.034,.047),vec3(.139,.33,.35),rim);
+	color = mix(color,bezel,1.-smoothstep(.066-aa,.066+aa,compass));
 	if (UV.x < .344) {
 		color = mix(vec3(.019,.040,.059),vec3(.004,.012,.021),UV.y);
 		vec2 bar = (UV - vec2(.027,.058))/vec2(.29,.055);
