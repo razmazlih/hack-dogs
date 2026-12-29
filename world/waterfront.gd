@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Bistro = preload("res://world/bistro.gd")
 const BeachProps = preload("res://world/beach_props.gd")
 const Geometry = preload("res://world/geometry.gd")
 const Planters = preload("res://world/planters.gd")
@@ -132,6 +133,15 @@ func _market() -> void:
 		# Two runs meet at each upright.
 		if i%2==0:
 			g.round_post(Vector3(start.x,start.y*.5,start.z),.099,start.y,METAL)
+		elif i in [1,3]:
+			# Bolt the wire to the existing shop fascia. A full pole here
+			# would stand between the customer and the centre of the till.
+			var foot := Vector3(-83.18,4.058,end.z)
+			var joint := Vector3(foot.x,end.y,end.z)
+			g.rod(foot,joint,.091,METAL)
+			g.rod(joint,end,.086,METAL)
+			g.rod(joint-Vector3.UP*.311,end,.056,METAL)
+			g.box(foot,Vector3(.256,.253,.192),METAL,"alloy",Basis.IDENTITY,66)
 		else:
 			g.round_post(Vector3(end.x,end.y*.5,end.z),.098,end.y,METAL)
 		if i in [-4,1,7]:
@@ -231,6 +241,7 @@ func _stall(z: float, east: bool, tile: int, tint: Color) -> void:
 			shop.stock(x,y,h,c,i,tile)
 	shop.dress(tile,tint)
 	plants.basket(tile)
+	plants.vine.climb(tile)
 	var fruit := tile in [1,6,7,28]
 	if tile in [8,57]:
 		_surf()
@@ -293,9 +304,10 @@ func _beach() -> void:
 		beach.station(z)
 	for i in range(-16,17):
 		beach.towel(i)
+	var bistro := Bistro.new(g,shop)
 	for z in [-88,-52,-14,14.2,34,64,97]:
-		_table(Vector3(-97.46,0,z),sin(z*.38))
-		if z==14.2: _table(Vector3(-98.5,0,z+3.34),-.27)
+		bistro.table(Vector3(-97.46,0,z),sin(z*.38),z in [-88,-14,14.2,64])
+		if z==14.2: bistro.table(Vector3(-98.5,0,z+3.34),-.27,false)
 
 func _hall(z: int, greenhouse: bool) -> void:
 	# The low market halls contain a greenhouse and a small music venue.
@@ -408,25 +420,6 @@ func _menu(p: Vector3, tile: int) -> void:
 	shop.menu(tile)
 	g.collider(Vector3(0,.52,0),Vector3(.82,1.04,.31))
 	g.shade(Vector3.ZERO,1.32,.84,.57)
-	g.pop()
-
-func _table(p: Vector3, yaw: float) -> void:
-	g.push(p,yaw)
-	g.round_post(Vector3(0,.76,0),1.02,.086,WOOD,"timber")
-	g.round_post(Vector3.UP*.398,.129,.797,METAL)
-	g.round_post(Vector3.UP*.054,.58,.102,METAL)
-	g.collider(Vector3.UP*.4,Vector3(.96,.8,.96))
-	g.shade(Vector3.ZERO,2.31,2.31,.38)
-	for side in [-1,1]:
-		g.push(Vector3(.43*side,0,.84*side),(.48 if side==1 else PI+.3))
-		for x in [-.22,.22]:
-			g.rod(Vector3(x,0,-.19),Vector3(x,.491,.194),.046,METAL,"alloy",63)
-			g.rod(Vector3(x,0,.19),Vector3(x,.948,.286),.046,METAL,"alloy",63)
-		g.box(Vector3.UP*.466,Vector3(.53,.07,.489),TEAL,"timber")
-		g.box(Vector3(0,.819,.253),Vector3(.55,.224,.064),TEAL,"timber",Basis(Vector3.RIGHT,.22))
-		g.collider(Vector3.UP*.43,Vector3(.52,.86,.54))
-		g.pop()
-	shop.cafe_table()
 	g.pop()
 
 func _water_tower() -> void:
