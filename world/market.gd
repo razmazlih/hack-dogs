@@ -2,6 +2,7 @@ extends RefCounted
 ## Fixtures, menus and service details local to the market and beach cafes.
 const Geometry = preload("res://world/geometry.gd")
 const PrintShop = preload("res://world/market.gdshader")
+const BRASS := Color("c09959")
 const IRON := Color("494442")
 const STEEL := Color("aba798")
 const OAK := Color("91562d")
@@ -21,6 +22,7 @@ func _init(builder: Geometry) -> void:
 	mat.set_shader_parameter("page",preload("res://art/world/market/lettering.webp"))
 	mat.set_shader_parameter("biscuit",preload("res://art/world/market/CookieSet003_Color.jpg"))
 	g.materials["print"] = mat
+	g._meshes["wicker"] = _pendant()
 
 func print_at(at: Vector3, w: float, h: float, tile: int, rot := Basis.IDENTITY, limit := 44) -> void:
 	var cell := Color((tile%4)/3.,floori(tile/4.)/3.,1.)
@@ -57,6 +59,7 @@ func dress(tile: int, hue: Color) -> void:
 	for j in range(-6,7):
 		g.box(Vector3(j*.357,1.55,-.831),Vector3(.025,2.866,.047),hue.darkened(rng.randf_range(.17,.44)),"timber",Basis.IDENTITY,44)
 	for side: int in [-1,1]:
+		_cladding(side,tile,hue)
 		for j in 6:
 			var tint := hue.darkened(rng.randf_range(.094,.36))
 			g.box(Vector3(2.386*side,1.417,j*.371-.672),Vector3(.052,2.42,.357),tint,"timber",Basis.IDENTITY,66)
@@ -73,13 +76,20 @@ func dress(tile: int, hue: Color) -> void:
 	# Connect the bulbs and open sign to the rail with wire and small brass sleeves.
 	g.rod(Vector3(-2.513,2.754,2.26),Vector3(2.513,2.754,2.26),.027,IRON,"alloy",66)
 	for j in range(-2,3):
-		g.round_post(Vector3(j,2.514,2.26),.094,.089,HONEY,"alloy",Basis.IDENTITY,66)
-		g.round_post(Vector3(j,2.614,2.26),.061,.129,IRON,"alloy",Basis.IDENTITY,66)
+		var covered := (tile in [1,2,3,5,6,11,19,28]) and (tile+j)%2==0
+		var lamp := Vector3(j,2.426,2.26)
+		if covered:
+			lamp.y -= .153+.047*sin(tile+j*1.53)
+			g._add("wicker","plain",lamp,Vector3.ONE,HONEY,Basis.IDENTITY,66)
+		g.rod(Vector3(j,2.83,2.26),lamp+Vector3.UP*.049,.021,IRON,"plain",66)
+		g.round_post(lamp+Vector3.UP*.088,.094,.089,HONEY,"alloy",Basis.IDENTITY,66)
+		g.round_post(lamp+Vector3.UP*.173,.061,.129,IRON,"alloy",Basis.IDENTITY,66)
+		g.ball(lamp,Vector3(.124,.18,.124),PAPER,"glow",83)
 	g.box(Vector3(-1.42,2.26,-.022),Vector3(1.444,.421,.064),OAK,"timber",Basis.IDENTITY,66)
 	for side: int in [-1,1]:
 		g.rod(Vector3(-1.42+.56*side,2.417,0),Vector3(-1.42+.56*side,3.,0),.02,IRON,"alloy",66)
-	var spice := tile in [1,6,7,28]
-	var sign_tile := 0 if spice else 2 if tile==2 else 1 if tile in [3,11] else 3
+	var fruit := tile in [1,7,28]
+	var sign_tile: int = {1:0,2:2,3:1,5:3,9:9,11:1,19:1,28:0}.get(tile,8)
 	g.box(Vector3(1.711,2.248,-.058),Vector3(1.04,.91,.073),IRON,"timber",Basis.IDENTITY,66)
 	print_at(Vector3(1.711,2.248,-.017),.973,.852,sign_tile,Basis.IDENTITY,66)
 	for dx in [1.328,2.094]:
@@ -87,23 +97,69 @@ func dress(tile: int, hue: Color) -> void:
 	var side_wall := Basis(Vector3.UP,PI*.5)
 	print_at(Vector3(-2.339,1.683,.176),.633,.88,8+tile%3,side_wall*Basis(Vector3.BACK,-.075),44)
 	print_at(Vector3(2.351,1.47,.463),.461,.612,8+(tile+1)%3,side_wall.inverse()*Basis(Vector3.BACK,.065),44)
-	if spice:
+	if fruit:
 		_scale()
 		for i in 5:
 			var pos := Vector3((i-2)*.939,1.135,1.463)
 			print_at(pos,.212,.113,4+i%4,Basis(Vector3.BACK,rng.randf_range(-.1,.1)),44)
 			if i%2==0:
 				print_at(Vector3(pos.x,.131,2.425),.22,.119,4+(4-i)%4,Basis(Vector3.BACK,.034),44)
-	elif tile==4:
+	elif tile in [4,6]:
 		_scale()
 	elif tile==2:
 		_pastries()
 	elif tile in [3,11,19]:
 		_coffee_station()
-	# Weathered notices are attached to one stall flank, visible between shops.
-	var face := Basis(Vector3.UP,PI*.5)
-	print_at(Vector3(2.599,1.56,-.03),.814,1.02,8+tile%3,face*Basis(Vector3.BACK,.044),44)
-	print_at(Vector3(2.601,1.086,.574),.397,.467,8+(tile+1)%3,face*Basis(Vector3.BACK,-.056),44)
+
+# Weathered board-and-batten siding, a dark shoe above the pavement and
+# a framed notice on the public flank. The gable carries the shop name.
+func _cladding(side: int, tile: int, hue: Color) -> void:
+	for j in 11:
+		var colour := hue.darkened(.079+.065*sin(j*2.71+tile))
+		g.box(Vector3(side*2.631,1.19,.317*j-1.934),Vector3(.083,2.28,.302),colour,"timber",Basis.IDENTITY,66)
+	for y in [.121,2.254,3.013]:
+		g.box(Vector3(side*2.671,y,-.351),Vector3(.119,.116,3.57),OAK.darkened(.27),"timber",Basis.IDENTITY,66)
+	for z in [-2.039,1.379]:
+		g.box(Vector3(side*2.693,1.201,z),Vector3(.089,2.328,.134),hue.lightened(.121),"timber",Basis.IDENTITY,66)
+	g.box(Vector3(side*2.635,2.68,-.01),Vector3(.061,.776,2.922),IRON,"alloy",Basis.IDENTITY,66)
+	var turn := Basis(Vector3.UP,side*PI*.5)
+	g.face(Vector3(side*2.673,2.68,-.01),2.84,.71,tile,"sign",turn)
+	if (tile+side)%3==0:
+		print_at(Vector3(side*2.679,1.57,-.07),.856,.978,8+tile%3,turn*Basis(Vector3.BACK,.044),44)
+		print_at(Vector3(side*2.684,1.066,.537),.397,.467,8+(tile+1)%3,turn*Basis(Vector3.BACK,-.056),44)
+		return
+	var card: int = {1:0,2:2,3:1,5:3,9:9,11:1,19:1}.get(tile,8)
+	g.box(Vector3(side*2.71,1.427,.129),Vector3(.092,1.17,1.073),OAK,"timber",Basis.IDENTITY,66)
+	print_at(Vector3(side*2.761,1.427,.129),.977,1.076,card,turn,66)
+	for y in [.891,1.962]:
+		g.box(Vector3(side*2.755,y,.129),Vector3(.044,.041,1.044),BRASS,"alloy",Basis.IDENTITY,44)
+
+# The bulb remains visible through the gaps in the shade, and uses the
+# shared city emission material so a blackout reaches all five fittings.
+static func _pendant() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const RIBS := 15
+	var n := 0
+	for ring: Vector3 in [Vector3(.106,.071,.021),Vector3(.009,.164,.011),Vector3(-.062,.182,.018)]:
+		for i in RIBS*2+1:
+			var turn := Basis(Vector3.UP,PI*i/RIBS)
+			for edge: int in [-1,1]:
+				st.add_vertex(turn.z*ring.y+Vector3.UP*(ring.x+edge*ring.z*.5))
+			if i>0:
+				for k in [n-2,n-1,n,n,n-1,n+1]: st.add_index(k)
+			n += 2
+	for i in RIBS:
+		var turn := Basis(Vector3.UP,TAU*i/RIBS)
+		var start := n
+		for ring: Vector2 in [Vector2(.122,.058),Vector2(.076,.115),Vector2(.009,.164),Vector2(-.062,.182)]:
+			for edge: int in [-1,1]:
+				st.add_vertex(turn*Vector3(edge*.012,ring.x,ring.y))
+			if n>start:
+				for k in [n-2,n-1,n,n,n-1,n+1]: st.add_index(k)
+			n += 2
+	st.generate_normals()
+	return st.commit()
 
 func _scale() -> void:
 	# A working-scale silhouette leaves the main counter and camera sightline clear.

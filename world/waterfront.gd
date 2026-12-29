@@ -6,6 +6,7 @@ const Geometry = preload("res://world/geometry.gd")
 const Planters = preload("res://world/planters.gd")
 const Market = preload("res://world/market.gd")
 const Awning = preload("res://world/awning.gd")
+const Spices = preload("res://world/spices.gd")
 const Produce = preload("res://world/produce.gd")
 const Devices = preload("res://world/devices.gd")
 var g: Geometry
@@ -200,7 +201,6 @@ func _stall(z: float, east: bool, tile: int, tint: Color) -> void:
 		g.rod(Vector3(2.52*side,2.39,.86),Vector3(2.55*side,2.73,2.66),.065,METAL)
 		g.rod(Vector3(2.51*side,2.25,2.55),Vector3(1.97*side,2.85,2.56),.062,METAL)
 		g.box(Vector3(2.49*side,2.68,-.01),Vector3(.23,.78,4.22),tint,"timber")
-		g.face(Vector3(2.62*side,2.68,-.01),2.84,.71,tile,"sign",Basis(Vector3.UP,side*PI/2))
 	g.solid(Vector3(0,3.09,-.48),Vector3(5.61,.18,3.74),tint,"timber")
 	g.box(Vector3(0,3.19,-.47),Vector3(5.76,.058,3.81),METAL,"alloy")
 	cloth.canopy(tile,tint)
@@ -224,9 +224,6 @@ func _stall(z: float, east: bool, tile: int, tint: Color) -> void:
 	for i in 3:
 		g.box(Vector3(2.23,.44+i,-2.16),Vector3(.216,.053,.236),CREAM,"alloy",Basis.IDENTITY,76)
 	g.box(Vector3(1.71,.97,-2.22),Vector3(.47,.66,.29),Color("847a68"),"alloy",Basis.IDENTITY,82)
-	for j in range(-2,3):
-		g.rod(Vector3(j,2.83,2.26),Vector3(j,2.47,2.26),.028,METAL,"plain",64)
-		g.ball(Vector3(j,2.426,2.26),Vector3(.124,.18,.124),CREAM,"glow",83)
 	g.solid(Vector3(0,.48,1.03),Vector3(4.74,.96,.92),DARK_WOOD,"timber")
 	for i in 20:
 		g.box(Vector3((i-9.5)*.23,.465,1.502),Vector3(.212,.836,.071),WOOD,"timber",Basis.IDENTITY,73)
@@ -242,7 +239,7 @@ func _stall(z: float, east: bool, tile: int, tint: Color) -> void:
 	shop.dress(tile,tint)
 	plants.basket(tile)
 	plants.vine.climb(tile)
-	var fruit := tile in [1,6,7,28]
+	var fruit := tile in [1,7,28]
 	if tile in [8,57]:
 		_surf()
 	elif tile == 2:
@@ -254,6 +251,10 @@ func _stall(z: float, east: bool, tile: int, tint: Color) -> void:
 		_pot(Vector3(1.99,0,2.17),1.17)
 	elif tile == 5:
 		food.falafel()
+	elif tile==6:
+		# Keep the district's seeded layout after replacing eight fruit boxes.
+		for i in 8: food._reserve_stock()
+		Spices.new().build(g)
 	elif fruit:
 		for i in 5:
 			var x := (i-2)*.939

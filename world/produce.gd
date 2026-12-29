@@ -23,9 +23,12 @@ func _food(kind: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var sides := 11 if kind!=5 else 12
-	var rings := 8 if kind!=5 else 16
+	# Concentrate loaf rings at the shoulders. Closed poles use a single
+	# fan instead of a second row of zero-area triangles on every piece.
+	var rings := 8 if kind!=5 else 10
 	for j in rings+1:
 		var v := j/float(rings)
+		if kind==5: v = .5-.5*cos(v*PI)
 		var phi := v*PI
 		for i in sides+1:
 			var u := i/float(sides)
@@ -52,10 +55,11 @@ func _food(kind: int) -> ArrayMesh:
 					radius *= 1.+.139*cos(phi)+.036*ribs
 					y *= 1.01-.32*pow(absf(y*2.),8)+.054*ribs*sin(phi)
 				5:
-					radius = .484*pow(maxf(.0001,sin(phi)),.29)
-					radius *= 1.+.027*cos(a*2.46+phi*3.)
+					radius = .484*pow(maxf(0.,sin(phi)),.29)
+					radius *= 1.+.027*cos(a*2.+phi*3.)
 					y = .5-v
 					bend = .053*cos(phi*2.)
+			if j==0 or j==rings: radius = 0.
 			var point := Vector3(radius*cos(a)+bend,y,radius*sin(a))
 			st.set_uv(Vector2(u,v))
 			var shade := .57+.43*smoothstep(.04,.82,1.-v) if kind!=5 else .92+.08*cos(a)
@@ -63,8 +67,10 @@ func _food(kind: int) -> ArrayMesh:
 			st.add_vertex(point)
 			if j>0 and i>0:
 				var n := (j-1)*(sides+1)+i-1
-				for k in [n,n+sides+1,n+1,n+1,n+sides+1,n+sides+2]:
-					st.add_index(k)
+				if j>1:
+					for k in [n,n+sides+1,n+1]: st.add_index(k)
+				if j<rings:
+					for k in [n+1,n+sides+1,n+sides+2]: st.add_index(k)
 	if kind!=5:
 		var crown := [.437,.337,.666,.722,.348][kind] as float
 		var sepals := 6 if kind==1 else 4
