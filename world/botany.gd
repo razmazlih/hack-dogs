@@ -6,6 +6,12 @@ static func palm(g, p: Vector3, height: float, scale: float) -> void:
 	if not g._meshes.has("rachis"):
 		g._meshes["rachis"] = _frond()
 		g._meshes["date_bark"] = _trunk()
+		var bark := ShaderMaterial.new()
+		bark.shader = preload("res://world/date_bark.gdshader")
+		bark.set_shader_parameter("fibres",preload("res://art/materials/Bark012_1K-JPG_Color.jpg"))
+		bark.set_shader_parameter("detail",preload("res://art/materials/Bark012_1K-JPG_NormalGL.jpg"))
+		g.materials["date"] = bark
+		g.materials["palm"].set_shader_parameter("pinnate",true)
 		var scar := SphereMesh.new()
 		scar.radius = .5
 		scar.height = 1.
@@ -16,7 +22,7 @@ static func palm(g, p: Vector3, height: float, scale: float) -> void:
 	var color: Color = Color("8d7257") * g.rng.randf_range(.78,1.10)
 	var crown := p+Vector3.UP*height+bend
 	var axis := Basis(Vector3.RIGHT,Vector3.UP+bend/height,Vector3.BACK)
-	g._add("date_bark","trunk",p,Vector3(.493*scale,height,.493*scale),color,axis,0)
+	g._add("date_bark","date",p,Vector3(.493*scale,height,.493*scale),color,axis,0)
 	g.collider(p+Vector3.UP*1.5,Vector3(.48*scale,3,.48*scale))
 	g.shade(p,2.4,2.4,.59)
 	var phase := p.z*.781+p.x*.019
@@ -126,37 +132,64 @@ static func _frond() -> ArrayMesh:
 		if i>0: _quad(st,index-2)
 		index += 2
 	for side: int in [-1,1]:
-		for i in 8:
-			var t := .049+i*.107
-			var len := (.084+.114*sin(t*PI))*(.92+.19*sin(i*3.439+side))
+		for i in 11:
+			var flutter := sin(i*2.473+side)
+			var t := .041+i*.08+.005*flutter
+			var span := (.077+.121*sin(t*PI))*(.92+.153*sin(i*3.439+side))
 			for j in 3:
 				var s := j/2.
 				for end: int in [0,1]:
-					var b := t+.113*end
-					var advance := (.08+b*.069)*s
+					var b := t+(.077+.007*flutter)*end
+					var advance := (.044+b*.092+.022*flutter)*s
 					var point := _spine(b+advance)
-					point += Vector3(side*len*s,.051*sin(s*PI)-len*s*s*.72+.06*s*sin(i*1.77+side),0)
-					_v(st,point,Vector2(.904*end,1.-s),.586+.296*b+.174*s,b+s*.064)
+					point += Vector3(side*span*s,.042*sin(s*PI)-span*s*s*.69+.061*s*sin(i*1.77+side),0)
+					var uv := Vector2(.904*end,1.-s)
+					if i%2: uv.x = .904-uv.x
+					_v(st,point,uv,.62+.242*b+.165*s+.035*flutter,b+s*.064)
 				if j>0: _quad(st,index-2)
 				index += 2
 	st.generate_normals()
 	return st.commit()
 
+# Staggered courses of pruned petioles. The four corners of a cut meet its
+# neighbours exactly. A raised off-centre fifth vertex forms the weathered lip.
+const ROWS := 58
+const CUTS := 8
+
+static func _date_vertex(st: SurfaceTool, u: float, t: float, offset: Vector2, relief: float) -> void:
+	# Periodic perturbations preserve the shared edge across the UV seam.
+	var angle := TAU*u
+	var a := angle+1.04*t+.162*sin(t*10.3)+.063*cos(angle*5.+t*88.)
+	var y := t+.0043*sin(a*3.+t*63.71)*sin(t*PI)
+	var radius := .395+.059*(1.-t)+.147*pow(1.-t,10)+.147*pow(t,10)
+	radius *= 1.+.023*cos(6.*a+t*21.6)+.048*sin(a*4.+t*9.11)
+	radius += relief
+	var point := Vector3(radius*cos(a)+sin(t*PI)*.194,y,radius*sin(a)+sin(t*TAU)*.115)
+	st.set_uv(Vector2(u,1.-t))
+	st.set_uv2(offset)
+	st.add_vertex(point)
+
 static func _trunk() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const FACES := 15
-	for i in 36:
-		var t := i/35.
-		var size := .414+.067*(1.-t)+.159*pow(1.-t,9)+.153*pow(t,10)+.015*cos(i*2.397)
-		for j in FACES+1:
-			var a := TAU*j/FACES
-			var r := size*(1.+.027*cos(6.*a+i*.614)+.046*sin(a*4.+t*9.11))
-			var y := t+.0032*sin(a*2.0+i*.753)*sin(t*PI)
-			var point := Vector3(r*cos(a)+sin(t*PI)*.194,y,r*sin(a)+sin(t*TAU)*.115)
-			st.set_uv(Vector2(float(j)/FACES,1.-t))
-			st.add_vertex(point)
-			if j<FACES and i>0: _quad(st,(i-1)*(FACES+1)+j,FACES+1)
+	var index := 0
+	for row in ROWS+1:
+		for col in CUTS:
+			var u := (col+.5*(row%2))/CUTS
+			var rise := .14+.18*sin(col*9.17+row*3.57)
+			var depth := .058+.024*cos(col*2.74+row*1.73)
+			var shift := .012*cos(col*4.76+row*1.1)
+			if row==0 or row==ROWS: rise=0.
+			_date_vertex(st,u+shift,(row+rise)/ROWS,Vector2.ZERO,depth)
+			for step: Vector2 in [Vector2.RIGHT,Vector2.UP,Vector2.LEFT,Vector2.DOWN]:
+				_date_vertex(st,u+step.x*.5/CUTS,clampf((row-step.y)/ROWS,0.,1.),step,0.)
+			for i in 4:
+				if row==0 and i>=2: continue
+				if row==ROWS and i<2: continue
+				st.add_index(index)
+				st.add_index(index+1+i)
+				st.add_index(index+1+(i+1)%4)
+			index += 5
 	st.generate_normals()
 	st.generate_tangents()
 	return st.commit()

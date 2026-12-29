@@ -1,15 +1,18 @@
 extends RefCounted
 ## Succulents, trailing ivy and leaf litter. All use local random streams and
 ## leave the promenade's walking strip and the stall colliders unchanged.
+const Bougainvillea = preload("res://world/bougainvillea.gd")
 const Geometry = preload("res://world/geometry.gd")
 const EARTH := Color("503823")
 const CLAY := Color("a95530")
 const IRON := Color("463b31")
 var g: Geometry
+var vine: Bougainvillea
 var rng := RandomNumberGenerator.new()
 
 func _init(builder: Geometry) -> void:
 	g = builder
+	vine = Bougainvillea.new(g)
 	rng.seed = 812011
 	_leaves("ivy",preload("res://art/world/market/LeafSet017_Color.jpg"),preload("res://art/world/market/LeafSet017_Opacity.jpg"),.018)
 	_leaves("dry",preload("res://art/world/market/LeafSet011_Color.jpg"),preload("res://art/world/market/LeafSet011_Opacity.jpg"),.00016)
@@ -59,10 +62,11 @@ func planter() -> void:
 		fallen(g,at,turn*Basis(Vector3.UP,sin(i*1.212)*2.71),rng.randf_range(.571,1.24))
 		if i%4==0:
 			g._add("grit","cement",at,Vector3(.084,.023,.051),Color("ae9977"),turn,44)
-	for i in 2:
-		var turn := Basis(Vector3.UP,1.07+i*3.329)
-		var origin := turn.z*.598+Vector3.UP*.423
-		_flowers(origin,turn,Color("d63776") if i==1 else Color("fba27d"))
+	var phase := g.frame.origin.z*.27
+	for i in 4:
+		var turn := Basis(Vector3.UP,phase+1.07+i*1.592)
+		var origin := turn.z*.619+Vector3.UP*.431
+		vine.spray(origin,turn,Bougainvillea.BLOOM if sin(phase)<.44 else Bougainvillea.CORAL,1.19+.167*sin(phase+i))
 
 func pot(size: float) -> void:
 	g._add("clay","cement",Vector3.ZERO,Vector3(.54,.467,.54)*size,CLAY.lightened(rng.randf_range(.02,.21)),Basis.IDENTITY,85)
@@ -70,7 +74,7 @@ func pot(size: float) -> void:
 	if rng.randf()>.31:
 		g._add("ivy","ivy",Vector3(0,.46,.25)*size,Vector3(.471,.374,.462)*size,Color("e3f2c0"),Basis.IDENTITY,44)
 	if rng.randf()>.42:
-		_flowers(Vector3(0,.467,.089)*size,Basis(Vector3.UP,.43),Color("f56eaf"))
+		vine.spray(Vector3(0,.441,.067)*size,Basis(Vector3.UP,.43),Color("f56eaf"),size*.83)
 
 func basket(tile: int) -> void:
 	if tile not in [1,2,3,5,7,11,27]: return
@@ -86,17 +90,7 @@ func basket(tile: int) -> void:
 	for side in [-1,1]:
 		var turn := Basis(Vector3.UP,side*.91)
 		g._add("ivy","ivy",origin+turn.z*.246+Vector3.UP*.23,Vector3(.471,.63,.419),Color("ccdbb3"),turn,66)
-	_flowers(origin+Vector3.UP*.201,Basis.IDENTITY,Color("fb658a") if tile%2==1 else Color("ffc978"))
-
-func _flowers(origin: Vector3, turn: Basis, tint: Color) -> void:
-	var top := origin+turn*Vector3(.039,.389,.152)
-	g.rod(origin,top,.009,Color("5e7839"),"plain",44)
-	for i in 5:
-		var at := top+turn*Vector3(.079*sin(i*2.41),.057*cos(i*4.1),.043*cos(i*2.41))
-		g.rod(top-Vector3.UP*.117,at,.007,Color("65783e"),"plain",44)
-		var angle := Basis(Vector3.FORWARD,i*2.41)
-		g._add("grit","plain",at,Vector3(.083,.071,.079),tint.lightened(.082*i),angle,44)
-		g._add("grit","plain",at+turn.z*.031,Vector3(.036,.031,.031),Color("ffd886"),angle,44)
+	vine.spray(origin+Vector3.UP*.201,Basis.IDENTITY,Color("fb658a") if tile%2==1 else Color("ffc978"),.86)
 
 static func fallen(builder: Geometry, p: Vector3, turn: Basis, scale: float) -> void:
 	builder._add("fallen","dry",p,Vector3(.126,.028,.264)*scale,Color("c4bc9d"),turn,48)
