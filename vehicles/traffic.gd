@@ -36,6 +36,8 @@ var _boarding: Boarding
 var _occupied := ""
 var _hero: Courier
 var _cockpit: Cockpit
+var _chart_texture: Texture2D
+var _chart_metres := .0
 var _in_cabin := false
 var _rear_view := preload("res://vehicles/rear_view.gd").new()
 var _mirror_enabled := true
@@ -279,6 +281,14 @@ func speed_of(id: String) -> float:
 	return 0.0
 
 
+func set_chart(texture: Texture2D, metres: float) -> void:
+	# Keep a reference to the city's existing chart until the first boarding.
+	_chart_texture = texture
+	_chart_metres = metres
+	if _cockpit:
+		_cockpit.set_chart(texture, metres)
+
+
 func set_occupied(id: String) -> void:
 	if _occupied == id:
 		return
@@ -301,6 +311,7 @@ func set_occupied(id: String) -> void:
 			_hero.setup(-1)
 			_cockpit = Cockpit.new()
 			add_child(_cockpit)
+			_cockpit.set_chart(_chart_texture, _chart_metres)
 		_cars[id].set_seated(true)
 		_cars[id].art.seat_hero(_hero)
 		_cars[id].art.interior.hide()

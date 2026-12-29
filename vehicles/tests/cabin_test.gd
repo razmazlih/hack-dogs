@@ -47,6 +47,15 @@ func _seat(id: String) -> void:
 	_check(glass.get_shader_parameter("inside") and not car.art.interior.visible,
 			"Switch to the occupied interior and glass in " + id)
 	_lining(car.art)
+	var map := fleet._cockpit._chart
+	_check(map.get_shader_parameter("street_plan") == fleet._chart_texture and
+			is_equal_approx(map.get_shader_parameter("metres"),352.), "Reuse city map after boarding")
+	var heading: Vector2 = map.get_shader_parameter("forward")
+	var location: Vector2 = map.get_shader_parameter("vehicle")
+	var origin := car.global_position
+	var facing := -car.global_basis.z
+	_check(heading.distance_to(Vector2(facing.x,facing.z)) < .0001 and
+			location.distance_to(Vector2(origin.x,origin.z)) < .0001, "North-up location and heading in " + id)
 	var neutral := fleet.cabin_transform(id)
 	var eye := car.to_local(neutral.origin)
 	_check(eye.y > 1.1 and eye.y < 1.59 and absf(eye.x) < .35 and eye.z < .65,
@@ -108,6 +117,7 @@ func _seat(id: String) -> void:
 func _run() -> void:
 	root.add_child(fleet)
 	fleet.build()
+	fleet.set_chart(ImageTexture.create_from_image(Image.create(2,2,false,Image.FORMAT_RGB8)),352.)
 	for id in ["car_00", "car_01", "car_02", "car_09"]:
 		_seat(id)
 	fleet.silence()

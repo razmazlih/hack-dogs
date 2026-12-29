@@ -50,6 +50,11 @@ func _ready() -> void:
 	wheel.layers = Details.LAYER
 
 
+func set_chart(texture: Texture2D, metres: float) -> void:
+	_chart.set_shader_parameter("street_plan", texture)
+	_chart.set_shader_parameter("metres", metres if texture else .0)
+
+
 func install(art: Art) -> void:
 	reparent(art.shell, false)
 	_seat = art.seat

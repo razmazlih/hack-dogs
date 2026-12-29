@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled;
+uniform sampler2D street_plan : source_color, filter_linear_mipmap, repeat_disable;
+uniform float metres = .0;
 uniform vec2 vehicle;
 uniform vec2 forward;
 uniform float revs;
@@ -11,31 +13,27 @@ float band(float d, float w) {
 }
 
 vec3 map_color(vec2 p) {
-	vec2 d = abs(mod(p + vec2(34.,33.),vec2(68.,66.)) - vec2(34.,33.));
-	vec3 ground = vec3(.043,.11,.133);
-	if (p.x < -116.) {
-		return vec3(.013,.11,.205);
+	vec3 color = vec3(.043,.11,.133);
+	if (metres > 0.) {
+		// The handset, dashboard and radar use the same north-up raster.
+		// Outside its surveyed bounds fade to water or unmarked land.
+		vec2 sample_uv = p/metres+.5;
+		vec3 plan = texture(street_plan,clamp(sample_uv,vec2(0.),vec2(1.))).rgb;
+		float edge = max(abs(p.x),abs(p.y));
+		float boundary = smoothstep(metres*.5-2.,metres*.5,edge);
+		vec3 blank = p.x < -115. ? vec3(.013,.096,.17) : vec3(.023,.048,.074);
+		color = mix(plan*vec3(2.51,2.27,2.30),blank,boundary);
+	} else {
+		// The isolated fleet can run without a city.
+		vec2 d = abs(mod(p+vec2(34.,33.),vec2(68.,66.))-vec2(34.,33.));
+		if (p.x > -74.) {
+			color = mix(color,vec3(.22,.38,.42),band(min(d.x,d.y),5.5));
+		} else if (p.x < -115.) {
+			color = vec3(.013,.096,.17);
+		}
 	}
-	if (p.x < -107.) {
-		return vec3(.34,.31,.21);
-	}
-	if (p.x < -74.) {
-		return mix(ground,vec3(.25,.46,.45),band(min(abs(p.x+104.),abs(p.x+88.)),2.3));
-	}
-	if (p.x > 154. || abs(p.y)>149.) {
-		return vec3(.031,.066,.085);
-	}
-	// Blocks, open courtyards and intersections. The quay road is the
-	// only highlighted arterial, and all other streets keep their casing.
-	float dist = min(d.x,d.y);
-	vec2 parcels = abs(mod(p + vec2(8.5,8.25),vec2(17.,16.5)) - vec2(8.5,8.25));
-	float shade = smoothstep(5.4,6.7,max(parcels.x,parcels.y));
-	vec3 color = mix(ground,vec3(.024,.056,.087),shade*.78);
-	color = mix(color,vec3(.01,.02,.046),band(dist,5.6));
-	color = mix(color,vec3(.22,.38,.42),band(dist,4.32));
-	color = mix(color,vec3(.54,.73,.74),band(dist,1.3));
-	color = mix(color,vec3(1.04,.44,.078),band(p.x+68.,2.26));
-	return color;
+	float route = band(p.x+68.,2.36)*(1.-smoothstep(164.,174.,abs(p.y)));
+	return mix(color,vec3(1.04,.44,.078),route);
 }
 
 void fragment() {
