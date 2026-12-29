@@ -72,7 +72,8 @@ var tail_wash := .0
 var reversing := false
 var beacon: OmniLight3D
 var radius: float
-var _wheel_angle := 0.0
+var _wheel_angles := Vector4.ZERO
+var _wheelbase: float
 var _slots: Dictionary[String, int] = {}
 var _state: Dictionary[String, bool] = {}
 const TRIM_SHADER := preload("res://vehicles/cabin_trim.gdshader")
@@ -258,6 +259,7 @@ func car(parent: Node3D, vehicle_type: String, paint: Color, number: int, has_dr
 	var plate: Vector4 = parts[4]
 	tail = Vector3(axles.x * 0.74, plate.z + 0.233, plate.w - 0.013)
 	radius = axles.y
+	_wheelbase = axles.w - axles.z
 	for z in [axles.z, axles.w]:
 		for sign_x in [-1.0, 1.0]:
 			var wheel := _part(parent, ALLOY if model == "coupe" else TOURING)
@@ -399,15 +401,23 @@ func lights(time: float, brakes: bool, reverse: bool, hazards: bool, night: bool
 		_switch("blue", not red and siren)
 
 
-func roll(distance: float, steer: float, lean: float, pitch: float) -> void:
-	_wheel_angle = fmod(_wheel_angle - distance / radius, TAU)
+func roll(distance: float, steer: float, lean: float, pitch: float, turn_angle := 0.) -> void:
+	# Ackermann steering. The inner tire points farther into the bend, and
+	# the outer tire covers a longer arc. Only the rotors spin under braking.
+	var tangent := tan(steer)
+	var curvature := tangent / _wheelbase
 	for n in wheels.size():
-		var left := n % 2 == 0
-		wheels[n].rotation = Vector3(-_wheel_angle if left else _wheel_angle,
-			(PI if left else 0.0) + (steer if n < 2 else 0.0), 0.0)
+		var x := wheels[n].position.x
+		var yaw := atan2(tangent, 1.0 + curvature * x) if n < 2 else 0.
+		var arc := distance + clampf(x * turn_angle, -absf(distance), absf(distance))
+		_wheel_angles[n] = fmod(_wheel_angles[n] - arc / (radius * cos(yaw)), TAU)
+		wheels[n].rotation = Vector3(-_wheel_angles[n] if x < .0 else _wheel_angles[n],
+			(PI if x < .0 else .0) + yaw, .0)
 		if not brakes_fixed.is_empty():
 			brakes_fixed[n].rotation.y = wheels[n].rotation.y
-	shell.rotation = Vector3(pitch, 0.0, lean)
+	shell.rotation = Vector3(pitch, .0, lean)
+	var pivot := Vector3.UP * radius
+	shell.position = pivot - shell.basis * pivot
 
 
 func drone(parent: Node3D, paint: Color, police: bool) -> void:

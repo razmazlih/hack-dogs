@@ -42,9 +42,38 @@ func _finishes() -> void:
 			and tire.get_shader_parameter("rain"), "Weather changes paint, glass and rubber")
 	fleet.set_rain(false)
 	_check(not glass.get_shader_parameter("rain"), "Rain effects stop with the weather")
-	art.roll(1.35, 0.15, 0.0, 0.0)
-	_check(is_equal_approx(art.brakes_fixed[1].rotation.y, 0.15) and
+
+
+func _chassis() -> void:
+	var art := fleet._cars["car_00"].art
+	var radians := .15
+	art.roll(.27, radians, .021, -.008, .015)
+	var left := angle_difference(PI, art.wheels[0].rotation.y)
+	var right := art.wheels[1].rotation.y
+	_check(left > radians and right < radians and right > 0., "Inner wheel turns more sharply")
+	var track := art.wheels[1].position.x - art.wheels[0].position.x
+	var base := art.wheels[3].position.z - art.wheels[1].position.z
+	_check(absf(base/tan(right) - base/tan(left) - track) < .001,
+			"Front wheels share the centre of rotation on the rear axle")
+	_check(absf(art.wheels[2].rotation.x) < absf(art.wheels[3].rotation.x),
+			"Outer wheel travels farther")
+	_check(is_equal_approx(art.brakes_fixed[1].rotation.y, right) and
 			is_zero_approx(art.brakes_fixed[1].rotation.x), "Front caliper steers without rolling")
+	art.roll(-.27, radians, .0, .0, -.015)
+	for wheel in art.wheels:
+		_check(is_zero_approx(wheel.rotation.x), "Retracing a curve unwinds each wheel")
+	for id in ["car_00", "car_01", "car_02"]:
+		var body := fleet._cars[id]._suspension
+		body.advance(.25, -8., 5.)
+		var pose := body.tilt
+		_check(pose.x < -.01 and pose.y > .01, "Weight transfers under braking and steering")
+		body.reset()
+		for i in 15: body.advance(DT, -8., 5.)
+		_check(body.tilt.is_equal_approx(pose), "Load response independent of timestep")
+		body.advance(.4, 150., -280.)
+		_check(body.tilt.length() < .06, "Combined travel limited under impact")
+		for i in 120: body.advance(DT, .0, .0)
+		_check(body.settled(), "Parked cars return to rest")
 
 
 func _driving() -> void:
@@ -265,6 +294,7 @@ func _run() -> void:
 		_check(car.art.distant.mesh.get_surface_count() == 4, "Distant traffic surface budget")
 	_check(cruising == 27, "27 drivers and 15 curbside cars")
 	_finishes()
+	_chassis()
 	await _driving()
 	await _flight()
 	await _power_and_parking()

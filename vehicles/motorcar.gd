@@ -8,6 +8,7 @@ const FleetArt = preload("res://vehicles/fleet_art.gd")
 const RoadLoop = preload("res://vehicles/road_loop.gd")
 
 var art := FleetArt.new()
+var _suspension := preload("res://vehicles/suspension.gd").new()
 var hull := CollisionShape3D.new()
 var half_size := Vector3.ZERO
 var player_car := false
@@ -68,6 +69,7 @@ func setup(model: String, paint: Color, serial: int, lane: RoadLoop, start: floa
 	hull.shape = box
 	add_child(hull)
 	art.car(self, model, paint, serial, cruising or police)
+	_suspension.tune(art.model)
 	if cruising:
 		position = route.sample(progress)
 		var heading := route.direction(progress)
@@ -96,6 +98,7 @@ func park_at(pose: Transform3D) -> void:
 	turbo = 0.0
 	velocity = Vector3.ZERO
 	set_seated(false)
+	_suspension.reset()
 	art.roll(0.0, 0.0, 0.0, 0.0)
 
 
@@ -256,7 +259,8 @@ func _pursue(delta: float, waypoint: Vector3, distance: float, backing: bool) ->
 	return -basis.z * speed * delta
 
 
-func _integrate(delta: float, time: float, old_speed: float, motion: Vector3, on_route: bool) -> void:
+func _integrate(delta: float, time: float, old_speed: float, old_yaw: float,
+		motion: Vector3, on_route: bool) -> void:
 	var origin := global_position
 	var hit := move_and_collide(motion)
 	if hit:
@@ -282,11 +286,12 @@ func _integrate(delta: float, time: float, old_speed: float, motion: Vector3, on
 	velocity = travel / delta
 	if police:
 		jammed = jammed + delta if velocity.length_squared() < 0.4 else 0.0
-	var acceleration := clampf((speed - old_speed) / delta, -17.0, 13.0)
-	var lean := clampf(-_steer * speed * 0.009, -0.042, 0.042)
-	var pitch := lerpf(art.shell.rotation.x, acceleration * 0.00185, 1.0 - exp(-delta * 7.0))
+	# Roll from the actual change in heading, including turns in reverse.
+	var turn_angle := angle_difference(old_yaw, rotation.y)
+	var forward := travel.dot(-basis.z)
+	_suspension.advance(delta, (speed - old_speed) / delta, -turn_angle * forward / (delta * delta))
 	_brakes = _brakes or (absf(speed) < absf(old_speed) - delta * 4.2)
-	art.roll(travel.dot(-basis.z), _steer, lean, pitch)
+	art.roll(forward, _steer, _suspension.tilt.y, _suspension.tilt.x, turn_angle)
 	var turn := route.indicator(_approach, _distance) if on_route else 0
 	var pulse := horn_elapsed < 0.17 or (horn_elapsed > 0.255 and horn_elapsed < 0.49)
 	art.lights(time + _indicator_phase, _brakes, speed < -0.18, mode == 1, _night, _near,
@@ -300,7 +305,7 @@ func advance(delta: float, time: float, occupied: Dictionary, near: bool, night:
 	var parked := not piloted and not cruising and mode == 0 and speed == 0.0 and turbo <= 0.0
 	# Unoccupied stationary cars can skip shape sweeps and wheel updates.
 	# Keep the horn and both indicator pulses responsive while parked.
-	if parked and horn_elapsed >= 1.0 and is_zero_approx(art.shell.rotation.x):
+	if parked and horn_elapsed >= 1.0 and _suspension.settled() and is_zero_approx(_steer):
 		art.lights(time, false, false, false, false, false)
 		velocity = Vector3.ZERO
 		skidding = false
@@ -310,6 +315,7 @@ func advance(delta: float, time: float, occupied: Dictionary, near: bool, night:
 	_brakes = handbrake if piloted else mode == 1
 	skidding = piloted and handbrake and absf(speed) > 4.1
 	var old_speed := speed
+	var old_yaw := rotation.y
 	var on_route := cruising and mode in [0, 1]
 	var motion: Vector3
 	if piloted:
@@ -318,7 +324,7 @@ func advance(delta: float, time: float, occupied: Dictionary, near: bool, night:
 		motion = _traffic(delta, occupied)
 	else:
 		motion = _override(delta)
-	_integrate(delta, time, old_speed, motion, on_route)
+	_integrate(delta, time, old_speed, old_yaw, motion, on_route)
 
 
 func pursue(delta: float, time: float, point: Vector3, distance: float, backing: bool, night: bool) -> void:
@@ -326,5 +332,6 @@ func pursue(delta: float, time: float, point: Vector3, distance: float, backing:
 	_night = night
 	_brakes = false
 	var old_speed := speed
+	var old_yaw := rotation.y
 	var motion := _pursue(delta, point, distance, backing)
-	_integrate(delta, time, old_speed, motion, false)
+	_integrate(delta, time, old_speed, old_yaw, motion, false)
