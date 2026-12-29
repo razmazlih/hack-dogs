@@ -90,10 +90,29 @@ func _run() -> void:
     verify(view._display.render_target_update_mode==SubViewport.UPDATE_DISABLED,"Viewport suspended")
     game.controls.options.quality=true
     game.apply_settings()
+    var dusk: Environment = view._lighting
+    game.switch_noon()
+    for i in 3: await process_frame
+    var noon: Environment = view._lighting
+    verify(game.coast.noon and noon!=dusk and
+        noon.adjustment_color_correction==game.coast.environment.adjustment_color_correction,
+        "Noon updates the live mirror grade without switching on the night lights")
+    verify(cab._mirror.get_shader_parameter("quay")==preload("res://art/vehicles/quay_noon.res"),
+        "Noon also updates the fallback panorama")
     game.switch_hour()
+    for i in 3: await process_frame
+    var night: Environment = view._lighting
+    verify(game.coast.night and night!=noon and
+        night.adjustment_color_correction==game.coast.environment.adjustment_color_correction,
+        "Dry night updates the mirror grade")
     game.switch_rain()
     for i in 5: await process_frame
-    verify(cab._mirror.get_shader_parameter("live_feed") and view._sky==3,"Rain and night feed")
+    # Verify the rendered environment instead of the internal cache key.
+    var storm: Environment = view._camera.environment
+    verify(cab._mirror.get_shader_parameter("live_feed") and game.coast.raining and storm!=night and
+        is_equal_approx(storm.fog_density,game.coast.environment.fog_density) and
+        not is_equal_approx(storm.fog_density,night.fog_density) and
+        storm.adjustment_color_correction==night.adjustment_color_correction,"Rain and night feed")
     game.release_control()
     verify(not cab._mirror.get_shader_parameter("live_feed"),"Close rear view on exit")
     # Close through the same path as the app, with a feed still attached.
@@ -103,6 +122,7 @@ func _run() -> void:
     verify(cab._mirror.get_shader_parameter("live_feed"),"Re-entered driver camera")
     print("REAR VIEW  |  errors = ",failures)
     if failures:
+        game.drain_renderer()
         quit(1)
     else:
         game.finish()
