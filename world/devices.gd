@@ -18,6 +18,7 @@ var g: Geometry
 var entries: Array[Dictionary] = []
 var _parts: Dictionary = {}
 var _lights: Array[Light3D] = []
+var _haze := preload("res://world/light_haze.gd").new()
 var _blackout := false
 var _night := false
 var _nominal: Array[float] = []
@@ -121,13 +122,23 @@ func lamp(p: Vector3, yaw: float, tall := true) -> void:
 	g.shade(Vector3.ZERO,1.04,1.04,.47)
 	var state := _register("lamp","תאורת רחוב",Vector3(0,h-.09,1.08))
 	_indicator(state,state.entry.node,Vector3.ZERO,Vector3(.356,.035,.763))
-	var light := OmniLight3D.new()
-	light.position = Vector3.DOWN*.30
-	light.omni_range = h+2.95
-	light.omni_attenuation = 1.16
+	state.halo = _haze.add(state.entry.node.position+Vector3.DOWN*.073,1.131 if tall else .813)
+	# The taller heads face across the lane. Constrain the cone below
+	# the housing, keeping the shop windows and upper apartments in shade.
+	var light := SpotLight3D.new()
+	light.position = Vector3.DOWN*.174
+	light.rotation.x = -1.264 if tall else -1.455
+	light.spot_range = 15.9 if tall else 9.27
+	light.spot_angle = 63. if tall else 69.
+	light.spot_angle_attenuation = .728
+	light.spot_attenuation = 1.05
+	light.light_size = .224
+	light.light_volumetric_fog_energy = 1.18 if tall else .457
+	light.light_specular = 1.18
 	light.distance_fade_enabled = true
-	light.distance_fade_begin = 29
-	light.distance_fade_length = 18
+	light.distance_fade_begin = 48 if tall else 27
+	light.distance_fade_length = 26 if tall else 16
+	state.tall = tall
 	state.entry.node.add_child(light)
 	state.light = light
 	g.pop()
@@ -137,6 +148,7 @@ func traffic(crossing: Vector3, x_id: int, z_id: int) -> void:
 	# carriageway and walkable strip, never on the pedestrian centre lines.
 	var state := _register("traffic","בקר צומת",crossing+Vector3(-5.96,3.05,5.96))
 	state.entry.crossing = crossing
+	state.halos = PackedInt32Array()
 	for k in 4:
 		g.push(crossing,k*PI/2)
 		g.push(Vector3(-5.96,0,5.96))
@@ -147,6 +159,7 @@ func traffic(crossing: Vector3, x_id: int, z_id: int) -> void:
 		for i in 3:
 			var y := 3.34-.34*i
 			var front := g.frame.basis*Basis(Vector3.RIGHT,PI/2)
+			state.halos.append(_haze.add(g.frame*Vector3(0,y,.383),.436,g.frame.basis.z))
 			_indicator(state,g.root,g.frame*Vector3(0,y,.351),Vector3(.253,.029,.253),"lens",front)
 		if k%2 == 0:
 			g.face(Vector3(0,3.98,.083),1.64,.41,40+x_id)
@@ -264,6 +277,7 @@ func apply(id: String, mode: int) -> void:
 func light_after_dark(on: bool) -> void:
 	if on==_night: return
 	_night = on
+	_haze.power(on and not _blackout)
 	for i in _lights.size():
 		_lights[i].light_energy = _nominal[i]*(3.8 if on else 1.0)
 	for state: Dictionary in _parts.values():
@@ -271,6 +285,8 @@ func light_after_dark(on: bool) -> void:
 
 func blackout(on: bool) -> void:
 	_blackout = on
+	_haze.build(g.root)
+	_haze.power(_night and not on)
 	g.power(not on)
 	for light in _lights:
 		light.visible = not on
@@ -285,12 +301,17 @@ func _update(state: Dictionary, move: bool) -> void:
 			for i in 12:
 				var green := (i % 6) >= 3 if mode==0 else ((i % 6) < 3 and mode==1)
 				var lamp_index := 1 if mode==3 else (2 if green else 0)
-				_light(lights[i],[RED,ORANGE,GREEN][lamp_index] if i%3==lamp_index else OFF)
+				var lens: Color = [RED,ORANGE,GREEN][lamp_index]
+				_light(lights[i],lens if i%3==lamp_index else OFF)
+				_haze.colour(state.halos[i],lens,i%3==lamp_index)
 		"lamp":
 			var color: Color = [WARM,OFF,CYAN,RED][mode]
 			_light(lights[0],color)
+			_haze.colour(state.halo,color,mode!=1)
 			state.light.light_color = color
-			state.light.light_energy = (1.42 if mode==0 else 3.0)*(4.21 if _night else 1.0)
+			var energy := (16.9 if state.tall else 7.56) if _night else (1.12 if state.tall else 1.64)
+			state.light.light_energy = energy*(1. if mode==0 else 1.59)
+			lights[0].emission_energy_multiplier = 6.74 if _night else 1.65
 			state.light.visible = not _blackout and mode != 1
 		"billboard":
 			state.screen.set_shader_parameter("panel",float([state.tile,36,37,0][mode]))

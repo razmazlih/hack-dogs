@@ -184,10 +184,15 @@ func _move(stick: Vector2, ticks: int) -> void:
 func _test_modes() -> void:
 	walker.stand(Vector3(-88,.01,24))
 	await _move(Vector2.ZERO,10)
+	var haze := city._network._haze
+	check(not haze._view.visible,"Daylight should skip the entire light halo batch")
+	city.set_night(true)
+	check(haze._view.visible and haze._batch.instance_count>0,"Missing street glow after dark")
 	for mode: int in [1,2,3,0]:
 		for dev in city.devices:
 			city.apply_device(dev.id,mode)
 		city.set_blackout(true)
+		check(not haze._view.visible,"Light halos survived the outage")
 		check(not city._skyline.material.get_shader_parameter("powered"),"Distant rooms stayed lit")
 		for light in city._network._lights:
 			check(not light.visible,"Light remained on during a blackout")
@@ -195,6 +200,7 @@ func _test_modes() -> void:
 			for lamp: StandardMaterial3D in state.lights:
 				check(not lamp.emission_enabled,"Status LED left on during blackout for "+state.entry.id)
 		city.set_blackout(false)
+		check(haze._view.visible,"Night glow did not return with power")
 		check(city._skyline.material.get_shader_parameter("powered"),"Horizon power did not recover")
 		await _move(Vector2.ZERO,155)
 		for dev in city.devices:
@@ -223,3 +229,9 @@ func _test_modes() -> void:
 					check(absf(axis.y-sin(angle))<.02,"Wrong barrier angle for "+dev.id)
 				"lamp":
 					check(state.light.visible==(mode!=1),"Lamp not restored for "+dev.id)
+					check(state.light is SpotLight3D and -state.light.global_basis.z.y<-.86,
+						"Street head must aim below the horizontal for "+dev.id)
+					# The headless renderer discards MultiMesh colours.
+					var bulb := haze._colours[state.halo]
+					check((bulb.a>0.)==state.light.visible,"Optical glow doesn't match the lamp "+dev.id)
+	city.set_night(false)

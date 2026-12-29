@@ -31,6 +31,14 @@ func play() -> void:
     var day: Texture3D = game.coast.environment.adjustment_color_correction
     game.coast.set_night(true)
     check(not game.coast._optics.visible,"Night hides the daylight optics")
+    var network = game.city._network
+    var lamp: String = game.grid.by_kind.lamp[0]
+    var index: int = network._parts[lamp].halo
+    for mode in [1,2,3,0]:
+        game.city.apply_device(lamp,mode)
+        var bulb: Color = network._haze._batch.get_instance_color(index)
+        check(bulb.is_equal_approx(network._haze._colours[index]),"Lamp halo reaches the renderer")
+        check((bulb.a>0.)==(mode!=1),"Switched-off lamps cast no glow")
     var night: Texture3D = game.coast.environment.adjustment_color_correction
     check(day!=null and night!=null and day!=night and day!=sunset and night!=sunset,
         "Each light phase has a distinct grade")
