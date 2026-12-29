@@ -19,6 +19,14 @@ func _check(value: bool, description: String) -> void:
 func _lining(art: Traffic.Motorcar.FleetArt) -> void:
 	var cabin := fleet._cockpit._cabins[art.model]
 	_check(cabin.has_node("Headliner"), "Roof lining follows the selected model")
+	var lens := INF
+	var indicator := art.shell.mesh.surface_get_arrays(art._slots.indicator_r)
+	for point: Vector3 in indicator[Mesh.ARRAY_VERTEX]:
+		if point.z > 1.:
+			lens = minf(lens, point.z)
+	for interior: MeshInstance3D in [art.interior, cabin]:
+		_check(lens < INF and interior.mesh.get_aabb().end.z < lens-.055,
+				"Rear shelf stays clear of the turn signal and its housing")
 	var surface := art.shell.mesh.surface_get_arrays(art._slots.glass)
 	var glass: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
 	for i in range(-8,9):
