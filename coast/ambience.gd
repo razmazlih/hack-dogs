@@ -174,7 +174,7 @@ func set_rain(enabled: bool) -> void:
     _atmosphere()
 
 func _atmosphere() -> void:
-    var phase := Grade.Light.NIGHT if night else (Grade.Light.NOON if noon else Grade.Light.SUNSET)
+    var phase := Grade.phase(night,noon)
     if not _compat and RenderingServer.get_rendering_device():
         environment.adjustment_color_correction = _grade.cube(phase)
     var key := (MOON if night else (HIGH_SUN if noon else SUN)).normalized()
@@ -184,7 +184,7 @@ func _atmosphere() -> void:
     _water_material.set_shader_parameter("key_light",key)
     sunlight.light_angular_distance = 1.28 if raining else (.52 if noon else .626)
     _bounce.light_color = Color("bfdafa") if night else Color("dcecff")
-    _bounce.light_energy = .73 if night else (.97 if noon else 1.52)
+    _bounce.light_energy = 1.18 if night else (.97 if noon else 1.52)
     environment.glow_intensity = .79 if night else .39
     environment.glow_bloom = .021 if night else .0052
     environment.fog_sun_scatter = .043 if raining or night else .111

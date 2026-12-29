@@ -56,7 +56,7 @@ func build() -> void:
 	if not devices.is_empty():
 		return
 	# Shared finishes persist if the screen is reloaded in the same process.
-	Motorcar.FleetArt.night_probes(_night)
+	Motorcar.FleetArt.set_probes(_night,false)
 	Motorcar.FleetArt.wet_finish(_rain)
 	_park("coupe", 0, -72.0, 23.0, PI)
 	_park("hatch", 1, -72.0, -39.0, PI)
@@ -268,9 +268,9 @@ func set_rain(on: bool) -> void:
 	Motorcar.FleetArt.wet_finish(on)
 
 
-func set_night(on: bool) -> void:
+func set_night(on: bool, midday := false) -> void:
 	_night = on
-	Motorcar.FleetArt.night_probes(on)
+	Motorcar.FleetArt.set_probes(on,midday)
 
 
 func speed_of(id: String) -> float:
@@ -326,7 +326,7 @@ func _steer_driver(delta: float, car: Motorcar) -> void:
 		_hero.drive(delta, angle)
 	_cockpit.apply(angle, car.speed, delta, _in_cabin)
 	if _in_cabin and _mirror_enabled:
-		var sky_state := int(_rain) + 2*int(_night)
+		var sky_state := int(_rain) + 2*int(Motorcar.FleetArt._phase)
 		_rear_view.refresh(delta,self,car.art.shell,_cockpit._mirror,sky_state)
 
 

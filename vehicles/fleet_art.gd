@@ -84,20 +84,17 @@ const WINDSCREEN_SHADER := preload("res://vehicles/windscreen.gdshader")
 const RUBBER_SHADER := preload("res://vehicles/rubber.gdshader")
 const BEADS := preload("res://art/vehicles/beads.res")
 const GRAIN := preload("res://art/vehicles/finish.res")
-const QUAY := preload("res://art/vehicles/quay.res")
-const AVENUE := preload("res://art/vehicles/avenue.res")
-const QUAY_NIGHT := preload("res://art/vehicles/quay_night.res")
-const AVENUE_NIGHT := preload("res://art/vehicles/avenue_night.res")
+const Probes = preload("res://coast/street_probes.gd")
 static var _materials: Dictionary[String, Material] = {}
-static var _night := false
+static var _phase := Probes.Grade.Light.SUNSET
 static var _rain := false
 static var _contact: StandardMaterial3D
 
 
 static func _reflections(surface: ShaderMaterial) -> void:
-	surface.set_shader_parameter("quay", QUAY_NIGHT if _night else QUAY)
-	surface.set_shader_parameter("avenue", AVENUE_NIGHT if _night else AVENUE)
-	surface.set_shader_parameter("night", _night)
+	surface.set_shader_parameter("quay", Probes.QUAY[_phase])
+	surface.set_shader_parameter("avenue", Probes.AVENUE[_phase])
+	surface.set_shader_parameter("night", _phase == Probes.Grade.Light.NIGHT)
 	surface.set_shader_parameter("rain", _rain)
 
 
@@ -108,8 +105,8 @@ static func wet_finish(on: bool) -> void:
 			surface.set_shader_parameter("rain", on)
 
 
-static func night_probes(on: bool) -> void:
-	_night = on
+static func set_probes(on: bool, midday: bool) -> void:
+	_phase = Probes.Grade.phase(on,midday)
 	for surface: Material in _materials.values():
 		if surface is ShaderMaterial and surface.shader in [PAINT_SHADER, GLASS_SHADER, WINDSCREEN_SHADER]:
 			_reflections(surface)
@@ -128,7 +125,7 @@ static func _finish(slot: String, pigment := Color.WHITE, active := false) -> Ma
 		var trim := ShaderMaterial.new()
 		trim.shader = TRIM_SHADER
 		trim.set_shader_parameter("grain", GRAIN)
-		trim.set_shader_parameter("night", _night)
+		trim.set_shader_parameter("night", _phase == Probes.Grade.Light.NIGHT)
 		_materials[key] = trim
 		return trim
 	if slot in ["body", "metal", "glass", "rubber", "inside"]:

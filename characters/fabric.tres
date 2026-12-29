@@ -1,4 +1,4 @@
-[gd_resource type="ShaderMaterial" load_steps=12 format=3]
+[gd_resource type="ShaderMaterial" load_steps=11 format=3]
 
 [ext_resource type="Shader" path="res://characters/fabric.gdshader" id="1"]
 [ext_resource type="Texture2D" path="res://art/people/textiles/Fabric003_1K-JPG_Color.jpg" id="twill"]
@@ -10,7 +10,6 @@
 [ext_resource type="Texture2D" path="res://art/people/grain.png" id="grain"]
 [ext_resource type="Texture2D" path="res://art/people/complexion.png" id="complexion"]
 [ext_resource type="Texture2D" path="res://art/vehicles/quay.res" id="quay"]
-[ext_resource type="Texture2D" path="res://art/vehicles/quay_night.res" id="quay_night"]
 
 [resource]
 shader = ExtResource("1")
@@ -23,4 +22,3 @@ shader_parameter/webbing = ExtResource("webbing")
 shader_parameter/grain = ExtResource("grain")
 shader_parameter/complexion = ExtResource("complexion")
 shader_parameter/quay = ExtResource("quay")
-shader_parameter/quay_night = ExtResource("quay_night")

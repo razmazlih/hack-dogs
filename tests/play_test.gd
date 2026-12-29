@@ -20,6 +20,18 @@ func check(value: bool, description: String) -> void:
 func frames(n:int=1) -> void:
     for i in n: await physics_frame
 
+func check_probes(suffix: String) -> void:
+    var quay: Texture2D = load("res://art/vehicles/quay%s.res"%suffix)
+    var avenue: Texture2D = load("res://art/vehicles/avenue%s.res"%suffix)
+    var art = g.fleet._cars["car_00"].art
+    var paint: ShaderMaterial = art.shell.get_surface_override_material(art._slots.body)
+    check(quay!=null and avenue!=null and quay!=avenue,"Different quay and avenue panoramas")
+    check(paint.get_shader_parameter("quay")==quay and paint.get_shader_parameter("avenue")==avenue,
+        "The clock changes both clear-coat reflections")
+    check(g.Actor.FABRIC.get_shader_parameter("quay")==quay,"Sunglasses reflect the current sky")
+    for glass in [g.city._windows,g.city._cases]:
+        check(glass.get_shader_parameter("street_view")==avenue,"Matching sky on shop windows")
+
 func pad(button: int, pressed: bool) -> void:
     var e:=InputEventJoypadButton.new()
     e.button_index=button
@@ -252,18 +264,21 @@ func run() -> void:
     check(g.mode=="camera" and g.camera.position.distance_to(g.grid.locate(lens))<1.,"Security camera POV")
     g.grid.activate(lens,3)
     check(g.mode=="foot","Camera disabled while viewing")
+    check_probes("")
     g.phone.open("powers")
     var high_sun: int=g.phone.rows.find_custom(func(row):return row.action=="noon")
     check(high_sun>=0,"Noon on phone")
     g.phone.cursor=high_sun
     g.phone.choose()
     check(g.coast.noon and not g.coast.night and g.clock_text().begins_with("12"),"Bright daylight")
+    check_probes("_noon")
     var sun_axis: Vector3=g.coast.sunlight.global_basis.z
     var glint: Vector3=g.coast._water_material.get_shader_parameter("key_light")
     check(absf(rad_to_deg(asin(sun_axis.y))-48.)<.1 and sun_axis.dot(glint)>.999,"Match sky and sea to sun")
     g.switch_hour()
     check(not g.coast.noon,"Night excludes daylight")
     check(g.coast.night and g.controls.options.night,"Night ambience")
+    check_probes("_night")
     g.switch_rain()
     check(g.coast.raining and g.weather.visible and g.sound._rain,"Local rain enabled")
     check(g.Actor.FABRIC.get_shader_parameter("raining") and g.Actor.FABRIC.get_shader_parameter("night"),

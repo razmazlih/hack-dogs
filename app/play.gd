@@ -3,6 +3,7 @@ extends Node3D
 const Actor = preload("res://characters/actor.gd")
 const District = preload("res://world/city.gd")
 const Coast = preload("res://coast/ambience.gd")
+const Probes = preload("res://coast/street_probes.gd")
 const Fleet = preload("res://vehicles/traffic.gd")
 const People = preload("res://gameplay/crowd.gd")
 const Grid = preload("res://gameplay/signal_grid.gd")
@@ -175,14 +176,15 @@ func apply_settings() -> void:
     sound.levels(settings)
     camera.motion.enabled=settings.motion
     coast.set_night(settings.night,settings.noon)
-    city.set_night(settings.night)
+    city.set_night(coast.night,coast.noon)
     coast.set_rain(settings.rain)
     weather.set_rain(settings.rain)
     crowd.raining=settings.rain
     footprints.storm=settings.rain
     Actor.FABRIC.set_shader_parameter("raining",settings.rain)
     Actor.FABRIC.set_shader_parameter("night",settings.night)
-    fleet.set_night(settings.night)
+    Actor.FABRIC.set_shader_parameter("quay",Probes.QUAY[Probes.Grade.phase(coast.night,coast.noon)])
+    fleet.set_night(coast.night,coast.noon)
     fleet.set_rain(settings.rain)
     var quality := bool(settings.quality)
     var native := quality and bool(settings.native)

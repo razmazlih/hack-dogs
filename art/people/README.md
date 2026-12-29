@@ -59,7 +59,7 @@ Two original, procedurally generated data maps are shared by the cast. Both are 
 * [grain.png](grain.png) stores pore normal X and Y in red and green, tonal variation in blue and curved hair fibres in alpha. Skin uses finish 7 and hair uses finish 8.
 * [complexion.png](complexion.png) stores facial pigmentation in RGB, with half intensity as the neutral multiplier, and a sheen mask in alpha. Finish 12 uses UV to locate the portrait and UV2.y to blend it into the skin. The four bases are the courier, Lia (00), Yoni (01) and Gili (02), in reading order. Other residents use the lower pair, aligned with their own eye and lip positions. `COLOR.a` sets the brow tone, with full alpha reserved for sculpted brows under sunglasses.
 * The 38 residents with visible eyes use finish 13 for the cornea. UV measures position in iris radii and UV2.y encodes eye side and iris colour. Finish 14 follows the upper eyelid, with UV.y starting at the lash line.
-* Finish 6 uses the day and night [quay panoramas](../vehicles/README.md) for a view-dependent reflection in the tinted lenses. These are probes from the game, so passing vehicles will not appear in them.
+* Finish 6 uses the sunset, midday and night [quay panoramas](../vehicles/README.md) for a view-dependent reflection in the tinted lenses. These are probes from the game, so passing vehicles will not appear in them.
 * Finish 16 uses a wrap around the microphone grille and height along its axis in metres. A crossed wire pattern fades with distance to avoid flicker.
 
 ## Surface maps

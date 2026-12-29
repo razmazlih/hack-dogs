@@ -8,6 +8,7 @@ const Waterfront = preload("res://world/waterfront.gd")
 const Districts = preload("res://world/districts.gd")
 const Avenues = preload("res://world/avenues.gd")
 const Furniture = preload("res://world/street_furniture.gd")
+const Probes = preload("res://coast/street_probes.gd")
 
 var devices: Array[Dictionary] = []
 var rain_surfaces: Array[ShaderMaterial] = []
@@ -15,8 +16,6 @@ var _network: Devices
 var _skyline := preload("res://world/skyline.gd").new()
 var _windows := ShaderMaterial.new()
 var _cases := ShaderMaterial.new()
-const STREET_DAY = preload("res://art/vehicles/avenue.res")
-const STREET_NIGHT = preload("res://art/vehicles/avenue_night.res")
 
 func build() -> void:
 	if _network: return
@@ -34,7 +33,7 @@ func build() -> void:
 	_cases.shader=preload("res://world/display_case.gdshader")
 	geometry.materials["case"]=_cases
 	for glass in [_windows, _cases]:
-		glass.set_shader_parameter("street_view", STREET_DAY)
+		glass.set_shader_parameter("street_view", Probes.AVENUE[Probes.Grade.Light.SUNSET])
 	_network = Devices.new(geometry)
 	Streets.new().build(geometry,_network)
 	Waterfront.new().build(geometry,_network)
@@ -53,10 +52,11 @@ func area_name(p: Vector3) -> String:
 func apply_device(id: String, mode: int) -> void:
 	_network.apply(id,mode)
 
-func set_night(on: bool) -> void:
+func set_night(on: bool, midday := false) -> void:
+	var phase := Probes.Grade.phase(on,midday)
 	for glass in [_windows, _cases]:
 		glass.set_shader_parameter("night",on)
-		glass.set_shader_parameter("street_view", STREET_NIGHT if on else STREET_DAY)
+		glass.set_shader_parameter("street_view", Probes.AVENUE[phase])
 	_skyline.material.set_shader_parameter("night",on)
 	_network.light_after_dark(on)
 

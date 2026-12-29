@@ -17,7 +17,7 @@ var _speed: Label3D
 var _gear: Label3D
 var _chart := ShaderMaterial.new()
 var _mirror := ShaderMaterial.new()
-var _night := false
+var _phase := -1
 var _rpm := 900.0
 var _speed_kmh := -1
 var _needles: Array[Node3D] = []
@@ -136,11 +136,12 @@ func _instruments() -> void:
 func apply(angle: float, speed: float, delta: float, inside: bool) -> void:
 	_wipers.advance(delta, inside and Art._rain, speed)
 	wheel.rotation.z = angle
-	if _night != Art._night:
-		_night = Art._night
+	if _phase != Art._phase:
+		_phase = Art._phase
+		var night := _phase == Art.Probes.Grade.Light.NIGHT
 		Art._reflections(_mirror)
-		_chart.set_shader_parameter("after_dark",_night)
-		_fill.light_energy = .40 if _night else .24
+		_chart.set_shader_parameter("after_dark",night)
+		_fill.light_energy = .40 if night else .24
 	var heading := -global_basis.z
 	var p := global_position
 	_chart.set_shader_parameter("vehicle", Vector2(p.x,p.z))

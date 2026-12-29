@@ -6,6 +6,9 @@ const SIZE := 24
 const LUMA := Vector3(.2126,.7152,.0722)
 var _cubes: Dictionary[int,ImageTexture3D] = {}
 
+static func phase(night: bool, noon: bool) -> Light:
+    return Light.NIGHT if night else (Light.NOON if noon else Light.SUNSET)
+
 func cube(phase: Light) -> ImageTexture3D:
     if _cubes.has(phase): return _cubes[phase]
     var slices: Array[Image] = []

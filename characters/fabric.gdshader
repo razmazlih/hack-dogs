@@ -15,7 +15,6 @@ uniform sampler2D complexion : repeat_disable, filter_linear_mipmap;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 
 uniform sampler2D quay : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D quay_night : source_color, repeat_enable, filter_linear_mipmap;
 uniform bool raining = false;
 uniform bool night = false;
 uniform sampler2D roof_heights : hint_default_black, repeat_disable, filter_linear;
@@ -124,7 +123,7 @@ void fragment() {
         // The local quay, projected about the curved sunglass normals.
         vec3 ray = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), .0)).xyz;
         vec2 coord = vec2(atan(ray.x,ray.z)/TAU, -asin(clamp(ray.y,-1.,1.))/PI) + .5;
-        vec3 probe = night ? textureLod(quay_night, coord, 1.43).rgb : textureLod(quay, coord, 1.43).rgb;
+        vec3 probe = textureLod(quay, coord, 1.43).rgb;
         float sky = smoothstep(-.1,.62,ray.y);
         reflection = probe * vec3(.125,.205,.245) * (1. - .51 * sky + fuzz * .38);
         dye += vec3(.041,.062,.080) * (.53 + .35 * sky + fuzz);
