@@ -2,6 +2,7 @@ extends RefCounted
 ## The public device dictionaries contain stable world-space anchors. Working meshes,
 ## motors, lamps and tweens stay here so a save can restore an absolute state by ID.
 
+const Hardware = preload("res://world/hardware.gd")
 const Geometry = preload("res://world/geometry.gd")
 const DARK := Color("242b2d")
 const RIM := Color("767571")
@@ -23,6 +24,7 @@ var _nominal: Array[float] = []
 
 func _init(builder: Geometry) -> void:
 	g = builder
+	Hardware.prepare(g)
 
 func _register(kind: String, title: String, p: Vector3, yaw := 0.0) -> Dictionary:
 	var anchor := Node3D.new()
@@ -60,9 +62,12 @@ func _mesh(parent: Node3D, shape: String, p: Vector3, size: Vector3, mat: Materi
 	parent.add_child(view)
 	return view
 
-func _indicator(state: Dictionary, parent: Node3D, p: Vector3, size: Vector3, shape := "box") -> void:
+func _indicator(state: Dictionary, parent: Node3D, p: Vector3, size: Vector3, shape := "box",
+		turn := Basis.IDENTITY) -> void:
 	var mat := _material(OFF)
-	_mesh(parent, shape, p, size, mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var view := _mesh(parent,shape,p,size,mat)
+	view.basis = turn.scaled_local(size)
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	state.lights.append(mat)
 
 func _light(mat: StandardMaterial3D, color: Color) -> void:
@@ -108,10 +113,14 @@ func lamp(p: Vector3, yaw: float, tall := true) -> void:
 	g.round_post(Vector3(0,.065,0),.38,.13,DARK)
 	g.collider(Vector3(0,h/2,0),Vector3(.22,h,.22))
 	g.rod(Vector3(0,h-.54,0),Vector3(0,h,.77),.097,DARK)
-	g.box(Vector3(0,h,1.08),Vector3(.46,.14,1.02),DARK,"alloy")
+	g._add("lantern","alloy",Vector3(0,h,1.08),Vector3.ONE,Color.WHITE,Basis(Vector3.RIGHT,-PI/2),0)
+	g.box(Vector3(0,.418,.124),Vector3(.109,.246,.024),RIM,"alloy",Basis.IDENTITY,44)
+	g.box(Vector3(0,.418,.141),Vector3(.092,.228,.019),DARK,"alloy",Basis.IDENTITY,44)
+	g.round_post(Vector3.UP*.701,.281,.053,RIM,"alloy",Basis.IDENTITY,66)
+	g.round_post(Vector3.UP*(h-.073),.149,.061,RIM,"alloy",Basis.IDENTITY,66)
 	g.shade(Vector3.ZERO,1.04,1.04,.47)
 	var state := _register("lamp","תאורת רחוב",Vector3(0,h-.09,1.08))
-	_indicator(state,state.entry.node,Vector3.ZERO,Vector3(.38,.065,.84))
+	_indicator(state,state.entry.node,Vector3.ZERO,Vector3(.356,.035,.763))
 	var light := OmniLight3D.new()
 	light.position = Vector3.DOWN*.30
 	light.omni_range = h+2.95
@@ -134,12 +143,11 @@ func traffic(crossing: Vector3, x_id: int, z_id: int) -> void:
 		g.round_post(Vector3(0,1.94,0),.099,3.88,RIM)
 		g.round_post(Vector3(0,.26,0),.23,.52,DARK)
 		g.collider(Vector3(0,1.93,0),Vector3(.16,3.86,.16))
-		g.box(Vector3(0,3,.16),Vector3(.42,1.16,.27),DARK,"alloy")
+		g._add("signal","alloy",Vector3(0,3,.16),Vector3.ONE,Color.WHITE,Basis(Vector3.UP,PI),0)
 		for i in 3:
 			var y := 3.34-.34*i
-			g.round_post(Vector3(0,y,.31),.314,.064,DARK,"plain",Basis(Vector3.RIGHT,PI/2),78)
-			g.box(Vector3(0,y+.141,.40),Vector3(.275,.031,.21),DARK,"alloy",Basis.IDENTITY,78)
-			_indicator(state,g.root,g.frame*Vector3(0,y,.351),Vector3(.24,.24,.24),"ball")
+			var front := g.frame.basis*Basis(Vector3.RIGHT,PI/2)
+			_indicator(state,g.root,g.frame*Vector3(0,y,.351),Vector3(.253,.029,.253),"lens",front)
 		if k%2 == 0:
 			g.face(Vector3(0,3.98,.083),1.64,.41,40+x_id)
 			g.face(Vector3(0,3.98,-.03),1.64,.41,44+z_id%4,"sign",Basis(Vector3.UP,PI))
@@ -153,22 +161,13 @@ func camera(p: Vector3, yaw := 0.0) -> void:
 	var state := _register("camera","מצלמת אבטחה",Vector3(0,-.06,.56))
 	var head: Node3D = state.entry.node
 	state.rest = head.transform
-	_mesh(head,"box",Vector3.ZERO,Vector3(.33,.26,.46),_material(BODY))
-	_mesh(head,"box",Vector3(0,.118,-.045),Vector3(.36,.064,.59),_material(BODY))
-	_mesh(head,"box",Vector3(0,0,-.24),Vector3(.285,.215,.041),_material(DARK))
-	_mesh(head,"ball",Vector3(0,0,-.261),Vector3(.17,.17,.12),_material(Color("1f384a")))
+	_mesh(head,"optic",Vector3.ZERO,Vector3.ONE,g.materials["alloy"])
 	_indicator(state,head,Vector3(.112,-.07,-.26),Vector3(.037,.037,.031),"ball")
 	g.pop()
 
 func speaker(p: Vector3, yaw := 0.0) -> void:
 	g.push(p,yaw)
-	g.box(Vector3.ZERO,Vector3(.56,.89,.45),DARK,"alloy")
-	g.box(Vector3(0,.01,.23),Vector3(.49,.80,.054),OFF)
-	for i in 2:
-		var y := .226 if i == 0 else -.138
-		var d := .18 if i == 0 else .35
-		for j in 3:
-			g.round_post(Vector3(0,y,.27+.018*j),d*[1.0,.87,.5][j],.043,[RIM,DARK,OFF][j],"alloy",Basis(Vector3.RIGHT,PI/2),78)
+	g._add("pa","plain",Vector3.ZERO,Vector3.ONE,Color.WHITE,Basis(Vector3.UP,PI),0)
 	var state := _register("speaker","מערכת כריזה",Vector3(0,.04,.30))
 	_indicator(state,state.entry.node,Vector3(-.178,.31,.02),Vector3(.047,.047,.026))
 	g.pop()
