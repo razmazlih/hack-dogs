@@ -29,8 +29,27 @@ func _check_motion() -> void:
     check(highest-lowest>.29,"Insufficient offshore displacement")
     check(Swell.surface(Vector2(-400.,0.),3.,true)==Swell.SEA_LEVEL,"Distant sea must meet the horizon")
 
+func _check_horizon() -> void:
+    var scene := Node3D.new()
+    preload("res://coast/port.gd").new().build(scene,ShaderMaterial.new(),ShaderMaterial.new())
+    var total := 0
+    for group: MeshInstance3D in scene.get_children():
+        check(group.mesh.get_surface_count()==1,"The distant port must batch each region")
+        check(group.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"Distant hull in shadow pass")
+        var data := group.mesh.surface_get_arrays(0)
+        var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+        var colours: PackedColorArray = data[Mesh.ARRAY_COLOR]
+        total+=vertices.size()/3
+        for i in range(0,vertices.size(),3):
+            var area := (vertices[i+1]-vertices[i]).cross(vertices[i+2]-vertices[i]).length_squared()
+            check(is_finite(area) and area>.000001,"Degenerate triangle on "+group.name)
+            check(colours[i].a==colours[i+1].a and colours[i].a==colours[i+2].a,"Split material flag")
+    check(scene.get_child_count()==3 and total<30000,"Keep the distant town and port in three compact meshes")
+    scene.free()
+
 func _init() -> void:
     _check_motion()
+    _check_horizon()
     var mesh:=Water.create()
     var data:=mesh.surface_get_arrays(0)
     var p: PackedVector3Array=data[Mesh.ARRAY_VERTEX]

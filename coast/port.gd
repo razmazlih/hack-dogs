@@ -16,10 +16,7 @@ var rng := RandomNumberGenerator.new()
 
 func build(parent: Node3D, material: ShaderMaterial, distant: ShaderMaterial) -> void:
 	rng.seed = 150517
-	m = Hull.new()
-	_headland(697.,381.,47.)
-	_headland(538.,245.,21.)
-	m.instance(parent,"Headlands",distant)
+	preload("res://coast/headland.gd").new().build(parent,distant,rng)
 	m = Hull.new()
 	var heading := Basis(Vector3.UP,-1.496)
 	m.frame = Transform3D(heading,Vector3(-352,0,-145))
@@ -46,69 +43,6 @@ func build(parent: Node3D, material: ShaderMaterial, distant: ShaderMaterial) ->
 	_mole()
 	_lantern(Vector3(-46.,1.52,0))
 	m.instance(parent,"Breakwater",material)
-
-func _headland(radius: float, centre: float, elevation: float) -> void:
-	var ridge := FastNoiseLite.new()
-	ridge.seed = int(centre)
-	ridge.frequency = .0077
-	ridge.fractal_octaves = 6
-	var strips := 590
-	for layer in 4:
-		var r := radius - layer*21.0
-		var old_a: Vector3
-		var old_b: Vector3
-		for i in range(strips+1):
-			var t := float(i)/strips
-			var angle := lerpf(-.94,1.42,t)
-			var dir := Vector3(-cos(angle),0,sin(angle))
-			var p := dir*r + Vector3(0,0,centre)
-			var n := ridge.get_noise_2d(p.x,p.z)
-			var w := (n*.675+.77)*pow(maxf(0.,sin(t*PI)),1.23)
-			var a := p + Vector3.UP*(w*elevation*(1.-.194*layer)-1.9)
-			var b := p-Vector3.UP*8-dir*32.
-			if i:
-				var rock := Color("6e6970").lerp(Color("333b43"),.235*layer)
-				m.quad(old_b,old_a,a,b,rock,Hull.ROCK)
-				if layer==3 and rng.randf()<.093 and w>.29:
-					var height := rng.randf_range(2.73,5.96)
-					m.box(p-dir*31.+Vector3.UP*(height*.5),Vector3(rng.randf_range(5.,13.),height,6.),SUNBLEACHED)
-			old_a = a
-			old_b = b
-
-	# Terraces follow the nearer ridgeline, between the two industrial piers.
-	# Keep their randomness separate from the container terminal's layout.
-	if radius<600.:
-		_hillside(ridge,radius-63.,centre,elevation)
-
-func _hillside(ridge: FastNoiseLite, radius: float, centre: float, elevation: float) -> void:
-	var local:=RandomNumberGenerator.new()
-	local.seed=747
-	for mid: float in [-.81,-.59,-.349,-.192,.146,.49]:
-		var length:=local.randf_range(.028,.073)
-		for i in 14:
-			var angle:=mid+local.randf_range(-length,length)
-			var dir:=Vector3(-cos(angle),0.,sin(angle))
-			var p:=dir*radius+Vector3(0,0,centre)
-			var t:=inverse_lerp(-.94,1.42,angle)
-			var w:=(ridge.get_noise_2d(p.x,p.z)*.675+.77)*pow(maxf(0.,sin(t*PI)),1.23)
-			var rise:=maxf(.2,w*elevation*.418-1.9)
-			var back:=local.randf_range(.14,.98)
-			var top:=p-dir*back*30.+Vector3.UP*(rise*(1.-back))
-			var floor_height:=local.randi_range(1,3)*2.96
-			var turn:=Basis(Vector3.UP,angle+local.randf_range(-.17,.17))
-			var width:=local.randf_range(5.4,9.5)
-			var wall:=Color("b8987d").lerp(SUNBLEACHED,local.randf())
-			var block:=top+Vector3.UP*floor_height
-			m.box(block-Vector3.UP*(block.y*.5+.5),Vector3(6.,block.y+1.,width),wall,Hull.PLATE,turn)
-			if i%3==0:
-				m.box(block+Vector3.UP*.73,Vector3(2.71,1.48,2.99),wall,Hull.PLATE,turn)
-			for j in local.randi_range(1,3):
-				var trunk:=top+turn.z*(width*.5+local.randf_range(1.,3.7))+turn.x*1.1
-				var tip:=trunk+Vector3.UP*local.randf_range(4.3,10.1)
-				var spread:=turn.z*local.randf_range(.577,1.71)
-				var skirt:=trunk.lerp(tip,.273)
-				m.tri(skirt-spread,tip,skirt+spread,Color("324d39"),.38)
-				m.tri(skirt+spread,trunk,skirt-spread,Color("324d39"),.38)
 
 func _pole(p: Vector3, height: float) -> void:
 	m.spar(p,p+Vector3.UP*height,.19,STEEL)

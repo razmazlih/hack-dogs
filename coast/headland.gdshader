@@ -40,24 +40,42 @@ void fragment() {
     vec3 rock=far_rock*(.81+.71*tint+.38*detail+.38*ridges)*shade;
     if (noon) rock=mix(rock,rock*vec3(.71,.96,.59),scrub*.52);
     vec3 ridge=mix(rock,aerosol,haze);
-    float town=step(.5,kind);
+    float town=step(.92,kind);
     if (town>.5) {
-        vec2 win=uv*vec2(.393,.342);
+        // Project onto the facade, not onto the horizontal roofs. A recessed
+        // band distinguishes the shaded loggias from the sunlit parapets.
+        float along=abs(face.x)>.65 ? world.z : world.x;
+        vec2 win=vec2(along*.384,world.y*.3384);
         float lamp=fract(39.49*sin(dot(floor(win),vec2(13.37,9.772))));
-        vec2 pane=1.-smoothstep(vec2(.109),vec2(.26),abs(fract(win)-vec2(.5,.57)));
+        vec2 pane=1.-smoothstep(vec2(.148,.156),vec2(.291,.273),abs(fract(win)-vec2(.5,.57)));
+        float wall=1.-step(.64,abs(face.y));
+        float opening=pane.x*pane.y*wall;
         if (night) {
             ridge += vec3(.004,.005,.008);
-            ridge += vec3(.68,.37,.136)*smoothstep(.57,.93,lamp)*pane.x*pane.y;
+            vec3 glow=mix(vec3(.68,.37,.136),vec3(.46,.473,.421),step(.912,lamp));
+            ridge += glow*smoothstep(.58,.89,lamp)*opening;
         } else {
-            float light=smoothstep(.18,.9,shade)*(.87+.2*tint);
+            float light=smoothstep(.18,.9,shade)*(.79+.31*tint);
             vec3 limestone=mix(ridge,vec3(.54,.463,.404),light);
             if (noon) limestone=mix(ridge,vec3(.712,.69,.619),light);
-            ridge=mix(ridge,limestone,(1.-haze)*.58);
-            ridge*=1.-.131*pane.x*pane.y;
+            vec3 finish=mix(vec3(.73,.63,.53),vec3(1.,1.,.959),smoothstep(.26,.55,tint));
+            ridge=mix(ridge,limestone*finish,(1.-haze)*.68);
+            float slab=1.-smoothstep(.054,.108,abs(fract(win.y)-.133));
+            ridge*=1.-(.23+.13*lamp)*opening-.067*slab*wall;
         }
+    } else if (kind>.57) {
+        vec3 roof=kind<.7 ? vec3(.32,.116,.065) : pow(COLOR.rgb,vec3(2.2))*.63;
+        if (night) roof*=.007;
+        ridge=mix(ridge,roof*shade,(1.-haze)*.82);
+    } else if (kind>.52) {
+        if (night) ridge+=vec3(1.42,.574,.173);
     } else if (kind>.3) {
         // Coastal pines and cypresses stand out at the edges of the town.
-        ridge=mix(ridge,far_rock,.53*(1.-haze));
+        vec3 pine=far_rock*vec3(.713,.913,.636);
+        ridge=mix(ridge,pine,(kind>.43 ? .87 : .77)*(1.-haze));
+    } else if (kind>.24) {
+        vec3 stonework=mix(far_rock*.43,far_rock*1.89,smoothstep(.64,.94,world.y));
+        ridge=mix(ridge,stonework*(.84+.47*ridges),.69*(1.-haze));
     }
     ALBEDO = OUTPUT_IS_SRGB ? pow(ridge,vec3(.4545)) : ridge;
 }
