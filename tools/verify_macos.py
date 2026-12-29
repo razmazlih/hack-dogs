@@ -54,7 +54,8 @@ CONTENT = {
     *(f"art/people/market_{n:02d}.glb.import" for n in range(42)),
     "ui/chart.gdc", "characters/contact.gdc", "characters/contact.gdshader", "characters/contact.tres.remap",
     "characters/portrait.gdc", "characters/portrait.gdshaderinc", "characters/fabric.gdshader",
-    "coast/street_probes.gdc", "coast/colour_grade.gdc", "coast/sun_lens.gdc", "coast/sun_lens.gdshader",
+    "coast/headland.gdc", "coast/street_probes.gdc", "coast/colour_grade.gdc",
+    "coast/sun_lens.gdc", "coast/sun_lens.gdshader",
     "coast/swell.gdc", "coast/swell.gdshaderinc", "coast/swash.gdshaderinc", "coast/moorings.gdshaderinc",
     *(f"art/vehicles/{site}{phase}.res" for site in ("quay", "avenue") for phase in ("", "_night", "_noon")),
     *(f"art/materials/{sand}_{layer}_1k.jpg.import" for sand in ("coast_sand_02", "damp_beach_sand")
@@ -68,6 +69,7 @@ CONTENT = {
     "world/light_haze.gdshader", "world/roller_door.gdshader", "world/skyline.gdshader",
     "world/steam.gdshader", "world/strand.gdshader", "world/weather/puddles.gdshaderinc",
     "world/shop_glass.gdshader", "world/reflection.gdshaderinc",
+    "world/gelato.gdc", "art/world/market/prices.webp.import",
 }
 
 
