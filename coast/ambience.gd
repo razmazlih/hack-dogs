@@ -29,6 +29,10 @@ var _shore_step := 0
 
 func build() -> void:
     name = "GoldenHour"
+    # Globals are shared by all viewports, including the live camera feeds.
+    # Reinitialise them when loading a second city in the same process.
+    RenderingServer.global_shader_parameter_set(&"harbour_time",_elapsed)
+    RenderingServer.global_shader_parameter_set(&"harbour_rain",float(raining))
     _compat = RenderingServer.get_current_rendering_method() == "gl_compatibility"
     var world := WorldEnvironment.new()
     add_child(world)
@@ -169,6 +173,7 @@ func set_night(on: bool, midday := false) -> void:
 func set_rain(enabled: bool) -> void:
     if enabled==raining: return
     raining=enabled
+    RenderingServer.global_shader_parameter_set(&"harbour_rain",float(enabled))
     environment.sky.sky_material.set_shader_parameter("raining",enabled)
     _water_material.set_shader_parameter("shower",enabled)
     _distant.set_shader_parameter("shower",enabled)
@@ -261,6 +266,7 @@ func _make_sailboats() -> void:
 
 func _process(delta: float) -> void:
     _elapsed += delta
+    RenderingServer.global_shader_parameter_set(&"harbour_time",_elapsed)
     _water_material.set_shader_parameter("sea_time",_elapsed)
     var eye := get_viewport().get_camera_3d()
     if eye: _bounce.global_position = eye.global_position+Vector3.UP*1.54-eye.global_basis.x*1.7
