@@ -14,6 +14,8 @@ uniform sampler2D webbing : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D complexion : repeat_disable, filter_linear_mipmap;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 
+uniform sampler2D quay : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D quay_night : source_color, repeat_enable, filter_linear_mipmap;
 uniform bool raining = false;
 uniform bool night = false;
 uniform sampler2D roof_heights : hint_default_black, repeat_disable, filter_linear;
@@ -21,7 +23,13 @@ instance uniform float shelter = 0.0;
 instance uniform vec4 phone = vec4(0.0);
 varying vec3 local_point;
 
+#include "res://characters/portrait.gdshaderinc"
+
 void vertex() {
+    int finish = int(round(UV2.x * 32.));
+    if (finish == 12 && UV2.y > .08 && dot(expression.zw,expression.zw) > .0) {
+        VERTEX += facial_offset(UV);
+    }
     local_point = VERTEX;
 }
 
@@ -72,6 +80,8 @@ vec3 scanner(vec2 uv, vec3 ink) {
 
 void fragment() {
     vec3 dye = COLOR.rgb;
+    float glint = .0;
+    vec3 reflection = vec3(0.);
     int finish = int(round(UV2.x * 32.0));
     float grazing = 1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
     float fuzz = grazing * grazing;
@@ -82,13 +92,13 @@ void fragment() {
 
     if (finish == 1) {
         // Washed shell cloth, with a coarser layer of uneven dye.
-        vec2 panel = UV * 10.5;
+        vec2 panel = UV * 17.2;
         float weave = texture(shell, panel).g;
         float wear = texture(twill, UV * vec2(2.35, 1.32)).g;
-        dye *= clamp(1.0 + (weave - 0.232) * 2.5 + (wear - 0.295) * 2.05, 0.46, 1.59);
+        dye *= clamp(1.0 + (weave - .232) * 1.72 + (wear - .295) * 1.94, 0.46, 1.59);
         dye += fuzz * 0.023;
         NORMAL_MAP = texture(shell_normal, panel).rgb;
-        NORMAL_MAP_DEPTH = 0.76;
+        NORMAL_MAP_DEPTH = .58;
         ROUGHNESS = clamp(texture(shell_roughness, panel).r + 0.24, 0.49, 0.92);
     } else if (finish == 3) {
         vec2 cloth = UV * vec2(4.5, 2.54);
@@ -111,50 +121,64 @@ void fragment() {
         ROUGHNESS = 0.39;
         METALLIC = 0.28;
     } else if (finish == 6) {
-        // Smoke-tinted lenses. Darken the zenith reflection under the brim.
-        float horizon = smoothstep(-0.12, 0.29, NORMAL.y);
-        dye += vec3(0.126, 0.179, 0.197) * (0.35 + horizon * 0.48 + fuzz);
-        ROUGHNESS = 0.35;
-        SPECULAR = 0.10;
-    } else if (finish == 7 || finish == 12) {
-        // The four principal portraits have a UV quadrant each. The weight
-        // fades around the ear, so the head and neck share continuous skin.
+        // The local quay, projected about the curved sunglass normals.
+        vec3 ray = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), .0)).xyz;
+        vec2 coord = vec2(atan(ray.x,ray.z)/TAU, -asin(clamp(ray.y,-1.,1.))/PI) + .5;
+        vec3 probe = night ? textureLod(quay_night, coord, 1.43).rgb : textureLod(quay, coord, 1.43).rgb;
+        float sky = smoothstep(-.1,.62,ray.y);
+        reflection = probe * vec3(.125,.205,.245) * (1. - .51 * sky + fuzz * .38);
+        dye += vec3(.041,.062,.080) * (.53 + .35 * sky + fuzz);
+        ROUGHNESS = .19;
+        SPECULAR = .135;
+    } else if (finish == 7 || finish == 12 || finish == 14) {
+        // Each atlas quadrant is registered to the local eye and lip positions.
+        // Its mask fades before the ears to keep neck tones continuous.
         vec2 grain_uv = UV * 11.8;
         float sheen = 0.0;
         if (finish == 12) {
             vec4 face = texture(complexion, UV);
-            dye *= mix(vec3(1.0), face.rgb * 2.0, UV2.y * 0.78);
+            dye = complexion_colour(dye, face.rgb, UV, UV2.y, COLOR.a);
             sheen = face.a * UV2.y;
             grain_uv = UV * 5.0;
         }
+        if (finish == 14) {
+            // A fine pigmented edge follows the upper lid as it closes.
+            float line = smoothstep(.004, .088 + fwidth(UV.y)*.32, UV.y);
+            dye *= mix(vec3(.28,.23,.24), vec3(.88,.82,.81), line);
+            grain_uv = UV * .30;
+        }
         vec3 pores = texture(grain, grain_uv).rgb;
-        dye *= 1.0 + (pores.z - 0.46) * 0.104;
-        dye += vec3(0.055, 0.018, 0.012) * fuzz;
+        dye *= vec3(1.0, 1.065, 1.093) * (1.0 + (pores.z - 0.46) * 0.082);
+        dye += vec3(.056, .031, .026) * fuzz;
         NORMAL_MAP = vec3(pores.xy, 1.0);
-        NORMAL_MAP_DEPTH = 0.16;
-        ROUGHNESS = 0.60 + (pores.z - 0.46) * 0.11 - sheen * 0.24;
-        SPECULAR = 0.245 + 0.084 * sheen;
+        NORMAL_MAP_DEPTH = 0.12;
+        ROUGHNESS = 0.60 + (pores.z - 0.46) * 0.11 - sheen * 0.16;
+        SPECULAR = .204 + .093 * sheen;
     } else if (finish == 13) {
-        // UV radius 1 is the outside of the limbal ring. Darken the iris
-        // under the upper lid, and let a corneal glint catch the sky.
-        float r = length(UV);
-        float iris = 1.0 - smoothstep(1.02, 1.16, r);
-        float iris_color = smoothstep(0.40, 0.55, r) * (1.0 - smoothstep(0.80, 1.07, r));
-        vec3 sclera = vec3(0.67, 0.58, 0.52) * (0.90 - 0.32 * smoothstep(-0.21, 0.65, UV.y));
-        vec3 amber = vec3(0.057, 0.043, 0.042) + iris_color * vec3(0.281, 0.168, 0.085);
-        amber += vec3(0.09, 0.098, 0.11) * smoothstep(-0.052, 0.61, UV.y);
-        dye = mix(sclera, amber, iris);
-        dye = mix(dye, vec3(0.95, 0.91, 0.85), UV2.y);
-        ROUGHNESS = 0.29;
-        SPECULAR = 0.145;
+        vec2 tangent_view = vec2(dot(VIEW,TANGENT), dot(VIEW,BINORMAL));
+        vec4 iris = eye_colour(UV, fract(UV2.y * 2.), tangent_view, expression.xy, night);
+        dye = iris.rgb;
+        glint = iris.a;
+        ROUGHNESS = .225;
+        SPECULAR = .08;
+    } else if (finish == 16) {
+        // Crossed metal strands disappear smoothly into the distant grille.
+        vec2 grid = UV * vec2(76.,495.);
+        float weave = cos(TAU*(grid.x+grid.y)) * cos(TAU*(grid.x-grid.y));
+        float coverage = 1. - smoothstep(.2,.64,max(fwidth(grid.x),fwidth(grid.y)));
+        dye = vec3(.232,.243,.267) * (.91 + .51 * weave * coverage);
+        METALLIC = .52;
+        ROUGHNESS = .39;
     } else if (finish == 8) {
         // Pigmented strands with a broad, soft rim.
         vec4 hair = texture(grain, UV * vec2(8.1, 4.8));
-        dye *= 0.80 + hair.a * 0.68;
-        dye += vec3(0.052, 0.044, 0.035) * fuzz * (hair.a + 0.5);
+        dye *= .75 + hair.a * .67;
+        float filaments = smoothstep(.31,.77,hair.a);
+        dye += vec3(.019,.015,.014) * filaments;
+        dye += vec3(.071, .059, .047) * fuzz * (hair.a + 0.5);
         NORMAL_MAP = vec3(hair.rg, 1.0);
         NORMAL_MAP_DEPTH = 0.55;
-        ROUGHNESS = 0.60 - (hair.a - 0.5) * 0.25;
+        ROUGHNESS = .57 - (hair.a - .5) * .28;
         SPECULAR = 0.23;
     } else if (finish == 11) {
         // Filter the dashes as a single thread once smaller than a pixel.
@@ -162,16 +186,16 @@ void fragment() {
         float thread = mix(step(0.24, fract(stitch)), 0.76, smoothstep(0.17, 0.55, fwidth(stitch)));
         dye *= mix(0.4, 1.0, thread);
     }
-    if (raining && finish != 5 && finish != 13) {
+    if (raining && shelter < .999 && finish != 5 && finish != 13) {
         // Face into the prevailing harbour wind. Keep the undersides matte.
         vec3 sky = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
         float exposure = smoothstep(-.30, .87, dot(sky, vec3(-.203, .975, -.087)));
         // The existing rain height field covers roofs and market awnings.
         vec3 feet = MODEL_MATRIX[3].xyz;
         float roof = textureLod(roof_heights, (feet.xz + vec2(144., 160.)) / 320., 0.).r;
-        float covered = max(shelter, smoothstep(1.2, 2.1, roof - feet.y));
-        float wet = (1.0 - .86 * covered) * (.13 + .87 * exposure);
-        bool skin = finish == 7 || finish == 12;
+        float covered = max(shelter, .86 * smoothstep(1.2, 2.1, roof - feet.y));
+        float wet = (1.0 - covered) * (.13 + .87 * exposure);
+        bool skin = finish == 7 || finish == 12 || finish == 14;
         bool cloth = finish == 1 || finish == 3 || finish == 9 || finish == 10 || finish == 11;
         if (cloth || skin || finish == 8) {
             dye *= 1.0 - wet * (cloth ? .22 : .082);
@@ -190,12 +214,17 @@ void fragment() {
         }
     }
     ALBEDO = OUTPUT_IS_SRGB ? dye : pow(max(dye, vec3(0.0)), vec3(2.2));
-    if (finish == 5 && phone.w > .0) {
+    if (finish == 12 || finish == 7 || finish == 14) {
+        BACKLIGHT = ALBEDO * vec3(.21,.075,.045);
+    }
+    if (finish == 6) {
+        EMISSION = reflection;
+    } else if (finish == 5 && phone.w > .0) {
         ALBEDO = vec3(.009);
         ROUGHNESS = .46;
         EMISSION = scanner(UV, COLOR.rgb) * phone.w;
     } else if (finish == 13) {
-        EMISSION = vec3(0.84, 0.90, 1.0) * (0.001 + UV2.y * 0.43);
+        EMISSION = vec3(.84,.90,1.) * (.0003 + glint * (night ? .094 : .42));
     } else if (finish == 4 || finish == 5) {
         EMISSION = ALBEDO * (finish == 5 ? 0.79 : 0.23);
     }

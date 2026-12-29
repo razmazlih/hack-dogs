@@ -25,6 +25,7 @@ const LEFT_THUMB := 24
 const RIGHT_THUMB := 25
 const DEG := PI / 180.0
 
+const Portrait := preload("res://characters/portrait.gd")
 const Umbrella := preload("res://characters/umbrella.gd")
 var _surface: MeshInstance3D
 var _screen_lit := false
@@ -59,10 +60,10 @@ var _turn := 0.0
 var _target_turn := 0.0
 var _device := -1
 var _mic := -1
-var _lid_l := -1
-var _lid_r := -1
+var _portrait: Portrait
+var _residual := Vector2.ZERO
+var _voice := Vector3.ZERO
 var _blink_period := 0.0
-var _blinking := false
 var _sling := -1
 var _swing := Vector3.ZERO
 var _swing_rate := Vector3.ZERO
@@ -115,8 +116,8 @@ func _init(skeleton: Skeleton3D, variant: int) -> void:
     _device = _rig.find_bone("Device")
     _mic = _rig.find_bone("Mic")
     _sling = _rig.find_bone("Sling")
-    _lid_l = _rig.find_bone("LidL")
-    _lid_r = _rig.find_bone("LidR")
+    if _rig.find_bone("LidL") >= 0 and _rig.find_bone("LidR") >= 0:
+        _portrait = Portrait.new(_rig, _surface, variant)
     _dwell = 1.10 + .36 * sin(variant * 2.43)
     _blink_period = 3.82 + .72 * sin(variant * 1.14)
 
@@ -186,8 +187,11 @@ func _attention(delta: float) -> void:
         desired.y += 15.0 * turn * (1.0 - smoothstep(.0, .25, _contact))
     elif desired.is_zero_approx() and _aim.is_zero_approx() and _intent.is_zero_approx() and absf(_shoulder) < .01:
         return
-    # Two damped stages soften changes of target. Cap angular speed even when
-    # the target switches from one extreme to the other in a single update.
+    var gaze_target := desired
+    if _state == "sing":
+        # Keep the singer facing the audience, even with a passer-by at the edge.
+        desired = desired.clamp(Vector2(-9., -19.), Vector2(9., 19.))
+    # Damp changes of target and cap angular speed even on an abrupt reversal.
     var rate := 2.1 if absf(turn) > .15 and _contact == 0.0 else 1.0
     _intent = _intent.lerp(desired, 1.0 - exp(-delta * 17. * rate))
     # Leave room for the head to unwind its own tilt as a glance takes
@@ -199,6 +203,7 @@ func _attention(delta: float) -> void:
             Gesture.LOOK: limit = 128.0
             _: limit = 166.0
     _aim = _aim.move_toward(_aim.lerp(_intent, 1.0 - exp(-delta * 14. * rate)), limit * delta)
+    _residual = gaze_target - _aim
     _shoulder = lerpf(_shoulder, _aim.y * .16, 1.0 - exp(-delta * 7.))
     var available := 1.0 - _phone * _phone
     var follow := _shoulder * available if _state == "ground" else 0.0
@@ -318,6 +323,10 @@ func _reach_prop(arm: int, goal: Vector3, hand: Quaternion, curl: float, weight:
 
 func animate(delta: float, speed: float, state: String, phone: bool) -> void:
     if _state != state:
+        if state == "drive" or _state == "drive":
+            # A steering wheel is close to the cabin camera. Keep rain off
+            # the driver's hands and sleeves until the door is open.
+            _surface.set_instance_shader_parameter(&"shelter", float(state == "drive"))
         _elapsed = 0.0
         _blend = 1.0 if _state == "" or state == "drive" or _state == "drive" else 0.0
         _previous = _rotation.duplicate()
@@ -350,7 +359,8 @@ func animate(delta: float, speed: float, state: String, phone: bool) -> void:
             _performance(state)
         _:
             _locomotion(delta)
-    if state == "ground" or state == "talk" or state == "serve":
+    _residual = Vector2.ZERO
+    if state in ["ground", "talk", "serve", "sing"]:
         _attention(delta)
     else:
         _intent = Vector2.ZERO
@@ -359,12 +369,14 @@ func animate(delta: float, speed: float, state: String, phone: bool) -> void:
         _shoulder = 0.0
     if state == "ground":
         _settle(delta)
+    if state == "sing":
+        _lift_mic()
     _interest = 0.0
     if _wants_cover or _opening > 0.0:
         var previous := _opening
         _hold_umbrella(delta)
-        if previous != _opening:
-            _surface.set_instance_shader_parameter("shelter", smoothstep(.44, .855, _opening))
+        if previous != _opening and state != "drive":
+            _surface.set_instance_shader_parameter(&"shelter", smoothstep(.44, .855, _opening))
         _wants_cover = false
     if _phone > 0.0 and state in ["ground", "talk", "react"]:
         _use_device()
@@ -377,6 +389,9 @@ func animate(delta: float, speed: float, state: String, phone: bool) -> void:
         if state == "climb":
             _rotation[LEFT_GRIP + i] = _angles(0, 0, sign_side * 16.0)
             _rotation[LEFT_THUMB + i] = _angles(0, 0, sign_side * 32.0)
+    if _singer and state == "sing":
+        _rotation[RIGHT_GRIP] = _angles(0., 0., -17.1)
+        _rotation[RIGHT_THUMB] = _angles(0., 0., -15.)
     if _opening > 0.0:
         _rotation[RIGHT_THUMB] = _rotation[RIGHT_THUMB].slerp(_angles(0, 0, -2), smoothstep(0., .44, _opening))
     if _phone > 0.0:
@@ -393,19 +408,10 @@ func animate(delta: float, speed: float, state: String, phone: bool) -> void:
         _rig.set_bone_pose_rotation(_index[i], _rotation[i])
     if _mic >= 0:
         _rig.set_bone_pose_scale(_mic, Vector3.ONE * maxf(.001, 1.0 - smoothstep(.0, .36, _phone)))
-    # Lids pivot about the eyeball. Leave them at rest between blinks.
-    if _lid_l >= 0 and _lid_r >= 0:
-        var phase := fposmod(_clock + 1.14, _blink_period)
-        if phase < .23 or _blinking:
-            _blinking = phase < .23
-            var close := smoothstep(.0, .076, phase) * (1.0 - smoothstep(.108, .23, phase))
-            var lid := _angles(-53.0 * close)
-            _rig.set_bone_pose_rotation(_lid_l, lid)
-            _rig.set_bone_pose_rotation(_lid_r, lid)
-            # Follow the cornea's curve at full closure.
-            var curvature := Vector3.ONE + Vector3(.055, .28, .135) * close
-            _rig.set_bone_pose_scale(_lid_l, curvature)
-            _rig.set_bone_pose_scale(_lid_r, curvature)
+    if _portrait:
+        var head := _rotation[HIPS] * _rotation[SPINE] * _rotation[CHEST]
+        head *= _rotation[NECK] * _rotation[HEAD]
+        _portrait.update(delta, _clock, _blink_period, state, _elapsed, _residual, _phone, head, _voice)
     if _sling >= 0:
         # The webbing is secured over the right shoulder. Let the free lower
         # end trail chest rotation, with a short rebound after each footfall.
@@ -809,6 +815,25 @@ func _airborne() -> void:
     _foot(LEFT_LEG, Vector3(-.126, .27 - t * .138, .44 - t * .49), -52.0 + t * 43.0)
 
 
+## Hold the microphone by its barrel. Solve after the glance so that its
+## grille follows the mouth even while the singer acknowledges the player.
+const MIC_GRILLE := Vector3(-.04235, -.06426, -.11714)
+const LIPS := Vector3(.0, .026, -.114)
+
+
+func _lift_mic() -> void:
+    var head := _rotation[NECK] * _rotation[HEAD]
+    var lips := _rest[NECK] + _rotation[NECK] * _rest[HEAD] + head * LIPS
+    var away := 1. - smoothstep(.0, .46, _voice.x)
+    var phrase := sin(_clock * TAU / 2.5)
+    var angle := _angles(139. + 3.5 * phrase - 4. * away, 6., -5. * phrase)
+    var gap := Vector3(.014, -.029 - .024 * away, -.073 - .019 * away)
+    var wrist := lips + head * gap - angle * MIC_GRILLE
+    _reach(RIGHT_ARM, Quaternion.IDENTITY, wrist - _rest[RIGHT_ARM],
+            Vector3(.57, -1., .18), angle, true)
+    _rotation[RIGHT_ARM + 3] = _angles(0, 0, -49.3)
+
+
 func _performance(state: String) -> void:
     var beat := sin(_clock * 5.2)
     var sway := sin(_clock * 2.6)
@@ -827,16 +852,14 @@ func _performance(state: String) -> void:
     _rotation[RIGHT_ARM + 1] = _angles(16, 7)
     match state:
         "sing":
+            _voice = Portrait.singing(_clock)
             _root.x *= 2.3
-            _rotation[HEAD] = _angles(5.0 + 5.0 * phrase, -4.0 * sway, 4.0 * beat)
-            _rotation[JAW] = _angles(-.5 - 9.0 * syllable)
-            var wrist := Vector3(.068, .252 + .010 * phrase, -.235 + .014 * beat)
-            _reach(RIGHT_ARM, Quaternion.IDENTITY, wrist - _rest[RIGHT_ARM],
-                    Vector3(.57, -1, .18), _angles(138))
-            _rotation[RIGHT_ARM + 3] = _angles(0, 0, -39)
-            _rotation[LEFT_ARM] = _angles(17 + 16 * phrase, -8, -23 - 12 * sway)
-            _rotation[LEFT_ARM + 1] = _angles(46 + 28 * phrase, -27 * beat)
-            _rotation[LEFT_ARM + 2] = _angles(13 * sway, 17, -21)
+            _rotation[HEAD] = _angles(1. + 4. * phrase + 3. * _voice.x, -4. * sway, 3. * beat)
+            _rotation[JAW] = _angles(-.35 - 8.5 * _voice.x)
+            _rotation[LEFT_ARM] = _angles(12. + 10. * phrase, -9., -16. - 8. * sway)
+            _rotation[LEFT_ARM + 1] = _angles(34. + 21. * phrase + 14. * _voice.x, -19. * beat)
+            _rotation[LEFT_ARM + 2] = _angles(13. * sway, 17., -21.)
+            _rotation[LEFT_ARM + 3] = _angles(0., 0., 12. + 8. * phrase)
         "serve":
             # Lean into the counter with one hand while the other sorts the stock.
             var reach := .5 + .5 * sin(_clock * 1.88)
