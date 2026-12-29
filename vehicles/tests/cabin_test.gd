@@ -1,5 +1,6 @@
 extends SceneTree
 ## Run with godot --headless --script res://vehicles/tests/cabin_test.gd.
+const Details = preload("res://vehicles/cabin_details.gd")
 const Traffic = preload("res://vehicles/traffic.gd")
 var fleet := Traffic.new()
 var errors := 0
@@ -15,6 +16,19 @@ func _check(value: bool, description: String) -> void:
 		push_error(description)
 
 
+func _lining(art: Traffic.Motorcar.FleetArt) -> void:
+	var cabin := fleet._cockpit._cabins[art.model]
+	_check(cabin.has_node("Headliner"), "Roof lining follows the selected model")
+	var surface := art.shell.mesh.surface_get_arrays(art._slots.glass)
+	var glass: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
+	for i in range(-8,9):
+		var upper := Details._edge(art.model, .94 * float(i) / 8., .918)
+		var gap := INF
+		for v in glass:
+			gap = minf(gap,upper.distance_to(v))
+		_check(gap < .008,"Seal meets the top of the glass within eight millimetres")
+
+
 func _seat(id: String) -> void:
 	var car := fleet._cars[id]
 	fleet.set_occupied(id)
@@ -24,6 +38,7 @@ func _seat(id: String) -> void:
 	var glass := car.art.shell.get_surface_override_material(car.art._slots.glass) as ShaderMaterial
 	_check(glass.get_shader_parameter("inside") and not car.art.interior.visible,
 			"Switch to the occupied interior and glass in " + id)
+	_lining(car.art)
 	var neutral := fleet.cabin_transform(id)
 	var eye := car.to_local(neutral.origin)
 	_check(eye.y > 1.1 and eye.y < 1.59 and absf(eye.x) < .35 and eye.z < .65,
@@ -46,6 +61,12 @@ func _seat(id: String) -> void:
 	_check(not heads[0].is_equal_approx(heads[2]), "Head follows the bend")
 	_check(fleet._cockpit._speed.text == "58" and fleet._cockpit._gear.text == "D",
 			"Speedometer shows km/h in drive")
+	var cockpit := fleet._cockpit
+	var mark := Details.START - Details.TRAVEL * 58./Details.MAX_KMH
+	_check(is_zero_approx(angle_difference(cockpit._needles[1].rotation.z,mark)),
+			"Speed needle agrees with the digital readout")
+	_check(is_equal_approx(cockpit._chart.get_shader_parameter("revs"),cockpit._rpm/Details.MAX_RPM),
+			"Rev bar and dial share one engine speed")
 	car.speed = -3.0
 	fleet._steer_driver(.016, car)
 	_check(fleet._cockpit._speed.text == "11" and fleet._cockpit._gear.text == "R",
@@ -58,7 +79,12 @@ func _seat(id: String) -> void:
 	var wet_phase: float = glass.get_shader_parameter("phase")
 	_check(is_equal_approx(wet_phase, .41) and is_equal_approx(wet_phase,
 			wipers._blades.get_shader_parameter("phase")), "Clear water in step with both blades")
+	_check(glass.shader == car.art.WINDSCREEN_SHADER and glass.get_shader_parameter("airflow") < .0,
+			"Refractive glass responds to reversing")
+	car.speed = 20.
 	fleet._steer_driver(2.58, car)
+	_check(glass.get_shader_parameter("film_clock") > 2.58 and glass.get_shader_parameter("airflow") > .72,
+			"Drops continue moving across wipe cycles and change direction at speed")
 	_check(is_equal_approx(glass.get_shader_parameter("phase"), wet_phase), "Repeat the wipe cycle")
 	fleet.cabin_view(false)
 	fleet._steer_driver(.016, car)
@@ -66,6 +92,7 @@ func _seat(id: String) -> void:
 	fleet.set_rain(false)
 	fleet.set_occupied("")
 	glass = car.art.shell.get_surface_override_material(car.art._slots.glass) as ShaderMaterial
+	_check(glass.shader == car.art.GLASS_SHADER, "Do not sample the street view for ordinary traffic")
 	_check(not glass.get_shader_parameter("inside") and car.art.interior.visible
 			and not fleet._cockpit.visible, "Release cabin when leaving " + id)
 

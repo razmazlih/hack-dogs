@@ -10,6 +10,8 @@ const PANES := {
 var _blades := ShaderMaterial.new()
 var _glass: ShaderMaterial
 var _phase := 0.0
+var _film_clock := 0.0
+var _airflow := 0.0
 
 
 func _ready() -> void:
@@ -55,16 +57,23 @@ func fit(model: String) -> void:
 	_blades.set_shader_parameter("windscreen", PANES[model][0])
 	_blades.set_shader_parameter("height_profile", PANES[model][1])
 	_phase = 0.0
+	_film_clock = 0.0
+	_airflow = 0.0
 
 
-func advance(delta: float, wet: bool) -> void:
+func advance(delta: float, wet: bool, speed: float) -> void:
 	if not wet:
 		if visible:
 			hide()
 			_phase = 0.0
+			_airflow = 0.0
 		return
 	if not visible:
 		show()
 	_phase = fmod(_phase + delta, 2.58)
+	_film_clock += delta
+	_airflow = lerpf(_airflow, clampf(speed / 24., -.35, 1.), 1. - exp(-delta * 1.6))
+	_glass.set_shader_parameter("film_clock", _film_clock)
+	_glass.set_shader_parameter("airflow", _airflow)
 	_blades.set_shader_parameter("phase", _phase)
 	_glass.set_shader_parameter("phase", _phase)

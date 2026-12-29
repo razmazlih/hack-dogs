@@ -4,6 +4,7 @@ uniform sampler2D quay : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D avenue : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D beads : filter_linear_mipmap, repeat_enable;
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
+global uniform float harbour_time;
 uniform bool night = false;
 uniform bool rain = false;
 
@@ -54,7 +55,7 @@ vec4 imperfections(float scale) {
 vec3 droplets(float scale, float streaks) {
 	vec2 uv = abs(panel_normal.x) > 0.69 ? panel.zy : panel.xy;
 	uv = abs(panel_normal.y) > 0.73 ? panel.xz : uv;
-	vec2 drift = uv * vec2(2.6, 0.169) + vec2(0.0, TIME*0.051);
+	vec2 drift = uv * vec2(2.6, 0.169) + vec2(0.0, harbour_time*0.051);
 	vec4 film = texture(grain,drift);
 	vec3 water = texture(beads,uv*scale).rgb;
 	float drip = smoothstep(0.66,0.84,film.r)*streaks;

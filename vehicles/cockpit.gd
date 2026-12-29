@@ -1,6 +1,7 @@
 extends Node3D
 ## Detailed controls are shared between cars, like the seated courier.
 const Art = preload("res://vehicles/fleet_art.gd")
+const Details = preload("res://vehicles/cabin_details.gd")
 const Motion = preload("res://characters/motion.gd")
 const CABINS := {
 	"coupe": preload("res://art/vehicles/coupe_cabin.res"),
@@ -39,10 +40,14 @@ func _ready() -> void:
 	_fill.omni_range = 1.23
 	_fill.omni_attenuation = 0.63
 	_fill.light_color = Color("c0deeb")
-	_fill.light_energy = 0.15
-	_fill.light_specular = 0.18
+	_fill.light_energy = .24
+	_fill.light_specular = .024
+	_fill.light_cull_mask = Details.LAYER | 2
+	_fill.light_volumetric_fog_energy = 0.
+	_fill.light_size = .04
 	_instruments()
 	wheel = Art._part(_axle, WHEEL, Color.WHITE, 30.0)
+	wheel.layers = Details.LAYER
 
 
 func install(art: Art) -> void:
@@ -52,7 +57,8 @@ func install(art: Art) -> void:
 	_wipers.fit(model)
 	if not _cabins.has(model):
 		_cabins[model] = Art._part(self, CABINS[model], Color.WHITE, 42.0)
-		_cabins[model].layers = preload("res://vehicles/rear_view.gd").EXCLUDE_FROM_FEED
+		_cabins[model].layers = Details.LAYER
+		Details.headliner(_cabins[model],model,Art._finish("hide"))
 		for i in _cabins[model].mesh.get_surface_count():
 			if _cabins[model].mesh.surface_get_name(i) == "mirror":
 				_cabins[model].set_surface_override_material(i, _mirror)
@@ -68,7 +74,7 @@ func install(art: Art) -> void:
 	_display.position = Vector3(.021,hip.y + .849*_seat.w,hip.z - .641*_seat.w)
 	_display.scale = Vector3.ONE * _seat.w
 	_dials.scale = _display.scale
-	_fill.position = hip + Vector3(.39,1.128,-.416)*_seat.w
+	_fill.position = hip + Vector3(.32,1.253,-.332)*_seat.w
 	_axle.position = hip + Motion.WHEEL_CENTER * _seat.w
 	_axle.rotation.x = Motion.WHEEL_TILT
 	_axle.scale = Vector3.ONE * _seat.w
@@ -90,6 +96,7 @@ func _label(parent: Node3D, text: String, at: Vector3, height: float, tint: Colo
 
 
 func _instruments() -> void:
+	Details.dial_marks(_dials)
 	var screen := MeshInstance3D.new()
 	var quad := QuadMesh.new()
 	quad.size = Vector2(.368,.187)
@@ -110,7 +117,7 @@ func _instruments() -> void:
 	for side in [-1.0,1.0]:
 		var pivot := Node3D.new()
 		_dials.add_child(pivot)
-		pivot.position = Vector3(side*.113,-.006,.033)
+		pivot.position = Vector3(side*.113,0.,.033)
 		var needle := MeshInstance3D.new()
 		needle.mesh = hand
 		needle.material_override = material
@@ -122,13 +129,13 @@ func _instruments() -> void:
 
 
 func apply(angle: float, speed: float, delta: float, inside: bool) -> void:
-	_wipers.advance(delta, inside and Art._rain)
+	_wipers.advance(delta, inside and Art._rain, speed)
 	wheel.rotation.z = angle
 	if _night != Art._night:
 		_night = Art._night
 		Art._reflections(_mirror)
 		_chart.set_shader_parameter("after_dark",_night)
-		_fill.light_energy = .082 if _night else .15
+		_fill.light_energy = .40 if _night else .24
 	var heading := -global_basis.z
 	var p := global_position
 	_chart.set_shader_parameter("vehicle", Vector2(p.x,p.z))
@@ -142,14 +149,15 @@ func apply(angle: float, speed: float, delta: float, inside: bool) -> void:
 		_gear.text = gear
 	var rpm := 890.0 + absf(speed) * 400.0 / (1.0 + floorf(kmh/34.0)*.56)
 	_rpm = lerpf(_rpm,rpm,1.0-exp(-delta*8.0))
-	_needles[0].rotation.z = PI*(1.224 - 1.448 * minf(1.0,_rpm/8000.0))
-	_needles[1].rotation.z = PI*(1.224 - 1.448 * minf(1.0,kmh/180.0))
+	_chart.set_shader_parameter("revs",_rpm/Details.MAX_RPM)
+	_needles[0].rotation.z = Details.START - Details.TRAVEL * minf(1.,_rpm/Details.MAX_RPM)
+	_needles[1].rotation.z = Details.START - Details.TRAVEL * minf(1.,kmh/Details.MAX_KMH)
 
 
 static func viewpoint(art: Art, look: Vector2) -> Transform3D:
 	var seat := art.seat
-	var pivot := Vector3(seat.x, seat.y, seat.z) + seat.w * Vector3(.385, 1.309, .192)
+	var pivot := Vector3(seat.x, seat.y, seat.z) + seat.w * Vector3(.376, 1.293, .167)
 	var yaw := clampf(look.x, -.65, .65)
 	var pitch := clampf(look.y, -.32, .22)
 	return art.shell.global_transform * Transform3D(
-			Basis.from_euler(Vector3(-.183 + pitch, .159 + yaw, 0.0)), pivot)
+			Basis.from_euler(Vector3(-.160 + pitch, .149 + yaw, 0.0)), pivot)

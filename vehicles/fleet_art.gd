@@ -79,6 +79,7 @@ var _state: Dictionary[String, bool] = {}
 const TRIM_SHADER := preload("res://vehicles/cabin_trim.gdshader")
 const PAINT_SHADER := preload("res://vehicles/enamel.gdshader")
 const GLASS_SHADER := preload("res://vehicles/laminated.gdshader")
+const WINDSCREEN_SHADER := preload("res://vehicles/windscreen.gdshader")
 const RUBBER_SHADER := preload("res://vehicles/rubber.gdshader")
 const BEADS := preload("res://art/vehicles/beads.res")
 const GRAIN := preload("res://art/vehicles/finish.res")
@@ -109,8 +110,10 @@ static func wet_finish(on: bool) -> void:
 static func night_probes(on: bool) -> void:
 	_night = on
 	for surface: Material in _materials.values():
-		if surface is ShaderMaterial and surface.shader in [PAINT_SHADER, GLASS_SHADER]:
+		if surface is ShaderMaterial and surface.shader in [PAINT_SHADER, GLASS_SHADER, WINDSCREEN_SHADER]:
 			_reflections(surface)
+		elif surface is ShaderMaterial and surface.shader == TRIM_SHADER:
+			surface.set_shader_parameter("night",on)
 
 
 static func _finish(slot: String, pigment := Color.WHITE, active := false) -> Material:
@@ -121,12 +124,13 @@ static func _finish(slot: String, pigment := Color.WHITE, active := false) -> Ma
 		var trim := ShaderMaterial.new()
 		trim.shader = TRIM_SHADER
 		trim.set_shader_parameter("grain", GRAIN)
+		trim.set_shader_parameter("night", _night)
 		_materials[key] = trim
 		return trim
 	if slot in ["body", "metal", "glass", "rubber", "inside"]:
 		var finish := ShaderMaterial.new()
 		finish.shader = {"body": PAINT_SHADER, "metal": PAINT_SHADER,
-				"glass": GLASS_SHADER, "inside": GLASS_SHADER, "rubber": RUBBER_SHADER}[slot]
+				"glass": GLASS_SHADER, "inside": WINDSCREEN_SHADER, "rubber": RUBBER_SHADER}[slot]
 		finish.set_shader_parameter("grain", GRAIN)
 		finish.set_shader_parameter("rain", _rain)
 		if slot == "inside":
