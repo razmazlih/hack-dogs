@@ -1,10 +1,10 @@
 # REMOTE · שלט רחוק
 
-**[הורדת המשחק למק · Remote.zip · גרסה 0.3.0](https://github.com/razmazlih/hack-dogs/raw/refs/heads/macos-v0.3.0/Remote.zip)**
+**[הורדת המשחק למק · Remote.zip · גרסה 0.3.1](https://github.com/razmazlih/hack-dogs/raw/refs/heads/macos-v0.3.1/Remote.zip)**
 
 חלצו את הקובץ, גררו את `Remote.app` לתיקיית היישומים ופתחו אותו. במק עם Apple Silicon נדרש macOS 13 ומעלה. אין צורך להתקין Godot.
 
-[הוראות התקנה](#install) · [הורדה דרך עמוד הקובץ ב־GitHub](https://github.com/razmazlih/hack-dogs/blob/macos-v0.3.0/Remote.zip) · [קוד המקור של הבנייה](https://github.com/razmazlih/hack-dogs/tree/94ba141349da74aafd1766aae8b6fddfba76ff62) · [קובץ אימות SHA-256](https://raw.githubusercontent.com/razmazlih/hack-dogs/macos-v0.3.0/Remote.zip.sha256)
+[הוראות התקנה](#install) · [הורדה דרך עמוד הקובץ ב־GitHub](https://github.com/razmazlih/hack-dogs/blob/macos-v0.3.1/Remote.zip) · [קוד המקור של הבנייה](https://github.com/razmazlih/hack-dogs/tree/f0fe8a542274313d7ee65b438ea0fbcb1f3a873d) · [קובץ אימות SHA-256](https://raw.githubusercontent.com/razmazlih/hack-dogs/macos-v0.3.1/Remote.zip.sha256)
 
 משחק הרפתקה בגוף שלישי בנמל גלים, רובע חוף ישראלי בדיוני. בשוק מנגנת זמרת רחוב. טלפון אחד יכול להביא אליה את אנשי הסאונד, להדליק את כל הפנסים או להעביר אתכם למצלמה בצד השני של העיר.
 
@@ -20,7 +20,8 @@
 - **על החוף** הגלים משאירים קצף ופס חול רטוב. המעבורת והיאכטות מתנדנדות לפי גובה המים שמתחתיהן. מעבר למפרץ רואים בתים מדורגים, גגות רעפים ואורות לאורך הרציף.
 - **בכביש** המרכב נוטה בפנייה ושוקע בבלימה. בגשם פנסי המכוניות משתקפים בשלוליות והמגבים מפנים טיפות מהשמשה. אחרי שהגשם פוסק, הכביש מתייבש בהדרגה.
 - **במפה** הרחובות, הבניינים והדוכנים נגזרים מהעיר עצמה. הטלפון, המכ״ם, לוח המחוונים וחדר הבקרה מציגים את אותה מפה.
-- **בשמירה קיימת** אפשר להמשיך מהנקודה שבה עצרתם בגרסה 0.1 או 0.2. החליפו רק את היישום בתיקיית היישומים.
+- **בגרסה 0.3.1** האיתות על הדלת נע יחד איתה, ואורות הבלימה והפנסים מתעדכנים גם כשהדלת פתוחה. תוקנה גם תקלה במנוע התאורה כשמכונית חולפת בזמן הכניסה לרכב.
+- **בשמירה קיימת** אפשר להמשיך מהנקודה שבה עצרתם בגרסאות 0.1, 0.2 או 0.3.0. החליפו רק את היישום בתיקיית היישומים.
 
 | צהריים בחוף | נהיגה בלילה |
 | --- | --- |
@@ -30,12 +31,12 @@
 
 ## הפעלה במק
 
-1. [הורידו את Remote.zip](https://github.com/razmazlih/hack-dogs/raw/refs/heads/macos-v0.3.0/Remote.zip), חלצו אותו והעבירו את `Remote.app` לתיקיית היישומים. למפתחים יש גם [הוראות בנייה מקוד המקור](#build).
+1. [הורידו את Remote.zip](https://github.com/razmazlih/hack-dogs/raw/refs/heads/macos-v0.3.1/Remote.zip), חלצו אותו והעבירו את `Remote.app` לתיקיית היישומים. למפתחים יש גם [הוראות בנייה מקוד המקור](#build).
 2. חברו שלט Xbox או PlayStation ב־Bluetooth או ב־USB ופתחו את המשחק. אפשר לשחק גם עם מקלדת ועכבר.
 3. הבנייה המקומית חתומה בחתימה עצמית מסוג ad hoc וללא אישור נוטריון של Apple. אם macOS חוסם אותה, בדקו את המקור ואת חתימת הקובץ. אם אתם סומכים עליו, נסו לפתוח פעם אחת ואז בחרו **הגדרות המערכת › פרטיות ואבטחה › פתיחה בכל זאת**.
 4. אחרי הכניסה לחצו על כפתור בשלט. המשחק מתאים את הסמלים לשלט האחרון שזוהה. אפשר לקבוע אותם ידנית ב**הגדרות › סמלי שלט** ולכוון רגישות, היפוך אנכי, רטט ושטח מת.
 
-אם ההורדה הישירה אינה מתחילה, פתחו את [עמוד הקובץ](https://github.com/razmazlih/hack-dogs/blob/macos-v0.3.0/Remote.zip) ולחצו **Download raw file**. גודל ההורדה כ־227 מגה־בייט (226,854,979 בתים).
+אם ההורדה הישירה אינה מתחילה, פתחו את [עמוד הקובץ](https://github.com/razmazlih/hack-dogs/blob/macos-v0.3.1/Remote.zip) ולחצו **Download raw file**. גודל ההורדה כ־227 מגה־בייט (226,855,940 בתים).
 
 היישום הוא Universal וכולל גרסאות ל־Apple Silicon ול־Intel. היעד העיקרי הוא Apple Silicon עם macOS 13 ומעלה ו־Metal. אפשר לבדוק את תקינות ההורדה מתיקיית ההורדות אם הורדתם גם את קובץ הביקורת.
 
@@ -130,13 +131,15 @@ mkdir -p build
 python3 tools/verify_macos.py build/Remote.zip
 ```
 
-הבדיקות רצות עם שמירות מבודדות. בדיקות אלו מדמות קלט ושני סוגי שלטים. בדיקות גרפיות דורשות צג ומנוע Forward+.
+הבדיקות רצות עם שמירות מבודדות ומדמות קלט משני סוגי שלטים. כדי לבדוק גם את התאורה בפתיחת הדלת, את הסתרת השמש, את מסך הפתיחה, את מצבי התצוגה ואת המראה האחורית, הריצו את חמש הבדיקות הגרפיות עם צג ומנוע Forward+. אם Godot מדווח על שגיאה בזמן הסגירה, הבדיקה נכשלת גם אם התהליך הסתיים בהצלחה.
 
 ```sh
-"$GODOT" --audio-driver Dummy --fixed-fps 60 --script res://tests/startup_test.gd -- --test-launch
-"$GODOT" --audio-driver Dummy --fixed-fps 30 --disable-render-loop --script res://tests/lens_test.gd -- --qa
-"$GODOT" --audio-driver Dummy --fixed-fps 30 --script res://tests/quality_test.gd -- --qa
-"$GODOT" --audio-driver Dummy --fixed-fps 30 --script res://tests/mirror_test.gd -- --qa
+./tools/check.sh --graphics
+```
+
+להקלטת סיבוב בנמל, כולל מעבר מהשוק לרכב, שידור מחדר הבקרה וזיקוקים מעל המפרץ, הפעילו את הפקודה הבאה.
+
+```sh
 "$GODOT" --fixed-fps 24 --resolution 1920x1080 --write-movie "$PWD/build/Harbour.png" --script res://tests/after_hours.gd -- --qa --exercise-audio
 ```
 
