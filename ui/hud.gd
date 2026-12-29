@@ -196,13 +196,6 @@ func _hint_bar() -> void:
         right("שרשרת   ·   %d פעולות" % chain.size(),center.x-23,center.y,17,WHITE,bold,145)
         pill(c.glyph("trigger"),center.x-222,center.y,INK_2,WHITE,14)
 
-func _map_line(center: Vector2, axis: Vector2, location: float, width: float, col: Color, transform_yaw: float, radius: float) -> void:
-    if absf(location)>=radius-1: return
-    var half:=sqrt(maxf(0.,radius*radius-location*location))
-    var p := center+axis.rotated(transform_yaw)*location
-    var d:=axis.orthogonal().rotated(transform_yaw)*half
-    line(p-d,p+d,col,width)
-
 func _radar() -> void:
     var world: Vector3 = game.pilot_position()
     var center:=Vector2(139,size.y-148)
@@ -212,23 +205,8 @@ func _radar() -> void:
     var col:=RED if game.chasing else MINT
     draw_circle(center,radius+6,Color(.015,.039,.062,.82),true,-1,true)
     circle(center,radius+5,Color(WHITE,.34),1.3)
-    draw_circle(center,radius,Color(.041,.13,.166,.91))
-    var shore := (world.x+116.)*k
-    if shore<=-radius+.12:
-        # At sea a 360° arc starts and ends on the same vertex.
-        draw_circle(center,radius,Color("155366"))
-    elif shore<radius-.12:
-        var half := acos(clampf(shore/radius,-1.,1.))
-        var ocean:=PackedVector2Array()
-        for i in 41:
-            ocean.append(center+Vector2.LEFT.rotated(yaw-half+2.*half*i/40.)*radius)
-        draw_colored_polygon(ocean,Color("155366"))
-    for x in [-104,-88,-68,0,68,136]:
-        _map_line(center,Vector2.RIGHT,(x-world.x)*k,(4.7 if x < -68 else 9.5)*k,Color("3f5960"),yaw,radius)
-    if world.x>=-116.:
-        for z in [-132,-66,0,66,132]:
-            _map_line(center,Vector2.DOWN,(z-world.z)*k,7.5*k,Color("3f5960"),yaw,radius)
     var adjusted := Vector2(world.x,world.z)
+    game.chart.draw_radar(self,adjusted,yaw,center,radius,k)
     for id in game.grid.devices:
         var dev: Dictionary = game.grid.devices[id]
         var focused: bool = id==game.grid.target
@@ -244,7 +222,11 @@ func _radar() -> void:
         elif dev.kind=="drone":
             circle(dot,3.2,MINT)
         elif dev.kind=="car":
-            draw_rect(Rect2(dot-Vector2(2,3),Vector2(4,6)),Color(MINT,.76))
+            var heading: Vector3 = -dev.node.global_basis.z
+            var nose := Vector2(heading.x,heading.z).rotated(yaw).normalized()
+            var side := nose.orthogonal()*1.84
+            draw_colored_polygon(PackedVector2Array([dot+nose*3.86,dot+nose*1.7+side,
+                dot-nose*3.07+side,dot-nose*3.07-side,dot+nose*1.7-side]),Color(MINT,.907))
         else:
             draw_circle(dot,2.39,Color(WHITE,.83))
     if game.chasing:
@@ -256,7 +238,9 @@ func _radar() -> void:
     var fan:=PackedVector2Array([center])
     for i in 15:
         fan.append(center+Vector2.UP.rotated(-.788+i*.1125)*radius)
-    draw_colored_polygon(fan,Color(MINT,.107))
+    var falloff := PackedColorArray([Color(MINT,.247)])
+    for i in 15: falloff.append(Color(MINT,.018))
+    draw_polygon(fan,falloff)
     circle(center,radius,LIGHT_EDGE)
     var north:=center+Vector2.UP.rotated(yaw)*(radius+1.5)
     draw_circle(north,11.4,INK)

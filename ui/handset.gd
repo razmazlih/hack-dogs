@@ -218,17 +218,13 @@ func _home_card(r: Rect2) -> void:
     # A compact, live motion chart of traffic and the coastline.
     var o := r.position + Vector2(13,14)
     var a := Rect2(o,Vector2(143,96))
-    box(a,Color("102832"),10)
-    box(Rect2(o+Vector2(8,6),Vector2(21,84)),Color("225766"),6)
-    for xx in [32,61,92,123]:
-        line(o+Vector2(xx,4),o+Vector2(xx,92),Color("345966"),4)
-    for yy in [15,35,55,75]:
-        line(o+Vector2(27,yy),o+Vector2(137,yy),Color("345966"),4)
+    box(a.grow(3.),Color("102832"),6)
+    game.chart.draw_phone(self,a)
     for id in game.grid.by_kind.get("car",[]):
         var pos: Vector3 = game.grid.locate(id)
-        draw_circle(o+Vector2(29+(pos.x+83)*.44,48+pos.z*.285),1.8,SLATE)
+        draw_circle(a.get_center()+on_chart(pos)*a.size/320.,1.55,SLATE)
     var me: Vector3 = game.pilot_position()
-    var dot := o+Vector2(29+(me.x+83)*.44,48+me.z*.285)
+    var dot := a.get_center()+on_chart(me)*a.size/320.
     circle(dot,8.,Color(MINT,.65))
     draw_circle(dot,4.,MINT)
     right("נמל גלים",r.end.x-19,r.position.y+33,26,WHITE,bold)
@@ -242,18 +238,15 @@ func _large_map(max_x: float) -> void:
     box(_map_rect.grow(10.),DARK,20,LIGHT_EDGE)
     var s := side/320.
     var center := _map_rect.get_center()
-    draw_rect(_map_rect,Color("132932"))
-    draw_rect(Rect2(origin,Vector2(44*s,side)),Color("144959"))
+    game.chart.draw_phone(self,_map_rect)
     for i in range(-14,15):
         line(center+Vector2(-160,i*10)*s,center+Vector2(160,i*10)*s,Color(WHITE,.05),1)
         line(center+Vector2(i*10,-160)*s,center+Vector2(i*10,160)*s,Color(WHITE,.05),1)
-    for x in [-104,-88,-68,0,68,136]:
-        var width := 5.*s if x < -68 else 10.*s
-        line(center+Vector2(x,-150)*s,center+Vector2(x,150)*s,Color("38535e"),width)
-    for z in [-132,-66,0,66,132]:
-        line(center+Vector2(-68,z)*s,center+Vector2(136,z)*s,Color("38535e"),10.*s)
     for info in [[-87,85,"הטיילת"],[-30,-99,"המרינה"],[34,-32,"לב העיר"],[97,38,"עסקים"],[15,98,"המלאכה"]]:
-        label(info[2],center.x+float(info[0])*s,center.y+float(info[1])*s,17,Color(WHITE,.57),bold)
+        var at_label := center+Vector2(info[0],info[1])*s
+        var span := px(info[2],17,bold)+19.
+        box(Rect2(at_label-Vector2(span*.5,13.),Vector2(span,26)),Color(INK,.85),8)
+        label(info[2],at_label.x,at_label.y,17,Color(WHITE,.83),bold)
     var at: Vector3 = game.pilot_position()
     var m := center+on_chart(at)*s
     var current: Dictionary = game.phone.rows[game.phone.cursor]

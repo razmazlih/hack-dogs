@@ -62,11 +62,22 @@ func walk_surface(start: Vector3, expected: String) -> void:
     check(g.footfalls.planted-contacts>=2 and g.footfalls.last_sound==expected,
         "Terrain contact at %s expected %s, got %s"%[start,expected,g.footfalls.last_sound])
 
+func _test_chart() -> void:
+    const Chart = preload("res://ui/chart.gd")
+    var map := Chart.raster(g.city)
+    check(map.get_size()==Vector2i(g.chart.texture.get_size()),"Shared radar and phone chart")
+    for sample in [[Vector2(-142.,33.),Chart.SEA],[Vector2(-112.,33.),Chart.FORESHORE],
+            [Vector2(2.,33.),Chart.ROAD],[Vector2(-46.,-86.),Chart.ROOF],
+            [Vector2(21.,84.),Chart.ROOF],[Vector2(34.,33.),Chart.LAND]]:
+        var pixel := Vector2i(Chart.uv(sample[0])*Chart.PIXELS)
+        check(map.get_pixelv(pixel).is_equal_approx(sample[1]),"Chart aligns with the city at "+str(sample[0]))
+
 func run() -> void:
     g = load("res://app/remote.tscn").instantiate()
     root.add_child(g)
     await frames(9)
     check(g.ready_to_play and g.grid.devices.size()>=200, "City registration")
+    _test_chart()
     check(g.grid.by_kind.person.size()==42 and g.grid.by_kind.car.size()==42, "Cast and vehicles")
     check(g.scanner.aimed=="person_00","Opening selection · "+g.scanner.aimed)
     check(g.player.is_on_floor() and g.player.position.distance_to(g.player.START)<.25,"Spawn on ground")
