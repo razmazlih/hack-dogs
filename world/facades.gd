@@ -154,3 +154,32 @@ func balcony_detail(x: float, y: float, w: float, stripe: Color) -> void:
 			var sx := s*(w*.5-.083)
 			g.rod(Vector3(sx,1.806,.076),Vector3(sx,2.413,1.275),.033,IRON,"alloy",76)
 	g.pop()
+
+
+# The rail is just behind the flower boxes. A separate stream keeps the
+# balconies, road layout and device locations independent of each clothesline.
+func laundry(x: float, y: float, w: float) -> void:
+	var dyes := [WHITE,Color("9ab6c3"),Color("994745"),Color("426474"),Color("d9ae74")]
+	var linen := RandomNumberGenerator.new()
+	linen.seed = hash(g.frame*Vector3(x,y,0))
+	g.push(Vector3(x,y+1.96,1.046))
+	var half := w*.46
+	for side: int in [-1,1]:
+		g.box(Vector3(side*half,-.475,0),Vector3(.031,.976,.027),IRON,"alloy",Basis.IDENTITY,76)
+		var a := Vector3(side*half,0,0)
+		var b := Vector3(0,-.097,0)
+		g.box(a.lerp(b,.5),Vector3(a.distance_to(b),.013,.014),DARK,"alloy",Basis(Vector3.BACK,side*atan(.097/half)),76)
+	for i in range(-1,2):
+		if i!=0 and linen.randf()<.18: continue
+		var shirt := linen.randf()<.49
+		var span := linen.randf_range(.59,.73)
+		var length := linen.randf_range(.55,.69) if shirt else linen.randf_range(.72,.96)
+		var dx := i*.84+linen.randf_range(-.042,.042)
+		var p := Vector3(dx,-.097*(1.-absf(dx)/half),0.)
+		var slope := Basis(Vector3.BACK,signf(dx)*atan(.097/half))
+		var shade: Color = dyes[linen.randi()%dyes.size()]
+		g._add("shirt" if shirt else "towel","cotton",p,Vector3(span,length,1.),shade,slope,76)
+		for side: int in [-1,1]:
+			var hook := side*span*(.312 if shirt else .435)
+			g.box(p+slope*Vector3(hook,-.01,.003),Vector3(.023,.064,.034),COPPER,"timber",slope,44)
+	g.pop()

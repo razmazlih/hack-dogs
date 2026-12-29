@@ -16,6 +16,8 @@ func _init(builder: Geometry) -> void:
 	g._meshes["pennant"] = _pennant()
 	g._meshes["scallop"] = _awning(true)
 	g._meshes["canvas"] = _awning(false)
+	g._meshes["shirt"] = _washing(true)
+	g._meshes["towel"] = _washing(false)
 
 func pennant(p: Vector3, wire: Vector3, hue: Color) -> void:
 	var angle := atan2(-wire.z,wire.x)
@@ -78,6 +80,35 @@ static func _pennant() -> ArrayMesh:
 			st.set_uv2(Vector2(2.,t))
 			st.add_vertex(Vector3(x,-t,.134*t*sin(t*6.3+u)))
 			if i>0 and j>0: _grid(st,(j-1)*4+i-1,4)
+	st.generate_normals()
+	st.generate_tangents()
+	return st.commit()
+
+
+# A shirt tapers under the sleeves, with the neck cut into the hanging
+# edge. UV2.y fixes the top seam to the line, leaving the hem free.
+static func _washing(shirt: bool) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const ROWS := [0.,.11,.235,.30,.33,.49,.72,.92,1.]
+	const COLS := 12
+	for j in ROWS.size():
+		var v: float = ROWS[j]
+		var width := 1.
+		if shirt: width = [.646,.976,1.,.944,.697,.672,.702,.741,.736][j]
+		for i in COLS+1:
+			var u := i/float(COLS)
+			var x := (u-.5)*width
+			var fold := sin(u*19.2+.86*v)+.51*cos(33.*u-1.27*v)
+			var y := -v-.023*sin(u*PI)
+			if shirt:
+				y -= .081*(1.-smoothstep(.05,.194,absf(u-.5)))*(1.-smoothstep(0.,.22,v))
+				if j in [2,3]: y += .042*absf(x)
+			var z := (.016+.018*v)*fold+.047*v*v-.014
+			st.set_uv(Vector2(u,v))
+			st.set_uv2(Vector2(3. if shirt else 4.,v))
+			st.add_vertex(Vector3(x,y,z))
+			if j>0 and i>0: _grid(st,(j-1)*(COLS+1)+i-1,COLS+1)
 	st.generate_normals()
 	st.generate_tangents()
 	return st.commit()

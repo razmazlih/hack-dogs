@@ -236,12 +236,7 @@ func _balcony(x: float, y: float, w: float, wall: Color, accent: Color, style: i
 		for r in [.436,.754]:
 			g.box(Vector3(x,y+r,1.275),Vector3(w,.052,.053),IRON,"alloy",Basis.IDENTITY,96)
 	if style==2 and fmod(absf(x+y)*2.31,4.0)<1.24:
-		g.box(Vector3(x,y+1.91,1.21),Vector3(w,.029,.032),IRON,"alloy",Basis.IDENTITY,87)
-		for i in range(-1,2):
-			var fabric: Color = [CREAM,Color("8da2ae"),Color("995547")][i+1]
-			var h := .78 + .24*float(i)
-			g.box(Vector3(x+i*.78,y+1.924-h/2,1.212),Vector3(.57,h,.052),fabric,"plaster",Basis(Vector3.RIGHT,i*.079),87)
-			g.box(Vector3(x+i*.78,y+1.99-h,1.212),Vector3(.57,.069,.074),fabric.darkened(.22),"plain",Basis.IDENTITY,73)
+		detail.laundry(x,y,w)
 	if g.rng.randf()<.22:
 		g.box(Vector3(x+.64,y+.294,.879),Vector3(1.23,.44,.43),RUST,"cement",Basis.IDENTITY,82)
 		g.shrub(Vector3(x+.67,y+.5,.875),.63,Color("cfd091"))
