@@ -291,7 +291,7 @@ func _integrate(delta: float, time: float, old_speed: float, old_yaw: float,
 	var forward := travel.dot(-basis.z)
 	_suspension.advance(delta, (speed - old_speed) / delta, -turn_angle * forward / (delta * delta))
 	_brakes = _brakes or (absf(speed) < absf(old_speed) - delta * 4.2)
-	art.roll(forward, _steer, _suspension.tilt.y, _suspension.tilt.x, turn_angle)
+	art.roll(forward, _steer, _suspension.tilt.y, _suspension.tilt.x, turn_angle, skidding)
 	var turn := route.indicator(_approach, _distance) if on_route else 0
 	var pulse := horn_elapsed < 0.17 or (horn_elapsed > 0.255 and horn_elapsed < 0.49)
 	art.lights(time + _indicator_phase, _brakes, speed < -0.18, mode == 1, _night, _near,

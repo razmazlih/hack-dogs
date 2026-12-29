@@ -1,5 +1,5 @@
 extends SceneTree
-## Isolated rain and spray regression. Run with --headless --script res://vehicles/tests/wake_test.gd
+## Isolated contact effects. Run with --headless --script res://vehicles/tests/wake_test.gd
 const Fleet = preload("res://vehicles/traffic.gd")
 const DT := 1.0 / 60.0
 const DRIVER := "car_07"
@@ -28,6 +28,42 @@ func _streams() -> Array[Node3D]:
 func _drive(frames: int) -> void:
 	for i in frames:
 		fleet.tick(DT, Vector3.ZERO, DRIVER, Vector2(.13, .54), .0, false)
+
+
+func _slide(frames: int, wet: bool) -> void:
+	var car := fleet._cars[DRIVER]
+	for i in frames:
+		car.position += car.velocity*DT
+		car.rotation.y += .017
+		fleet._time += DT
+		fleet._effects.tick(fleet._time, fleet._cars, DRIVER, car.position, wet)
+
+
+func _skids() -> void:
+	var car := fleet._cars[DRIVER]
+	var fx := fleet._effects
+	_check(not fx._smoke, "Normal cruising should allocate no brake smoke")
+	car.skidding = true
+	car.position = Vector3.ZERO
+	car.speed = 21.
+	car.velocity = Vector3.FORWARD*car.speed
+	_slide(12,false)
+	_check(fx._smoke.visible and fx._smoke.multimesh.visible_instance_count == 11,
+			"Only dry, fast slides should create smoke at the rear wheels")
+	var last := fx._smoke.last_sample
+	var dry: float = fx._marks.back().end.density
+	_check(fx._marks[1].start == fx._marks[0].end and fx._marks[1].start.width.length() > .1,
+			"Both tyre edges meet exactly on turns")
+	_slide(8,true)
+	_check(fx._smoke.last_sample == last and fx._marks.back().end.density < .5*dry,
+			"Water suppresses fresh smoke and reduces rubber deposit")
+	var count := fx._marks.size()
+	car.position.y = .4
+	_slide(49,false)
+	_check(not fx._smoke.visible and fx._marks.size() == count, "No marks or fresh smoke in the air")
+	fleet._time += fx.TRACK_LIFE
+	_slide(1,false)
+	_check(fx._marks.is_empty() and fx._rubber.get_surface_count() == 0, "Retire faded tyre marks")
 
 
 func _run() -> void:
@@ -65,8 +101,9 @@ func _run() -> void:
 	_check(not _streams().has(driver), "No fresh spray in the air")
 	fleet.set_rain(false)
 	_check(_streams().is_empty(), "Dry weather must hide all wakes immediately")
+	_skids()
 	fleet.silence()
 	fleet.queue_free()
 	await process_frame
-	print("WAKES  |  budget · priority · shelter · teleport · contact · weather  |  errors = ", errors)
+	print("WAKES  |  budget · priority · shelter · teleport · contact · skids · weather  |  errors = ", errors)
 	quit(1 if errors else 0)

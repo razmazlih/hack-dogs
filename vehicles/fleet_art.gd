@@ -395,7 +395,8 @@ func lights(time: float, brakes: bool, reverse: bool, hazards: bool, night: bool
 		_switch("blue", not red and siren)
 
 
-func roll(distance: float, steer: float, lean: float, pitch: float, turn_angle := 0.) -> void:
+func roll(distance: float, steer: float, lean: float, pitch: float, turn_angle := 0.,
+		skidding := false) -> void:
 	# Ackermann steering. The inner tire points farther into the bend, and
 	# the outer tire covers a longer arc. Only the rotors spin under braking.
 	var tangent := tan(steer)
@@ -404,7 +405,8 @@ func roll(distance: float, steer: float, lean: float, pitch: float, turn_angle :
 		var x := wheels[n].position.x
 		var yaw := atan2(tangent, 1.0 + curvature * x) if n < 2 else 0.
 		var arc := distance + clampf(x * turn_angle, -absf(distance), absf(distance))
-		_wheel_angles[n] = fmod(_wheel_angles[n] - arc / (radius * cos(yaw)), TAU)
+		if n < 2 or not skidding:
+			_wheel_angles[n] = fmod(_wheel_angles[n] - arc / (radius * cos(yaw)), TAU)
 		wheels[n].rotation = Vector3(-_wheel_angles[n] if x < .0 else _wheel_angles[n],
 			(PI if x < .0 else .0) + yaw, .0)
 		if not brakes_fixed.is_empty():

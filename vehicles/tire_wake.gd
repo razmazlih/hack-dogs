@@ -1,6 +1,6 @@
 extends MultiMeshInstance3D
 ## One draw per moving car. Each instance describes one short interval of
-## actual wheel travel. Water already on the road stays there through turns.
+## actual wheel travel. Existing spray and smoke stay behind through turns.
 const Motorcar = preload("res://vehicles/motorcar.gd")
 const SAMPLES := 50
 const FADE := .79
@@ -11,7 +11,7 @@ var _previous := Transform3D.IDENTITY
 var _index := 0
 
 
-static func pattern(material: ShaderMaterial) -> ArrayMesh:
+static func pattern(material: ShaderMaterial, families := [0,1,1,2,2,2,3,4,4]) -> ArrayMesh:
 	# Pack wheel side, particle family and a stable seed in the vertex.
 	# Each side gets a swept strip, trailing spray and a smaller leading fan.
 	var vertices := PackedVector3Array()
@@ -19,7 +19,7 @@ static func pattern(material: ShaderMaterial) -> ArrayMesh:
 	var indices := PackedInt32Array()
 	var random := RandomNumberGenerator.new()
 	random.seed = 47216
-	for family in [0, 1, 1, 2, 2, 2, 3, 4, 4]:
+	for family in families:
 		for sign_x in [-1., 1.]:
 			var start := vertices.size()
 			var data := Vector3(sign_x, family, random.randf())

@@ -159,9 +159,12 @@ func _power_and_parking() -> void:
 	_check(car.speed > 34.0 and fleet.boost_remaining("car_00") > 1.0,
 		"Boost launches a piloted car beyond normal top speed")
 	_check(not fleet._effects._tails.is_empty(), "Boost trails follow lamps")
+	var spin := car.art._wheel_angles
 	await _step(25, "car_00", Vector2.ZERO, 0.0, true)
 	_check(fleet.boost_remaining("car_00") == 0.0 and not fleet._effects._marks.is_empty(),
 		"Handbrake cancels boost and lays tyre tracks")
+	_check(car.art._wheel_angles.z == spin.z and car.art._wheel_angles.w == spin.w
+			and car.art._wheel_angles.x != spin.x, "Handbrake locks only the sliding rear tyres")
 	var pose := car.global_transform
 	var save: Dictionary = JSON.parse_string(JSON.stringify(fleet.remember()))
 	_check(save.keys() == ["car_00"], "Do not save unrelated traffic")
