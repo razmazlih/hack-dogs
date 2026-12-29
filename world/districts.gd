@@ -163,8 +163,7 @@ func _shopfront(span: float, street: bool, accent: Color, main: bool) -> void:
 					var ox: float = x+side*(width/2-.19)
 					g.rod(Vector3(ox,2.11,0),Vector3(ox,2.57,1.42),.049,IRON,"alloy",89)
 		else:
-			detail.shutters(x,width)
-			g.box(Vector3(x,1.83,.039),Vector3(width,3.66,.167),Color("9b968c"),"roller")
+			detail.shutters(x,width,tile)
 			g.box(Vector3(x,3.44,.118),Vector3(width,.54,.222),IRON,"alloy")
 			g.box(Vector3(x,.24,.132),Vector3(width,.092,.071),IRON,"alloy")
 		g.box(Vector3(x-bay/2+.097,1.95,.068),Vector3(.391,3.9,.394),CREAM,"stone")

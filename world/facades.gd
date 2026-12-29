@@ -21,6 +21,13 @@ func _init(builder: Geometry, network: Devices) -> void:
 	d = network
 	rng.seed = 61504
 	cases=Showcases.new(g)
+	var roller := ShaderMaterial.new()
+	roller.shader = preload("res://world/roller_door.gdshader")
+	roller.set_shader_parameter("chips",preload("res://art/world/sand.webp"))
+	roller.set_shader_parameter("names",preload("res://art/world/signs.webp"))
+	roller.set_shader_parameter("mural",preload("res://art/world/mural.webp"))
+	g.materials["slats"] = roller
+	g._meshes["curtain"] = _steel_curtain()
 
 func shop(x: float, w: float, accent: Color, tile: int) -> void:
 	g.push(Vector3(x,0,0))
@@ -74,16 +81,57 @@ func shop(x: float, w: float, accent: Color, tile: int) -> void:
 		d.add_light(Vector3(0,2.34,.471),1.04,5.24,light)
 	g.pop()
 
-func shutters(x: float, w: float) -> void:
+# Static shop fronts only. The motorised gates have their own collision,
+# power and movement code in devices.gd.
+func shutters(x: float, w: float, tile: int) -> void:
 	g.push(Vector3(x,0,0))
+	var pos := g.frame.origin
+	var style := absi(hash(pos))%5
+	var finish := 0 if style==0 else 1
+	if pos.x< -40. and absf(g.frame.basis.z.z)>.85 and (style%2==0 or absf(pos.z)<24.):
+		finish=2
+	var paint: Color = [SILVER,Color("74796e"),Color("598183"),Color("aa997b"),Color("8593a2")][style]
+	paint.a = (tile+64*finish)/255.
+	g._add("curtain","slats",Vector3(0,.01,.105),Vector3(w-.097,3.21,1.),paint,Basis.IDENTITY,0)
 	for s: int in [-1,1]:
 		g.box(Vector3(s*(w*.5-.038),1.89,.146),Vector3(.099,3.39,.117),IRON,"alloy",Basis.IDENTITY,76)
 		g.box(Vector3(s*(w*.5-.037),.289,.212),Vector3(.115,.109,.069),BRASS,"alloy",Basis.IDENTITY,44)
+		var pull := Vector3(s*w*.219,.457,.172)
+		g.box(pull,Vector3(.274,.033,.032),DARK,"alloy",Basis.IDENTITY,44)
+		for k in [-1,1]:
+			g.box(pull+Vector3(.119*k,0.,-.043),Vector3(.031,.027,.096),IRON,"alloy",Basis.IDENTITY,44)
+	g.box(Vector3(0,.088,.129),Vector3(w-.102,.09,.072),IRON,"alloy",Basis.IDENTITY,76)
+	g.box(Vector3(0,.211,.177),Vector3(.142,.164,.046),SILVER,"alloy",Basis.IDENTITY,44)
+	g.box(Vector3(0,.21,.205),Vector3(.019,.043,.019),DARK,"alloy",Basis.IDENTITY,44)
 	if rng.randf()<.49:
-		g.box(Vector3(-w*.331,1.31,.132),Vector3(.63,.414,.024),WHITE,"plain",Basis(Vector3.BACK,-.055),44)
-		g.face(Vector3(-w*.331,1.341,.147),.585,.251,rng.randi_range(23,31),"sign",Basis(Vector3.BACK,-.055),44)
-		g.box(Vector3(-w*.331,1.179,.149),Vector3(.53,.032,.012),RUST,"plain",Basis(Vector3.BACK,-.055),44)
+		var tile_no := 8+rng.randi_range(0,2)
+		var cell := Color((tile_no%4)/3.,floori(tile_no/4.)/3.,1.)
+		var face := Basis(Vector3.BACK,-.067)
+		var anchor := Vector3(-w*.414,1.361,.154)
+		g._add("face","print",anchor,Vector3(.395,.486,1.),cell,face,44)
+		g.box(anchor+Vector3.UP*.221,Vector3(.134,.042,.009),WHITE,"plain",face,44)
 	g.pop()
+
+static func _steel_curtain() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const STRIPS := 33
+	var n := 0
+	# Each upper edge hooks over the next slat. UV2.x stores the cavity shadow.
+	for j in STRIPS:
+		for p: Vector3 in [Vector3(0.,.004,.62),Vector3(.143,.022,.88),
+				Vector3(.79,.013,1.),Vector3(.942,.0,.82)]:
+			var y := (j+p.x)/STRIPS
+			for edge: int in [-1,1]:
+				st.set_uv(Vector2(.5+.5*edge,1.-y))
+				st.set_uv2(Vector2(p.z,0.))
+				st.add_vertex(Vector3(.5*edge,y,p.y))
+			if n>0:
+				for k in [n-2,n,n-1,n,n+1,n-1]: st.add_index(k)
+			n+=2
+	st.generate_normals()
+	st.generate_tangents()
+	return st.commit()
 
 func pipes(span: float, height: float) -> void:
 	var left := span*(-.494 if rng.randf()>.42 else .493)
