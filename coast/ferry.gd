@@ -43,6 +43,7 @@ func build(marine: ShaderMaterial) -> void:
 	_launch = _m.instance(self,"PassengerDecks",marine,true)
 	_m = null
 	_foam.shader = WAKE
+	preload("res://coast/swell.gd").bind(_foam)
 	_foam.set_shader_parameter("first",FIRST)
 	_foam.set_shader_parameter("third",THIRD)
 	_foam.set_shader_parameter("grain",marine.get_shader_parameter("salt"))

@@ -2,7 +2,8 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D surface : repeat_enable, filter_linear_mipmap;
 uniform sampler2D local : repeat_enable, filter_linear_mipmap;
-uniform float sea_time = 0.0;
+#include "res://coast/swell.gdshaderinc"
+#include "res://coast/swash.gdshaderinc"
 uniform bool after_hours = false;
 uniform bool noon = false;
 uniform vec3 key_light = vec3(-.504,.173,-.846);
@@ -16,20 +17,18 @@ uniform vec4 fire_b;
 uniform vec3 fire_color_a;
 uniform vec3 fire_color_b;
 varying vec3 sea;
-varying float slope;
+varying vec3 wave;
+varying float sheen;
 
 // SeaMesh keeps the moving edge under 30 cm per triangle near the player.
 void vertex() {
     vec2 p = (MODEL_MATRIX*vec4(VERTEX,1.)).xz;
-    float mask = 1.-smoothstep(68.,284.,-p.x-115.);
-    float h = sin(dot(p,vec2(.615,-.19))-sea_time*1.13)*.076;
-    h += sin(dot(p,vec2(.416,.253))-sea_time*.926)*.059;
-    h += cos(dot(p,vec2(.353,.108))-sea_time*.799)*.034;
-    // The wave steepens over the sand bar, then spreads along the bank.
-    float bank=1.-smoothstep(1.,9.,-p.x-115.);
-    float crest=sin(p.x*1.138+p.y*.061+.53*sin(p.y*.557)-sea_time*1.48);
-    slope = mix(h*mask,.69*h+.049*crest,bank);
-    VERTEX.y += slope;
+    float bank = 1.-smoothstep(1.7,10.4,-p.x-115.);
+    wave = offshore_swell(p,harbour_time);
+    if (bank>0.) {
+        wave = mix(wave,shore_swell(p,harbour_time,harbour_rain),bank);
+    }
+    VERTEX.y += wave.x;
     sea = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 }
 
@@ -59,7 +58,7 @@ vec3 display_glint(vec4 light, vec3 tint, vec3 surface_ray, float crest) {
 // An impulse generates a fast ring and a smaller trailing rim. Store
 // gradients in xy so the feet displace highlights, not just the base colour.
 vec3 wavelet(vec4 contact) {
-    float age=sea_time-contact.z;
+    float age=harbour_time-contact.z;
     if (contact.w<=0. || age<0. || age>1.32) return vec3(0.);
     vec2 ray=sea.xz-contact.xy;
     float r=max(.001,length(ray));
@@ -73,7 +72,7 @@ vec3 wavelet(vec4 contact) {
 void fragment() {
     vec2 uv = sea.xz;
     float d = length(VERTEX);
-    float t = sea_time*.011;
+    float t = harbour_time*.011;
     float lod = clamp(log2(.044*d),0.,5.);
     vec2 along = vec2(.129,.039);
     vec2 across = vec2(.047,.086);
@@ -83,61 +82,85 @@ void fragment() {
     vec3 flecks = texture(local,uv*vec2(.346,.116)+vec2(t*.84,-t*.43)).rgb;
     vec2 n = a*vec2(.632,.376) + b*vec2(.588,.391) + c*vec2(.885,.612);
     n += (flecks.gb-.5)*vec2(.43,.226);
-    n *= mix(.86,.19,smoothstep(19.,156.,d));
-    n.x += .05*cos(dot(uv,vec2(.615,-.19))-sea_time*1.13);
-    n.y -= .033*cos(dot(uv,vec2(.416,.253))-sea_time*.926);
+    n *= mix(.86,.29,smoothstep(19.,156.,d))*(1.+.36*harbour_rain);
+    n -= wave.yz;
+    // The fine wind-driven chop remains visible beyond the first mesh LOD.
+    float chop = dot(uv,vec2(1.72,-.52))-harbour_time*3.5;
+    float ripple = dot(uv,vec2(2.1,.87))-harbour_time*3.92;
+    n += (vec2(.036,-.011)*cos(chop)+vec2(.024,.01)*sin(ripple))*(1.-smoothstep(29.,173.,d));
     float near_shore = -sea.x-115.;
     vec3 step_rings=vec3(0.);
     if (near_shore<2.1 && d<26.) {
         step_rings=wavelet(step_0)+wavelet(step_1)+wavelet(step_2)+wavelet(step_3);
         n+=step_rings.xy;
     }
-    vec3 v = normalize(vec3(n.x,1.,n.y));
-    NORMAL = normalize((VIEW_MATRIX * vec4(v,0.)).xyz);
-    float depth = smoothstep(.0,27.,near_shore);
-    float curl = texture(surface,uv*.087+vec2(-t*2.,t)).r;
+    float depth = smoothstep(.32,32.,near_shore);
+    float curl = texture(surface,uv*.067+vec2(-t*2.,t)).r;
     float foam=0.;
     float edge=0.;
+    float caustic=0.;
     if (near_shore<11.) {
-        // Same sand height as BeachProps._shore. Swash stays attached to
-        // sloping sand when the swell runs up the beach and drains back.
-        float run=(sea.y+.40437-(sea.x+112.)*.079165)*12.632;
-        edge=1.-smoothstep(.03,.84,run);
-        vec2 flow=vec2(-sea_time*.086,sea_time*.016);
-        float fizz=texture(surface,uv*.538+flow+curl*.086).r;
-        float wash=texture(surface,uv*vec2(.148,.088)+flow*.58).r;
-        float pore=smoothstep(.384,.707,fizz*.58+wash*.5+(flecks.r-.73)*.48);
-        float front=1.-smoothstep(.026,.298+wash*.24,run+fizz*.128);
-        float lace=(1.-smoothstep(.1,1.78,run+wash-.46))*pore;
-        float breaker=near_shore+.731*sin(uv.y*.363+sea_time*.438)+wash*1.19+slope*5.86;
-        float curl_line=1.-smoothstep(.0,.64,abs(breaker-3.27));
-        float ripple=1.-smoothstep(.0,.343,abs(breaker-6.6+fizz*.53));
-        foam=front*.83+lace*.86+curl_line*(.137+.93*pore)+ripple*pore*.43;
-        foam+=step_rings.z*(.62+pore*.28);
+        float run = (sea.y-sand_height(sea.x))*12.632;
+        edge = 1.-smoothstep(.03,1.77,run);
+        float phase = breaker_phase(uv,harbour_time);
+        // Patches advect with the shoaling crest, then trail back into the
+        // next trough. Fine bubbles puncture the rims as the wave collapses.
+        vec2 flow = vec2(-harbour_time*.38,harbour_time*.029);
+        vec2 lace_uv = uv*vec2(.63,.58)+flow+curl*.097;
+        float fizz = texture(surface,lace_uv).r;
+        float wash = texture(surface,uv*vec2(.178,.123)+flow*.51).r;
+        float foam_noise = fizz*.48+wash*.483+flecks.r*.286;
+        float pore = smoothstep(.585,.777,foam_noise);
+        float front = 1.-smoothstep(.026,.173+wash*.22,run+fizz*.083);
+        float lace = (1.-smoothstep(.1,1.51,run+wash-.46))*pore;
+        float surf = smoothstep(.1,2.6,near_shore)*(1.-smoothstep(4.7,10.,near_shore));
+        float breaking = sin(phase+.213+(wash-.52)*1.48+(fizz-.5)*.611);
+        float cap = smoothstep(.61,.981,breaking);
+        float curls = smoothstep(.064,.89,sin(phase-.23)+.31*(fizz-.5));
+        foam = front*.78+lace*.9+surf*(cap*(.128+.778*pore)+curls*pore*.49);
+        foam += step_rings.z*(.62+pore*.28);
+        // Fine crests and sunlight visible on a sandy bottom in knee-deep water.
+        float ca = texture(surface,uv*.153+n*.39+vec2(.71*t,-1.09*t)).r;
+        caustic = (1.-smoothstep(2.3,8.,near_shore))*(1.-smoothstep(.008,.102,abs(ca-fizz)));
     }
+    float coverage = clamp(foam,0.,1.);
+    n = mix(n,(flecks.gb-.5)*.51,coverage*.48);
+    NORMAL = normalize(mat3(VIEW_MATRIX)*vec3(n.x,1.,n.y));
     float angle = clamp(dot(NORMAL,VIEW),0.,1.);
     float fresnel = pow(1.-angle,4.);
-    vec3 water = mix(vec3(.031,.223,.208),vec3(.012,.068,.106),depth);
-    water *= (.72+curl*.38+.37*slope)*(1.-.49*fresnel);
-    vec3 to_light=key_light;
-    if (noon) water*=vec3(.68,1.03,1.18);
-    water=mix(water,vec3(.363,.325,.211),edge*.77);
-    vec3 reflected = reflect(-VIEW,NORMAL);
-    float sun = clamp(dot(reflected,(VIEW_MATRIX*vec4(to_light,0.)).xyz),0.,1.);
-    float glint = (.16*pow(sun,43.)+.31*pow(sun,262.)+2.63*pow(sun,1734.))*(shower?.17:1.);
-    vec3 foam_color=vec3(.69,.795,.817)*(.38+.57*flecks.r);
-    vec3 pigment=mix(water,foam_color,clamp(foam,0.,1.)*.83);
+    vec3 water = mix(vec3(.029,.275,.254),vec3(.003,.051,.102),depth);
+    water *= (.64+curl*.51+.68*wave.x)*(1.-.33*fresnel);
+    if (noon) water*=vec3(.66,.98,1.086);
+    water=mix(water,vec3(.314,.249,.148),edge*.77);
+    water *= 1.+caustic*(shower ? .04 : .324);
+    // A thin layer at the lip transmits more of the blue-green light.
+    float back = clamp(dot(normalize(-VERTEX),-(mat3(VIEW_MATRIX)*key_light)),0.,1.);
+    float scatter = smoothstep(.023,.156,wave.x)*(.47+back);
+    vec3 foam_color = vec3(.681,.791,.813)*(.42+.62*flecks.r);
+    vec3 pigment = mix(water,foam_color,coverage*.903);
     ALBEDO = OUTPUT_IS_SRGB ? pow(pigment,vec3(.4545)) : pigment;
-    ROUGHNESS = clamp(.164+lod*.025+.063*curl+foam*.51,.11,.68);
-    SPECULAR = .756;
-    METALLIC = .24;
-    EMISSION = after_hours ? vec3(.137,.288,.519)*glint + vec3(.009,.027,.048)*fresnel :
-        vec3(1.,.514,.189)*glint + vec3(.126,.138,.159)*fresnel;
-    if (noon) EMISSION=vec3(1.,.904,.77)*glint+vec3(.127,.169,.211)*fresnel;
+    ROUGHNESS = clamp(.194+lod*.019+.055*curl+coverage*.42,.136,.68);
+    SPECULAR = .317;
+    METALLIC = .0;
+    sheen = (1.-coverage*.884)*(shower ? .46 : 1.);
+    vec3 body = vec3(.006,.061,.081)+vec3(.012,.123,.096)*scatter;
+    EMISSION = body*(after_hours ? .074 : (noon ? .628 : .291))*(1.-coverage);
     if (fire_a.w>.001) {
-        vec3 world_ray=mat3(INV_VIEW_MATRIX)*reflected;
+        vec3 world_ray=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
         vec3 glow=display_glint(fire_a,fire_color_a,world_ray,flecks.g);
         if (fire_b.w>.001) glow+=display_glint(fire_b,fire_color_b,world_ray,flecks.g);
         EMISSION+=glow;
     }
+}
+
+// Integrate the disk into a narrow glitter path with softer shoulders. Both
+// are shadowed by the actual ships and quay, unlike an additive sun decal.
+void light() {
+    float nl = max(dot(NORMAL,LIGHT),0.);
+    DIFFUSE_LIGHT += LIGHT_COLOR*ATTENUATION*nl/PI;
+    float spec = clamp(dot(reflect(-VIEW,NORMAL),LIGHT),0.,1.);
+    float core = pow(spec,1763.);
+    float skirt = pow(spec,153.);
+    float weight = LIGHT_IS_DIRECTIONAL ? 1. : .29;
+    SPECULAR_LIGHT += LIGHT_COLOR*ATTENUATION*(core*1.51+skirt*.088)*sheen*weight*smoothstep(-.02,.086,nl);
 }

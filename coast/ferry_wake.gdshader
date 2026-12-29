@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_burley, specular_schlick_ggx;
 
+#include "res://coast/swell.gdshaderinc"
+
 uniform vec4 first;
 uniform vec4 third;
 uniform float rate;
@@ -21,14 +23,6 @@ vec2 track(float t) {
 
 vec2 tangent(float t) {
 	return first.zw*cos(t)-first.xy*sin(t)+3.*(third.zw*cos(3.*t)-third.xy*sin(3.*t));
-}
-
-// Match the underlying swells at the wake vertices.
-float swell(vec2 p) {
-	float h = sin(dot(p,vec2(.615,-.19))-sea_time*1.13)*.076;
-	h += sin(dot(p,vec2(.416,.253))-sea_time*.926)*.059;
-	h += cos(dot(p,vec2(.353,.108))-sea_time*.799)*.034;
-	return h*(1.-smoothstep(68.,284.,-p.x-115.));
 }
 
 void vertex() {
@@ -67,7 +61,7 @@ void vertex() {
 	}
 	vec2 p = track(t)-track(phase)+ahead*(9.31-dist)+starboard*z;
 	water = MODEL_MATRIX[3].xz+p;
-	VERTEX = vec3(p.x,swell(water)+y,p.y);
+	VERTEX = vec3(p.x,offshore_swell(water,sea_time).x+y,p.y);
 	NORMAL = vec3(0.,1.,0.);
 	trail = vec3(abs(z)-lateral,z,dist+lag*4.);
 }

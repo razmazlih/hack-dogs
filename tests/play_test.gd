@@ -380,6 +380,8 @@ func run() -> void:
     await frames(30)
     check(g.remote_id==g.deck.ID and g.camera.position.distance_to(aboard)>1.,"Live feed follows the sailing ferry")
     var ferry=g.coast._ferry
+    var swell: PackedVector4Array = g.coast._water_material.get_shader_parameter("offshore")
+    check(swell.size()==3 and swell==ferry._foam.get_shader_parameter("offshore"),"Launch wake follows the sea surface")
     check(ferry._deck and ferry._deck.visible and ferry._deck._cast.size()==4,"Deck uses four moving passenger rigs")
     check(g.road_target().distance_to(shore)<.1 and g.pilot_position().x< -156.,"Pursuit stays on shore")
     check(g.camera.global_position.distance_to(g.deck.global_position)<.21,"Optical centre follows deck")

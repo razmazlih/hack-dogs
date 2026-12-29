@@ -1,6 +1,7 @@
 extends SceneTree
 ## Catch gaps, inverted faces and large surf triangles at changes of density.
 const Water = preload("res://coast/sea_mesh.gd")
+const Swell = preload("res://coast/swell.gd")
 var errors:=0
 
 func check(ok: bool, message: String) -> void:
@@ -8,7 +9,28 @@ func check(ok: bool, message: String) -> void:
     errors+=1
     if errors<4: push_error(message)
 
+func _check_motion() -> void:
+    var pos := Vector2(-152.,-11.)
+    var forward := Vector2.from_angle(-1.17)
+    var lowest := INF
+    var highest := -INF
+    for frame in 360:
+        var t := frame/24.
+        var calm := Swell.surface(pos,t,false)
+        var storm := Swell.surface(pos,t,true)
+        lowest=minf(calm,lowest)
+        highest=maxf(calm,highest)
+        check(absf(storm-Swell.SEA_LEVEL)<.47,"Water rose past the mesh bounds")
+        check(absf(storm-Swell.SEA_LEVEL)>=absf(calm-Swell.SEA_LEVEL),"Rain should steepen the swell")
+        var pose := Swell.motion(pos,forward,t,true,1.226)
+        var reverse := Swell.motion(pos,-forward,t,true,1.226)
+        check(pose.is_equal_approx(reverse*Vector3(-1,1,-1)),"Hull attitude follows the heading")
+        check(absf(pose.x)<.17 and absf(pose.z)<.08,"Excessive heel at the mooring")
+    check(highest-lowest>.29,"Insufficient offshore displacement")
+    check(Swell.surface(Vector2(-400.,0.),3.,true)==Swell.SEA_LEVEL,"Distant sea must meet the horizon")
+
 func _init() -> void:
+    _check_motion()
     var mesh:=Water.create()
     var data:=mesh.surface_get_arrays(0)
     var p: PackedVector3Array=data[Mesh.ARRAY_VERTEX]

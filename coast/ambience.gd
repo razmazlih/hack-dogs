@@ -13,6 +13,7 @@ var sunlight := DirectionalLight3D.new()
 var _bounce := OmniLight3D.new()
 var _grade := Grade.new()
 var _lens := CameraAttributesPractical.new()
+const Swell = preload("res://coast/swell.gd")
 const Port = preload("res://coast/port.gd")
 const Yacht = preload("res://coast/yacht.gd")
 const Marine = preload("res://coast/marine_mesh.gd")
@@ -233,11 +234,12 @@ func _make_water() -> void:
     var ocean := MeshInstance3D.new()
     ocean.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     ocean.mesh = preload("res://coast/sea_mesh.gd").create()
-    ocean.extra_cull_margin=.25
-    ocean.position.y=-.62
+    ocean.extra_cull_margin=.47
+    ocean.position.y=Swell.SEA_LEVEL
     var material := ShaderMaterial.new()
     _water_material = material
     material.shader = TIDE
+    Swell.bind(material)
     material.set_shader_parameter("surface",_noise(902,.041,384))
     material.set_shader_parameter("local",preload("res://art/world/sand.webp"))
     ocean.material_override = material
@@ -271,13 +273,14 @@ func _make_sailboats() -> void:
 func _process(delta: float) -> void:
     _elapsed += delta
     RenderingServer.global_shader_parameter_set(&"harbour_time",_elapsed)
-    _water_material.set_shader_parameter("sea_time",_elapsed)
     var eye := get_viewport().get_camera_3d()
     if eye: _bounce.global_position = eye.global_position+Vector3.UP*1.54-eye.global_basis.x*1.7
     for i in _boats.size():
         var boat := _boats[i]
-        boat.position.y = -.54 + .114*sin(_elapsed*1.34+i*2)
-        boat.rotation.x = .043*cos(_elapsed*.85+i)
-        boat.rotation.z = .021*sin(_elapsed*1.27+i)
+        var heading := boat.rotation.y
+        var xz := Vector2(boat.position.x,boat.position.z)
+        var tilt := Swell.motion(xz,Vector2(cos(heading),-sin(heading)),_elapsed,raining,boat.scale.x)
+        boat.position.y = tilt.y+.059
+        boat.rotation = Vector3(tilt.x,heading,tilt.z)
     _flock.tick(_elapsed)
     _ferry.tick(_elapsed)
