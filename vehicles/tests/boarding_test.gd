@@ -24,6 +24,22 @@ func _move_light(lamp: OmniLight3D, point: Vector3) -> void:
 	RenderingServer.instances_cull_aabb(AABB(point, Vector3.ONE), lamp.get_world_3d().scenario)
 
 
+func _check_lamps(scene: Traffic.Boarding) -> void:
+	var art := scene._art
+	for lit in [true, false]:
+		art.lights(.1, lit, lit, lit, lit, true)
+		for panel: MeshInstance3D in [scene._open, scene._leaf]:
+			for slot in ["beam", "tail", "indicator_l", "indicator_r", "reverse"]:
+				var index := (panel.mesh as ArrayMesh).surface_find_by_name(slot)
+				if index < 0: continue
+				_check(panel.get_surface_override_material(index) ==
+						art.shell.get_surface_override_material(art._slots[slot]),
+						"Boarding panel must follow " + slot)
+		if RenderingServer.get_rendering_device():
+			_check(scene._open.get_instance_shader_parameter("beam_level") == float(lit),
+					"Visible projector must follow the headlights")
+
+
 func _run() -> void:
 	root.add_child(fleet)
 	var models := ["coupe", "hatch", "suv", "taxi"]
@@ -71,6 +87,7 @@ func _run() -> void:
 			_check(shell.layers == 0 and shell.is_visible_in_tree() and scene._leaf.is_visible_in_tree(),
 					"Only the closed body gives way to the animated door")
 			if lamp: _move_light(lamp, car.global_position + Vector3.BACK * 15.)
+			_check_lamps(scene)
 			var rig := scene._rig
 			for i in range(76):
 				var phase := i/75.0
@@ -104,11 +121,13 @@ func _run() -> void:
 			fleet.end_boarding()
 			_check(not fleet._boarding and shell.layers == normal_layers and shell.is_visible_in_tree(),
 					"Restore the original shell, visibility and light layers")
+			_check(not car.art.lamp_changed.has_connections(), "Release the temporary lamp surfaces")
 		if lamp: lamp.free()
 		fleet.begin_boarding(id,true,spot,yaw)
 		fleet.pose_boarding(.56)
 		fleet.set_occupied("")
 		_check(not fleet._boarding and car.art.interior.visible,"Interruption restores normal interior")
+		_check(not car.art.lamp_changed.has_connections(), "Interruption releases the lamp surfaces")
 	fleet.silence()
 	await process_frame
 	print("Boarding test errors: ", errors)

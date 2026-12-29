@@ -2,6 +2,8 @@ extends RefCounted
 ## Shared body shells, running gear, paint finishes and lights.
 ## Color swatches in the source meshes are sRGB. Vehicle models face -Z.
 
+signal lamp_changed(slot: String, finish: Material, on: bool)
+
 const Lamps = preload("res://vehicles/lamps.gd")
 const MODELS := {
 	"coupe": [
@@ -370,6 +372,7 @@ func _switch(slot: String, on: bool, running := false) -> void:
 		shell.set_surface_override_material(_slots[slot], finish)
 		if _distant_slots.has(slot):
 			distant.set_surface_override_material(_distant_slots[slot], finish)
+		lamp_changed.emit(slot, finish, on)
 
 
 func lights(time: float, brakes: bool, reverse: bool, hazards: bool, night: bool, near: bool,

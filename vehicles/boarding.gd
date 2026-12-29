@@ -104,10 +104,20 @@ func start(car: Car, hero: Courier, dash: Cockpit, entering: bool,
 	dash._cabins[_art.model].hide()
 	_open = _art.door_part(spec[5], dash._mirror)
 	_leaf = _art.door_part(spec[6], dash._mirror)
+	_art.lamp_changed.connect(_update_lamp)
 	_rig = Pose.new(hero._model.get_node("Skeleton3D"), -1)
 	_rig.prepare(hero,standing,wrapf(yaw-car.global_rotation.y,-PI,PI),
 			_seated,_outer.z+.18,pull_x)
 	pose(0.0)
+
+
+func _update_lamp(slot: String, finish: Material, on: bool) -> void:
+	# The left repeater moves with the door. Its surface number differs
+	# from the one on the body and both must blink in the same frame.
+	for section: MeshInstance3D in [_open, _leaf]:
+		var index := (section.mesh as ArrayMesh).surface_find_by_name(slot)
+		if index >= 0: section.set_surface_override_material(index, finish)
+	if slot == "beam": _open.set_instance_shader_parameter("beam_level", float(on))
 
 
 func pose(progress: float) -> void:
@@ -119,6 +129,7 @@ func pose(progress: float) -> void:
 
 
 func finish() -> void:
+	_art.lamp_changed.disconnect(_update_lamp)
 	_set_shell_layers(_layers)
 	_dash._cabins[_art.model].show()
 	_hero.transform = _seated
