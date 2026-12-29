@@ -86,7 +86,8 @@ func _test_streetscape() -> void:
 	var g := city._network.g
 	for key in ["date_bark","rachis","vine","fork0","fork1","crown0","crown1","shoots",
 			"shirt","towel","curtain","bentwood","coffee","wicker","chilli","hessian","spices",
-			"loaf","jaffa","apple","tomato","avocado","lemon","optic","lantern","signal","pa","reader"]:
+			"loaf","jaffa","apple","tomato","avocado","lemon","sugar_cone","scoop","frozen_pan",
+			"sorbet","optic","lantern","signal","pa","reader"]:
 		var model := g._meshes.get(key) as Mesh
 		check(model!=null and _valid_mesh(model),"Invalid street geometry for "+key)
 	# The camera rig samples live video from a point 45 cm ahead of its mount.
@@ -95,14 +96,23 @@ func _test_streetscape() -> void:
 		if dev.kind=="camera":
 			var body := dev.node.get_child(0) as MeshInstance3D
 			check(body!=null and body.mesh==g.mesh("optic"),"Camera housing not shared for "+dev.id)
+	var sheet := g.materials["price"].get_shader_parameter("page") as Texture2D
+	check(sheet!=null and sheet.get_width()*9==sheet.get_height()*16,"Price card aspect ratio")
 	var hot := 0
+	var tickets := 0
 	for group in city.get_children():
-		if group is MultiMeshInstance3D and group.material_override==g.materials["steam"]:
+		if not group is MultiMeshInstance3D: continue
+		if group.material_override==g.materials["price"]:
+			check(group.multimesh.use_colors and group.visibility_range_end>0 and group.visibility_range_end<=44.,
+				"Price tile or close range culling lost on "+group.name)
+			if group.multimesh.mesh==g.mesh("face"): tickets+=group.multimesh.instance_count
+		if group.material_override==g.materials["steam"]:
 			check(group.visibility_range_end>0 and group.visibility_range_end<=10.,
 				"Coffee steam rendered from too far away")
 			check(group.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
 				"Coffee steam entered the shadow pass")
 			hot+=group.multimesh.instance_count
+	check(tickets>0,"Missing price cards in the displays")
 	check(hot==2,"Expected two fresh cups on the promenade")
 
 func _valid_mesh(model: Mesh) -> bool:

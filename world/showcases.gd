@@ -24,13 +24,11 @@ var tag: int
 func _init(geometry: Geometry) -> void:
 	g=geometry
 	rng.seed=421089
-	var cone := CylinderMesh.new()
-	cone.top_radius=.5
-	cone.bottom_radius=.043
-	cone.radial_segments=12
-	cone.rings=0
-	cone.height=1.
-	g._meshes["sugar_cone"]=cone
+	var prices := ShaderMaterial.new()
+	prices.shader = preload("res://world/market.gdshader")
+	prices.set_shader_parameter("page",preload("res://art/world/market/prices.webp"))
+	g.materials["price"] = prices
+	preload("res://world/gelato.gd").prepare(g)
 
 func build(tile: int, side: float, width: float, trim: Color) -> void:
 	span=minf(2.13,width*.30-.059)
@@ -74,15 +72,18 @@ func _placard(x: float, y: float, w: float, index: int) -> void:
 	g.box(p+Vector3.BACK*.024,Vector3(w,w,.023),IVORY,"plain",Basis.IDENTITY,62)
 	g._add("face","print",p+Vector3.BACK*.039,Vector3(w*.93,w*.93,1.),Color((index%4)/3.,floori(index/4.)/3.,1.),Basis.IDENTITY,62)
 
-func _price(x: float, y: float, w: float) -> void:
-	var p := Vector3(x,y+.053,.239)
-	var tilt := Basis(Vector3.RIGHT,-.31)
-	g.box(p,Vector3(w,.101,.008),IVORY,"plain",tilt,DETAIL)
-	for i in 3:
-		g.box(p+tilt*Vector3(0,.023-i*.024,.006),Vector3(w*(.53+i*.087),.009,.002),RED if i==0 else SLATE,"plain",tilt,DETAIL)
+# Cells 0–5 are flavours, 6–8 are kitchen sides, and 9–14 belong to
+# bicycles, cameras, coffee and books. Cell 15 wraps around the cones.
+func _price(x: float, y: float, w: float, item: int, z := .262, lean := -.21) -> void:
+	var tilt := Basis(Vector3.RIGHT,lean)
+	var p := Vector3(x,y+w*.275,z)
+	var cell := Color((item%4)/3.,floori(item/4.)/3.,1.)
+	g.box(p,Vector3(w+.006,w*.563+.006,.008),IVORY,"plain",tilt,DETAIL)
+	g._add("face","price",p+tilt.z*.005,Vector3(w,w*.563,1.),cell,tilt,DETAIL)
 
 func _coffee() -> void:
 	_tray(.89)
+	_price(0,.435,.212,13)
 	_tray(1.304)
 	_placard(0,1.663,.557,1)
 	for i in 2:
@@ -113,7 +114,7 @@ func _kitchen() -> void:
 			g._add(["tomato","lemon","avocado"][j%3],"harvest",p,Vector3.ONE*.117,Color.WHITE,Basis.IDENTITY,DETAIL)
 		if j%2==0:
 			g.rod(Vector3(x,.89,.211),Vector3(x,1.046,.234),.009,STEEL,"alloy",DETAIL)
-			_price(x,1.007,.134)
+			_price(x,1.007,.203,6+j%3,.236)
 	g.face(Vector3(0,.722,.147),span*.46,.141,tag,"lit_sign",Basis.IDENTITY,62)
 
 func _boards() -> void:
@@ -160,9 +161,10 @@ func _cycling() -> void:
 			var d := Basis(Vector3.BACK,j*PI/8.)*Vector3.RIGHT*.305
 			g.rod(hub-d,hub+d,.008,STEEL,"alloy",DETAIL)
 		g.round_post(hub,.071,.123,GOLD,"alloy",Basis(Vector3.RIGHT,PI/2),DETAIL)
-		_price(hub.x,.435,.141)
+		_price(hub.x,.435,.211,9 if i<0 else 10)
 
 func _books() -> void:
+	_price(0,.831,.207,14)
 	for shelf in 4:
 		var y:=.439+shelf*.392
 		if shelf>0: _tray(y)
@@ -222,7 +224,7 @@ func _camera() -> void:
 		g.round_post(p+Vector3.BACK*.229,.119,.019,INK,"plain",Basis(Vector3.RIGHT,PI/2),DETAIL)
 		g.ball(p+Vector3.BACK*.236,Vector3(.089,.089,.016),LENS,"glass",DETAIL)
 		g.ball(p+Vector3(-.019,.02,.244),Vector3(.013,.011,.005),IVORY,"glass",DETAIL)
-		_price(p.x+.16,.437,.144)
+		_price(p.x+.203,.437,.211,11 if i<0 else 12)
 	for side in [-1,1]:
 		g.rod(Vector3(span*.271*side,1.901,.043),Vector3(span*.271*side,2.035,.043),.008,INK,"alloy",DETAIL)
 	g.box(Vector3(0,1.458,.045),Vector3(span*.726,.888,.054),BEAN,"timber",Basis.IDENTITY,62)
@@ -231,16 +233,24 @@ func _camera() -> void:
 
 func _ice() -> void:
 	_tray(.908,STEEL)
+	# The cold counter has a recessed dark well, rolled pans and front labels.
+	g.box(Vector3(0,.448,.137),Vector3(span*.965,.032,.293),SLATE,"alloy",Basis.IDENTITY,DETAIL)
+	g.box(Vector3(0,.551,.019),Vector3(span*.95,.207,.029),SLATE,"alloy",Basis.IDENTITY,DETAIL)
 	for i in 6:
 		var x := ((i+.5)/6.-.5)*span*.94
 		var tint: Color = GELATO[i]
-		g.box(Vector3(x,.551,.119),Vector3(span*.146,.232,.291),STEEL,"alloy",Basis.IDENTITY,DETAIL)
-		g.ball(Vector3(x,.668,.125),Vector3(span*.135,.129,.269),tint,"plain",DETAIL)
-		g.rod(Vector3(x,.666,.22),Vector3(x,.776,.236),.009,STEEL,"alloy",DETAIL)
-		_price(x,.721,.113)
-		g._add("sugar_cone","plain",Vector3(x,1.022,.151),Vector3(.13,.236,.13),GOLD,Basis.IDENTITY,DETAIL)
-		g.ball(Vector3(x,1.151,.151),Vector3(.167,.148,.165),tint,"plain",DETAIL)
-		g.round_post(Vector3(x,1.017,.151),.09,.032,STEEL,"alloy",Basis.IDENTITY,DETAIL)
-	g.box(Vector3(0,.985,.151),Vector3(span*.939,.018,.112),STEEL,"alloy",Basis.IDENTITY,DETAIL)
+		var p := Vector3(x,.459,.145)
+		var size := Vector3(span*.151,.208,.272)
+		g._add("frozen_pan","alloy",p,size,Color.WHITE,Basis.IDENTITY,DETAIL)
+		g._add("sorbet","plain",p,size,tint,Basis(Vector3.UP,PI*(i%2)),DETAIL)
+		# Match the taper of the steel so the ink clears the pan at both edges.
+		_price(x,.495,minf(.211,span*.119),i,.271,.077)
+		var twist := Basis(Vector3.UP,.176*sin(i*4.241))
+		g._add("sugar_cone","price",Vector3(x,.912,.151),Vector3(.134,.202,.134),Color.WHITE,twist,DETAIL)
+		var at := Vector3(x,1.155+.006*sin(i*3.19),.151)
+		g._add("scoop","plain",at,Vector3(.174,.158,.173),tint,Basis(Vector3.UP,i*2.41),DETAIL)
+		g._add("tyre","alloy",Vector3(x,1.013,.151),Vector3(.094,.147,.094),STEEL,Basis.IDENTITY,DETAIL)
 	for i in [-1,1]:
-		g.round_post(Vector3(i*span*.384,.943,.15),.025,.074,STEEL,"alloy",Basis.IDENTITY,DETAIL)
+		g.box(Vector3(0,1.009,.151+.043*i),Vector3(span*.932,.015,.012),STEEL,"alloy",Basis.IDENTITY,DETAIL)
+		g.round_post(Vector3(i*span*.313,.951,.151),.025,.091,STEEL,"alloy",Basis.IDENTITY,DETAIL)
+		g.box(Vector3(i*span*.313,.996,.151),Vector3(.036,.018,.104),STEEL,"alloy",Basis.IDENTITY,DETAIL)

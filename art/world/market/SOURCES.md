@@ -14,6 +14,7 @@
 
 - `harvest.webp` ו־`peel.webp` הן מפות צבע ונורמלים שנוצרו בקוד לדגמים של תפוזים, עגבניות, לימונים, אבוקדו, תפוחים ולחם.
 - `lettering.webp` מכיל 16 תפריטים, כרזות, תוויות ואיורים שצוירו במיוחד למשחק. הכיתוב הוטמע בתמונה באמצעות Noto Sans Hebrew, Noto Serif Hebrew ו־DejaVu Sans. פרטי הרישיונות מופיעים [בתיעוד העיר](../README.md).
+- `prices.webp` מכיל ארבע שורות של ארבעה תאים בגודל 256×144 פיקסלים. [showcases.gd](../../../world/showcases.gd) משתמש ב־15 תוויות עם שמות מוצרים ומחירים בשקלים. הכיתוב נוצר בגופנים Noto Sans Hebrew Bold ו־DejaVu Sans Bold. התא האחרון מכיל דוגמת ופלה שצוירה בקוד על גזרה של חרוט. [gelato.gd](../../../world/gelato.gd) בונה את הגביעים, כדורי הגלידה ומכלי הנירוסטה.
 - עלעלי הדקל בקובץ `../palm.webp` נוצרו בקוד. [botany.gd](../../../world/botany.gd) בונה מהם כפות תמר על שדרה קמורה. הגזע בנוי מבסיסי כפות גזומות עם מרקם [Bark012](../../materials/README.md). [planters.gd](../../../world/planters.gd) מוסיף קיסוס, עציצים ועלים שנשרו.
 - [produce.gd](../../../world/produce.gd), [awning.gd](../../../world/awning.gd) ו־[market.gd](../../../world/market.gd) בונים את הסחורה, הסוככים וציוד הדוכנים.
 - [spices.gd](../../../world/spices.gd) יוצר שקי בד, ערימות תבלינים ושרשראות פלפל חריף. [bistro.gd](../../../world/bistro.gd) יוצר את הריהוט ואת כלי ההגשה בטיילת.
