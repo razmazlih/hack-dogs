@@ -47,47 +47,13 @@ func _on_sand(x: float, z: float, yaw: float) -> void:
 
 func sand() -> void:
 	var beach := ShaderMaterial.new()
-	beach.shader = Shader.new()
-	beach.shader.code = """
-shader_type spatial;
-uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic;
-varying vec3 point;
-void vertex() {
-	point = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
-}
-void fragment() {
-	vec2 p = point.xz;
-	vec3 fine = texture(grain,p*.539).rgb;
-	vec3 ripples = texture(grain,mat2(vec2(.87,.49),vec2(-.49,.87))*p*.137).rgb;
-	float broad = texture(grain,p*.043).r;
-	float tide = .158*sin(p.y*1.05)+.201*sin(p.y*2.06+.69)+.08*sin(p.y*4.13);
-	float wet = 1.-smoothstep(-114.46,-113.34,p.x+tide+.875*(ripples.r-.82));
-	float hue = .468+.46*fine.r+.58*(ripples.r-.84)+.43*(broad-.82);
-	vec3 sand = mix(COLOR.rgb,vec3(.775,.611,.423),wet)*hue;
-	// A short, partly windblown barefoot trail by the rentals.
-	if (p.x < -110.2 && p.x > -112.2 && p.y > 10. && p.y < 30.) {
-		float step_no = floor(p.y/.604+.5);
-		float centre = step_no*.604;
-		float side = mod(step_no,2.)*2.-1.;
-		float stride = centre+.052*sin(step_no*4.12);
-		float route = -111.22+.46*sin(centre*.48)+.16*cos(centre*.97);
-		vec2 foot = p-vec2(route+side*.103,stride);
-		foot.x -= foot.y*(.215*cos(centre*.48)+.094*side);
-		float heel = length((foot+vec2(.009*side,.067))*vec2(27.,16.));
-		float toe = length((foot-vec2(.0,.055))*vec2(18.,12.));
-		float curve = min(heel,toe)+.069*(fine.r-.8);
-		float edge = 1.-smoothstep(.67,1.35,curve);
-		float fade = smoothstep(.801,.926,ripples.r)*smoothstep(10.,14.,p.y)*(1.-smoothstep(25.,29.,p.y));
-		sand *= 1.-fade*edge*.182;
-		fine.gb += edge*fade*foot*3.66;
-	}
-	ALBEDO = OUTPUT_IS_SRGB ? sand : pow(max(sand,vec3(.0)),vec3(2.2));
-	NORMAL_MAP = vec3(mix(fine.gb,ripples.gb,.29),1.);
-	NORMAL_MAP_DEPTH = mix(.696,.183,wet);
-	ROUGHNESS = mix(.923,.27,wet);
-	SPECULAR = mix(.19,.55,wet);
-}
-"""
+	beach.shader = preload("res://world/strand.gdshader")
+	beach.set_shader_parameter("dry_colour",preload("res://art/materials/coast_sand_02_diff_1k.jpg"))
+	beach.set_shader_parameter("dry_normal",preload("res://art/materials/coast_sand_02_nor_gl_1k.jpg"))
+	beach.set_shader_parameter("dry_arm",preload("res://art/materials/coast_sand_02_arm_1k.jpg"))
+	beach.set_shader_parameter("tide_colour",preload("res://art/materials/damp_beach_sand_diff_1k.jpg"))
+	beach.set_shader_parameter("tide_normal",preload("res://art/materials/damp_beach_sand_nor_gl_1k.jpg"))
+	beach.set_shader_parameter("tide_arm",preload("res://art/materials/damp_beach_sand_arm_1k.jpg"))
 	beach.set_shader_parameter("grain",preload("res://art/world/sand.webp"))
 	g.materials["strand"] = beach
 	g.solid(Vector3(-112,-.605,0),Vector3(10.3,.4,460),Color("eed6ae"),"strand",Basis(Vector3.BACK,SLOPE))

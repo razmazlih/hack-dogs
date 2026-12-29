@@ -10,3 +10,10 @@
 - [Planks023A](https://ambientcg.com/a/Planks023A) · [source files](https://github.com/zuujis-cc0/ambientcg-materials-planks/tree/556440ded453fe443ab1527b64603e8102a5472d/Planks023A)
 - [Bark012](https://ambientcg.com/a/Bark012) · [source files](https://github.com/zuujis-cc0/ambientcg-materials-bark/tree/0d3e299eb2fe563a83a94cd5cc3fb0a43e0a8dd0/Bark012)
 - [Wood019](https://ambientcg.com/a/Wood019) · [source files](https://github.com/zuujis-cc0/ambientcg-materials-wood/tree/570ac46375400284215a535b863f34044aa6acde/Wood019)
+
+## Beach
+
+[Poly Haven](https://polyhaven.com/license) provides these original CC0 photoscans. The beach uses 1K diffuse, OpenGL normal and packed ambient occlusion / roughness maps. The six source JPEGs match the [mirror's SHA-256 manifest](https://github.com/zuujis-cc0/polyhaven-textures-ground-and-terrain/blob/66e5a39d73bd7d1885ed74c5f93bc62cc9e568c0/MANIFEST.tsv).
+
+- [Coast Sand 02](https://polyhaven.com/a/coast_sand_02) by Rob Tuytel · [source files](https://github.com/zuujis-cc0/polyhaven-textures-ground-and-terrain/tree/66e5a39d73bd7d1885ed74c5f93bc62cc9e568c0/coast_sand_02/1k)
+- [Damp Beach Sand](https://polyhaven.com/a/damp_beach_sand) by Dimitrios Savva · [source files](https://github.com/zuujis-cc0/polyhaven-textures-ground-and-terrain/tree/66e5a39d73bd7d1885ed74c5f93bc62cc9e568c0/damp_beach_sand/1k)
