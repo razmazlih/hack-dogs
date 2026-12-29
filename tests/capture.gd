@@ -5,6 +5,8 @@ var folder := "user://"
 var shots := "game,scan,home,map,profile"
 var frames := 5
 var select_frames := false
+var history := 0
+var native := false
 func _init() -> void:
     var args := OS.get_cmdline_user_args()
     if not args.has("--qa"):
@@ -12,16 +14,22 @@ func _init() -> void:
         quit(2)
         return
     select_frames=args.has("--selected")
+    native=args.has("--native")
     for arg in args:
         if arg.begins_with("--out="): folder=arg.trim_prefix("--out=")
         if arg.begins_with("--shots="): shots=arg.trim_prefix("--shots=")
         if arg.begins_with("--settle="): frames=int(arg.trim_prefix("--settle="))
+        if arg.begins_with("--history="): history=clampi(int(arg.trim_prefix("--history=")),0,32)
     run.call_deferred()
 
 func run() -> void:
     DirAccess.make_dir_recursive_absolute(folder)
     game = load("res://app/remote.tscn").instantiate()
     root.add_child(game)
+    if native:
+        game.controls.options.quality=true
+        game.controls.options.native=true
+        game.apply_settings()
     for _i in frames: await process_frame
     print("Viewport ",root.get_visible_rect().size," initial aim ",game.scanner.aimed)
     for key in shots.split(","):
@@ -294,9 +302,11 @@ func run() -> void:
                 quit(1)
                 return
         if select_frames:
-            RenderingServer.force_draw(false)
-            if key in ["deck_hub","cabin","cabin_left","wall","den_signal"]:
-                await process_frame
+            # Give TAA, fog and rear camera feeds real frames to converge even
+            # when the game is running with --disable-render-loop.
+            var extra := maxi(history,int(key in ["deck_hub","cabin","cabin_left","wall","den_signal"]))
+            for i in extra+1:
+                if i: await process_frame
                 RenderingServer.force_draw(false)
         var img:=root.get_texture().get_image()
         var path:=folder.path_join(key+".png")

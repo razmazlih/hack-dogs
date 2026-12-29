@@ -5,6 +5,7 @@ const SUN := Vector3(-.551,.166,-.818)
 # Altitude 48 degrees, measured at the solar peak in the HDR panorama.
 const HIGH_SUN := Vector3(-.59,.743145,.315686)
 const MOON := Vector3(-.512,.375,-.821)
+const FOG_HISTORY := .779
 const Grade = preload("res://coast/colour_grade.gd")
 const DUSK := preload("res://coast/dusk.gdshader")
 const TIDE := preload("res://coast/tide.gdshader")
@@ -79,7 +80,7 @@ func build() -> void:
     environment.volumetric_fog_ambient_inject = .182
     environment.volumetric_fog_length = 72.
     environment.volumetric_fog_sky_affect = .041
-    environment.volumetric_fog_temporal_reprojection_amount = .779
+    environment.volumetric_fog_temporal_reprojection_amount = FOG_HISTORY
     environment.ssao_radius = .879
     environment.ssao_intensity = 2.63
     environment.ssao_detail = 1.12
@@ -177,6 +178,12 @@ func _atmosphere() -> void:
     var phase := Grade.phase(night,noon)
     if not _compat and RenderingServer.get_rendering_device():
         environment.adjustment_color_correction = _grade.cube(phase)
+        # A clock or weather cut invalidates the previous frame's scattering.
+        # Keep the buffers allocated and resume temporal filtering after the cut.
+        if environment.volumetric_fog_enabled and environment.volumetric_fog_temporal_reprojection_enabled:
+            environment.volumetric_fog_temporal_reprojection_amount = 0.
+            if not RenderingServer.frame_post_draw.is_connected(_resume_scattering):
+                RenderingServer.frame_post_draw.connect(_resume_scattering,CONNECT_ONE_SHOT)
     var key := (MOON if night else (HIGH_SUN if noon else SUN)).normalized()
     sunlight.look_at(-key,Vector3.UP)
     _optics.illuminate(key,not raining and not night,noon)
@@ -222,6 +229,9 @@ func _atmosphere() -> void:
         environment.fog_density = .00341 if raining else .00191
         environment.volumetric_fog_albedo = Color("d3deea" if raining else "ffe6c7")
         environment.volumetric_fog_density = .00412 if raining else .00134
+
+func _resume_scattering() -> void:
+    environment.volumetric_fog_temporal_reprojection_amount = FOG_HISTORY
 
 func _noise(seed_value: int, frequency: float, size_px: int) -> NoiseTexture2D:
     var noise := FastNoiseLite.new()
