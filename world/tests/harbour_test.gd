@@ -55,6 +55,7 @@ func run() -> void:
 		check(kinds.has(kind),"Unregistered device type " + kind)
 	_test_pedestrian_strips()
 	_test_skyline()
+	_test_streetscape()
 	check(not lift.is_empty(),"Greenhouse lift not found")
 	check(not shutter.is_empty(),"Greenhouse shutter not found")
 	if not lift.is_empty() and not shutter.is_empty():
@@ -80,6 +81,51 @@ func _test_skyline() -> void:
 	for on in [true,false]:
 		city.set_night(on)
 		check(shader.get_shader_parameter("night")==on,"Skyline lighting did not follow the clock")
+
+func _test_streetscape() -> void:
+	var g := city._network.g
+	for key in ["date_bark","rachis","vine","fork0","fork1","crown0","crown1","shoots",
+			"shirt","towel","curtain","bentwood","coffee","wicker","chilli","hessian","spices",
+			"loaf","jaffa","apple","tomato","avocado","lemon","optic","lantern","signal","pa","reader"]:
+		var model := g._meshes.get(key) as Mesh
+		check(model!=null and _valid_mesh(model),"Invalid street geometry for "+key)
+	# The camera rig samples live video from a point 45 cm ahead of its mount.
+	check(g.mesh("optic").get_aabb().position.z>-.45,"Security camera obscures its own feed")
+	for dev in city.devices:
+		if dev.kind=="camera":
+			var body := dev.node.get_child(0) as MeshInstance3D
+			check(body!=null and body.mesh==g.mesh("optic"),"Camera housing not shared for "+dev.id)
+	var hot := 0
+	for group in city.get_children():
+		if group is MultiMeshInstance3D and group.material_override==g.materials["steam"]:
+			check(group.visibility_range_end>0 and group.visibility_range_end<=10.,
+				"Coffee steam rendered from too far away")
+			check(group.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+				"Coffee steam entered the shadow pass")
+			hot+=group.multimesh.instance_count
+	check(hot==2,"Expected two fresh cups on the promenade")
+
+func _valid_mesh(model: Mesh) -> bool:
+	# Duplicate pole vertices on revolved surfaces can cause zero-area faces
+	# and break the normals. Inspect the final, indexed surface.
+	if model.get_surface_count()!=1: return false
+	var arrays := model.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	if points.is_empty() or normals.size()!=points.size(): return false
+	for i in points.size():
+		if not points[i].is_finite() or not normals[i].is_normalized(): return false
+	var indices: PackedInt32Array
+	if arrays[Mesh.ARRAY_INDEX]!=null:
+		indices = arrays[Mesh.ARRAY_INDEX]
+	else:
+		indices = PackedInt32Array(range(points.size()))
+	if indices.is_empty() or indices.size()%3!=0: return false
+	for j in range(0,indices.size(),3):
+		var a := points[indices[j]]
+		var area := (points[indices[j+2]]-a).cross(points[indices[j+1]]-a)
+		if area.length_squared()<1.e-17: return false
+	return true
 
 func _test_pedestrian_strips() -> void:
 	var capsule := CapsuleShape3D.new()
@@ -145,6 +191,9 @@ func _test_modes() -> void:
 		check(not city._skyline.material.get_shader_parameter("powered"),"Distant rooms stayed lit")
 		for light in city._network._lights:
 			check(not light.visible,"Light remained on during a blackout")
+		for state in city._network._parts.values():
+			for lamp: StandardMaterial3D in state.lights:
+				check(not lamp.emission_enabled,"Status LED left on during blackout for "+state.entry.id)
 		city.set_blackout(false)
 		check(city._skyline.material.get_shader_parameter("powered"),"Horizon power did not recover")
 		await _move(Vector2.ZERO,155)
@@ -152,6 +201,14 @@ func _test_modes() -> void:
 			var state: Dictionary = city._network._parts[dev.id]
 			check(state.mode==mode,"Lost mode during blackout for " + dev.id)
 			match dev.kind:
+				"camera","speaker":
+					check(state.lights[0].emission_enabled==(mode!=3),"Wrong status LED for "+dev.id)
+				"traffic":
+					for first in range(0,12,3):
+						var lit := 0
+						for i in range(first,first+3):
+							if state.lights[i].emission_enabled: lit+=1
+						check(lit==1,"Expected one active lens per approach for "+dev.id)
 				"shutter":
 					var ratio: float = [1.0,0.0,.5,0.0][mode]
 					var height := maxf(.04,state.height*ratio)
