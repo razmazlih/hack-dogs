@@ -60,7 +60,7 @@ func update(dt: float, clock: float, period: float, mode: String, elapsed: float
         "serve":
             desired.y -= .26
     desired = (desired + flick).clamp(Vector2(-.59, -.42), Vector2(.59, .36))
-    desired = desired.lerp(Vector2(-.49, -.28) + .55 * flick, phone)
+    desired = desired.lerp(Vector2(-.415, -.396) + .46 * flick, phone)
     _eyes = _eyes.move_toward(desired, dt * 9.2)
     _features = _features.lerp(pose, 1. - exp(-dt * 21.))
     if _features.length_squared() < .00001:

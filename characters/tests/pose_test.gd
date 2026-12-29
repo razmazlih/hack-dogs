@@ -36,6 +36,7 @@ func _run() -> void:
         if _failed:
             break
         var arrays := surface.mesh.surface_get_arrays(0)
+        _check_surfaces(variant, rig, arrays[Mesh.ARRAY_TEX_UV2])
         var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
         for i in range(0, weights.size(), 4):
             var sum := weights[i] + weights[i + 1] + weights[i + 2] + weights[i + 3]
@@ -53,8 +54,13 @@ func _run() -> void:
             _check_shoes(actor, rig, surface.skin, arrays)
             _check_travel(actor, rig)
             _check_sling(actor, rig)
+            actor.drive(0., .42)
+            _check(surface.get_instance_shader_parameter(&"shelter") == 1., "Rain reached the driver's sleeves")
+            actor.animate(0., 0., "ground", false)
+            _check(surface.get_instance_shader_parameter(&"shelter") == .0, "Rain stayed off after leaving the car")
         elif variant == 0:
             _check_blink(actor, rig)
+            _check_singing(actor, rig, surface)
         actor.free()
         if _failed:
             break
@@ -161,3 +167,50 @@ func _check_blink(actor: Node3D, rig: Skeleton3D) -> void:
         if angle > .77:
             closed += 1
     _check(closed > 0 and closed < 10, "Unexpected blink timing")
+
+
+func _check_surfaces(id: int, rig: Skeleton3D, coordinates: PackedVector2Array) -> void:
+    var face := false
+    var cornea := false
+    var lid := false
+    var grille := false
+    for uv in coordinates:
+        match roundi(uv.x * 32.):
+            12: face = true
+            13: cornea = true
+            14: lid = true
+            16: grille = true
+    var animated := rig.find_bone("LidL") >= 0
+    _check(face, "Missing facial atlas on actor %d" % id)
+    _check(cornea == animated and lid == animated, "Missing eye geometry on actor %d" % id)
+    _check(grille == (id == 0), "Microphone mesh on wrong actor")
+
+
+func _check_singing(actor: Node3D, rig: Skeleton3D, surface: MeshInstance3D) -> void:
+    var head := rig.find_bone("Head")
+    var jaw := rig.find_bone("Jaw")
+    var mic := rig.find_bone("Mic")
+    var opened := .0
+    var lips_rounded := .0
+    var brow_lift := .0
+    var breathe := 0
+    for frame in 480:
+        var side := -1. if frame % 120 < 60 else 1.
+        actor.gaze(actor.eye_position() + Vector3(side * 1.34, .18, -1.))
+        actor.animate(1./24., .0, "sing", false)
+        var lips := rig.get_bone_global_pose(head) * Actor.Motion.LIPS
+        var grille := rig.get_bone_global_pose(mic) * Actor.Motion.MIC_GRILLE
+        var distance := grille.distance_to(lips)
+        _check(distance > .070 and distance < .116, "Mic left the singer's mouth or touched her face")
+        var expression: Vector4 = surface.get_instance_shader_parameter(&"expression")
+        var angle := rig.get_bone_pose_rotation(jaw).get_angle()
+        opened = maxf(opened, angle)
+        lips_rounded = maxf(lips_rounded, expression.w)
+        brow_lift = maxf(brow_lift, expression.z)
+        if angle < .014 and distance > .10:
+            breathe += 1
+    _check(breathe > 24 and breathe < 165 and opened > .11, "Missing vocal or breathing phase")
+    _check(lips_rounded > .70 and brow_lift > .60, "Missing mouth and brow accents")
+    for frame in 12:
+        actor.animate(1./30., .0, "talk", true)
+    _check(rig.get_bone_pose_scale(mic).x < .01, "Mic should clear the phone")

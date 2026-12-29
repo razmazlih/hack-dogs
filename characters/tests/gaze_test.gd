@@ -20,7 +20,7 @@ func _run() -> void:
         for id in [-1, 0, 1, 2, 38]:
             _check_contact(id, hz)
     if not _failed:
-        print("Gaze, turn lead and planted stance passed at four update rates.")
+        print("Eye and head tracking, turn lead and planted stance passed at four update rates.")
     quit(1 if _failed else 0)
 
 
@@ -32,6 +32,11 @@ func _check_contact(id: int, hz: int) -> void:
     actor.rotation.y = 1.28
     var rig := actor.find_child("Skeleton3D", true, false) as Skeleton3D
     var head := rig.find_bone("Head")
+    var surface := rig.get_node("Silhouette") as MeshInstance3D
+    var has_eyes := rig.find_bone("LidL") >= 0
+    var first := 0.0
+    var second := 0.0
+    var last := Vector2.ZERO
     var shoe := rig.find_bone("FootR")
     var planted := rig.get_bone_global_pose(shoe).origin
     var previous := -rig.get_bone_global_pose(head).basis.z
@@ -46,6 +51,18 @@ func _check_contact(id: int, hz: int) -> void:
         elif time < 3.75:
             actor.gaze(origin + actor.global_basis * Vector3.BACK)
         actor.animate(dt, 0., "ground", false)
+        if has_eyes:
+            var expression: Vector4 = surface.get_instance_shader_parameter(&"expression")
+            var eyes := Vector2(expression.x, expression.y)
+            _check(eyes.is_finite() and absf(eyes.x) < .61 and absf(eyes.y) < .44, "Iris outside eyelids")
+            _check(eyes.distance_to(last) <= dt * 9.21 + .0001, "Abrupt eye motion")
+            last = eyes
+            if time < .27:
+                first = maxf(first, eyes.x)
+            elif time >= 2.25 and time < 2.57:
+                second = minf(second, eyes.x)
+            elif time >= 4.31:
+                _check(absf(eyes.x) < .1, "Pupils still fixed on the previous target")
         var facing := -rig.get_bone_global_pose(head).basis.z
         var yaw := rad_to_deg(atan2(-facing.x, -facing.z))
         _check(absf(yaw) < 60.0 and rad_to_deg(facing.angle_to(previous)) < 225.0 * dt, "Abrupt head turn")
@@ -59,10 +76,34 @@ func _check_contact(id: int, hz: int) -> void:
         elif time >= 3.60:
             _check(absf(yaw) < 14., "Followed a target behind the actor")
         previous = facing
+    if has_eyes:
+        _check(first > .15 and second < -.15, "Eyes should lead both changes of attention")
+        for frame in hz:
+            actor.animate(dt, .0, "ground", true)
+        var phone: Vector4 = surface.get_instance_shader_parameter(&"expression")
+        # Test the actual line of sight, including the neck, the eyelid pivots
+        # and the UV offset scaled by iris radius on the curved cornea.
+        var left := rig.get_bone_global_pose(rig.find_bone("LidL")).origin
+        var right := rig.get_bone_global_pose(rig.find_bone("LidR")).origin
+        var screen := rig.get_bone_global_pose(rig.find_bone("Device")).origin
+        var pupil := Vector3(-phone.x * .00595, phone.y * .00595 + .00057, -.01435)
+        var sight := rig.get_bone_global_pose(head).basis * pupil
+        _check(sight.angle_to(screen - .5 * (left + right)) < deg_to_rad(5.), "Eyes missed the phone")
     for turn in [-3., 3.]:
         for i in 20:
             actor.travel(Vector2(0, 1), turn)
             actor.animate(1.0 / 60.0, 1.5, "ground", false)
         var facing := -rig.get_bone_global_pose(head).basis.z
         _check(facing.x * signf(turn) < -.12, "Head should lead the turn")
+    # A glance left immediately followed by the phone on the right used
+    # to combine two rotations and turn the head over 600 degrees a second.
+    for frame in 3 * hz:
+        var raised := frame >= hz and frame < 2 * hz
+        var mode := "ground" if id != 0 else ("talk" if raised else "sing")
+        actor.gaze(origin + actor.global_basis * Vector3(-1.5, .35, -1.))
+        actor.animate(dt, 0., mode, raised)
+        var facing := -rig.get_bone_global_pose(head).basis.z
+        if frame >= hz and frame < 2.5 * hz:
+            _check(rad_to_deg(facing.angle_to(previous)) < 225. * dt, "Abrupt phone turn")
+        previous = facing
     actor.free()

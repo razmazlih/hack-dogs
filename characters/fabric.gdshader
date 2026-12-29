@@ -214,8 +214,14 @@ void fragment() {
         }
     }
     ALBEDO = OUTPUT_IS_SRGB ? dye : pow(max(dye, vec3(0.0)), vec3(2.2));
-    if (finish == 12 || finish == 7 || finish == 14) {
+    bool flesh = finish == 12 || finish == 7 || finish == 14;
+    if (flesh) {
         BACKLIGHT = ALBEDO * vec3(.21,.075,.045);
+        // Broad cool sky and a little warm pavement fill. Preserve the
+        // painted occlusion around lips and ears when the face is backlit.
+        float sky = smoothstep(-.71,.83,(INV_VIEW_MATRIX * vec4(NORMAL,0.)).y);
+        vec3 fill = mix(vec3(.064,.056,.051), vec3(.059,.118,.17), sky);
+        EMISSION = ALBEDO * fill * (night ? .16 : 1.);
     }
     if (finish == 6) {
         EMISSION = reflection;
@@ -225,12 +231,18 @@ void fragment() {
         EMISSION = scanner(UV, COLOR.rgb) * phone.w;
     } else if (finish == 13) {
         EMISSION = vec3(.84,.90,1.) * (.0003 + glint * (night ? .094 : .42));
+        EMISSION += ALBEDO * vec3(.126,.147,.186) * (night ? .14 : 1.);
     } else if (finish == 4 || finish == 5) {
         EMISSION = ALBEDO * (finish == 5 ? 0.79 : 0.23);
     }
-    if (phone.w > .0 && night && finish == 7) {
+    if (phone.w > .0 && night && (flesh || finish == 6)) {
+        // Spill from the raised display on the fingers, cheek and lenses.
         vec3 ray = phone.xyz - local_point;
-        float glow = 1.0 - smoothstep(.035,.132,length(ray));
-        EMISSION += vec3(.012,.165,.21) * phone.w * glow;
+        float distance = max(.001, length(ray));
+        vec3 direction = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * (ray / distance);
+        float incidence = max(.0, dot(direction, NORMAL));
+        float glow = 1.0 - smoothstep(.035,.132,distance);
+        float spill = incidence * (1. - smoothstep(.24,.55,distance));
+        EMISSION += vec3(.012,.165,.21) * phone.w * (glow + .103 * spill);
     }
 }

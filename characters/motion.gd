@@ -54,6 +54,7 @@ var _grip_offset := Vector3.ZERO
 var _speed := 0.0
 var foot_index := -1
 var _phone := 0.0
+var _turning_from_screen := false
 var _heading := Vector2(0.0, 1.0)
 var _target_heading := _heading
 var _turn := 0.0
@@ -343,6 +344,9 @@ func animate(delta: float, speed: float, state: String, phone: bool) -> void:
     _clock += delta
     _speed = lerpf(_speed, clampf(speed, 0.0, 9.0), 1.0 - exp(-delta * 16.0))
     var using_device := phone and state in ["ground", "talk", "react"]
+    var following := _phone > 0. or using_device or _turning_from_screen
+    var old_neck := _rotation[NECK]
+    var old_face := _face_direction() if following else Quaternion.IDENTITY
     _phone = move_toward(_phone, float(using_device), delta * 5.2)
     _root = _rest[HIPS]
     _rotation.fill(Quaternion.IDENTITY)
@@ -403,15 +407,17 @@ func animate(delta: float, speed: float, state: String, phone: bool) -> void:
         for i in _rotation.size():
             _rotation[i] = _previous[i].slerp(_rotation[i], t)
         _root = _old_root.lerp(_root, t)
+    if following:
+        _turning_from_screen = false
+        if state in ["ground", "talk", "sing", "react", "serve"]:
+            _turn_to_screen(delta, old_neck, old_face)
     _rig.set_bone_pose_position(_index[HIPS], _root)
     for i in _rotation.size():
         _rig.set_bone_pose_rotation(_index[i], _rotation[i])
     if _mic >= 0:
         _rig.set_bone_pose_scale(_mic, Vector3.ONE * maxf(.001, 1.0 - smoothstep(.0, .36, _phone)))
     if _portrait:
-        var head := _rotation[HIPS] * _rotation[SPINE] * _rotation[CHEST]
-        head *= _rotation[NECK] * _rotation[HEAD]
-        _portrait.update(delta, _clock, _blink_period, state, _elapsed, _residual, _phone, head, _voice)
+        _portrait.update(delta, _clock, _blink_period, state, _elapsed, _residual, _phone, _face_direction(), _voice)
     if _sling >= 0:
         # The webbing is secured over the right shoulder. Let the free lower
         # end trail chest rotation, with a short rebound after each footfall.
@@ -545,8 +551,8 @@ func _locomotion(delta: float) -> void:
     _rotation[CHEST] = _angles(-1.0 - drive * 6.0 - 1.6 * _surge - _effort.z * 7.0 * drive + .7 * breath,
             -twist * .87 - hip_yaw * .35, sway * (2.4 + run) - 137.0 * weight_shift + lean * .35)
     _rotation[NECK] = _angles(1.0 + drive * 5.0 + 2.6 * _surge, twist * .4, -lean * .36)
-    _rotation[HEAD] = _angles(2.0 + drive * 5.0 + _effort.z * 4.0 * drive - .7 * breath - 22.0 * _phone,
-            twist * .40 + idle * (lerpf(2.2, 7.3, _phone) * sin(_clock * .69) - 1.5 * _lead) - _phone * 16.0,
+    _rotation[HEAD] = _angles(2.0 + drive * 5.0 + _effort.z * 4.0 * drive - .7 * breath,
+            twist * .40 + idle * (2.2 * sin(_clock * .69) - 1.5 * _lead),
             -sway * 2.0 - lean * .24)
     _step(LEFT_LEG, fposmod(_phase + .5, 1.0), contact, span, moving, run, sprint)
     _step(RIGHT_LEG, _phase, contact, span, moving, run, sprint)
@@ -664,10 +670,35 @@ func _hold_umbrella(delta: float) -> void:
         _cover.deploy(Transform3D(Basis(stem), palm), extent)
 
 
+func _face_direction() -> Quaternion:
+    return _rotation[HIPS] * _rotation[SPINE] * _rotation[CHEST] * _rotation[NECK] * _rotation[HEAD]
+
+
+## A person on the left may be looking over their shoulder when the phone
+## comes up on their right. Limit the combined turn, including a pose blend.
+func _turn_to_screen(delta: float, old_neck: Quaternion, old_face: Quaternion) -> void:
+    var chest := _rotation[HIPS] * _rotation[SPINE] * _rotation[CHEST]
+    var next := chest * _rotation[NECK] * _rotation[HEAD]
+    var arc := old_face.angle_to(next)
+    var limit := delta * 204. * DEG
+    if arc <= limit or arc < .001:
+        return
+    _turning_from_screen = true
+    var weight := limit / arc
+    _rotation[NECK] = old_neck.slerp(_rotation[NECK], weight)
+    _rotation[HEAD] = (chest * _rotation[NECK]).inverse() * old_face.slerp(next, weight)
+    if _state == "sing" and _blend == 1.:
+        _lift_mic()
+
+
 func _use_device() -> void:
     # Chest-space reach, so the device stays in the palm even during the sprint cycle.
-    if _state != "ground":
-        _rotation[HEAD] = _rotation[HEAD].slerp(_angles(-21.0, -16.0, -3.0), _phone)
+    # Share the turn between neck and head. Leave the last few degrees to
+    # the eyes. When running the user needs to see the route ahead as well.
+    var read := _phone * (1. - .59 * smoothstep(1.6, 5., _speed))
+    var scan := sin(_clock * 2.21)
+    _rotation[NECK] = _rotation[NECK].slerp(_angles(-7., -12., -1.), read)
+    _rotation[HEAD] = _rotation[HEAD].slerp(_angles(-15. + .61 * scan, -23., -2.), read)
     var from := _rotation.slice(RIGHT_ARM, RIGHT_ARM + 4)
     var wrist := Vector3(.418, .193 + .026 * smoothstep(2, 5, _speed), -.265)
     _reach(RIGHT_ARM, Quaternion.IDENTITY, wrist - _rest[RIGHT_ARM],
