@@ -2,6 +2,7 @@ extends RefCounted
 ## Shared body shells, running gear, paint finishes and lights.
 ## Color swatches in the source meshes are sRGB. Vehicle models face -Z.
 
+const Lamps = preload("res://vehicles/lamps.gd")
 const MODELS := {
 	"coupe": [
 		preload("res://art/vehicles/coupe.res"),
@@ -103,7 +104,7 @@ static func _reflections(surface: ShaderMaterial) -> void:
 static func wet_finish(on: bool) -> void:
 	_rain = on
 	for surface: Material in _materials.values():
-		if surface is ShaderMaterial and surface.shader != TRIM_SHADER:
+		if surface is ShaderMaterial and surface.shader in [PAINT_SHADER, GLASS_SHADER, WINDSCREEN_SHADER, RUBBER_SHADER]:
 			surface.set_shader_parameter("rain", on)
 
 
@@ -119,6 +120,9 @@ static func night_probes(on: bool) -> void:
 static func _finish(slot: String, pigment := Color.WHITE, active := false) -> Material:
 	var key := slot + pigment.to_html() + str(active)
 	if _materials.has(key):
+		return _materials[key]
+	if slot in ["lens", "fascia"] or slot in Lamps.GUIDES or slot.begins_with("indicator_"):
+		_materials[key] = Lamps.material(slot, active)
 		return _materials[key]
 	if slot == "hide":
 		var trim := ShaderMaterial.new()
@@ -155,26 +159,6 @@ static func _finish(slot: String, pigment := Color.WHITE, active := false) -> Ma
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		"lens":
-			mat.albedo_color = Color(0.52, 0.63, 0.77, 0.22)
-			mat.roughness = 0.058
-			mat.metallic = 0.19
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			mat.clearcoat_enabled = true
-			mat.clearcoat = 0.88
-			mat.clearcoat_roughness = 0.092
-		"beam":
-			mat.albedo_color = Color("d3edff")
-			intensity = 3.5 if active else 0.46
-		"tail", "running":
-			mat.albedo_color = Color("ff0909")
-			intensity = 4.1 if active else 1.16 if slot == "running" else 0.18
-		"reverse":
-			mat.albedo_color = Color("f0ffff")
-			intensity = 2.7 if active else 0.0
-		"indicator_l", "indicator_r":
-			mat.albedo_color = Color("ff9208") if active else Color("924b0e")
-			intensity = 3.5 if active else 0.0
 		"blue", "red":
 			mat.albedo_color = Color("005dff") if slot == "blue" else Color("ff0813")
 			intensity = 3.5 if active else 0.06
@@ -280,10 +264,10 @@ func car(parent: Node3D, vehicle_type: String, paint: Color, number: int, has_dr
 	for front in [true, false]:
 		var label := Label3D.new()
 		label.text = "P%02d-%03d" % [number % 99, (number * 137) % 1000]
-		label.font_size = 40
+		label.font_size = 80
 		label.outline_size = 0
 		label.modulate = Color("141515")
-		label.pixel_size = 0.0025
+		label.pixel_size = 0.00125
 		label.position = Vector3(0.021, plate.z, plate.w)
 		if front:
 			label.position = Vector3(-0.021, plate.x, plate.y)
@@ -293,7 +277,10 @@ func car(parent: Node3D, vehicle_type: String, paint: Color, number: int, has_dr
 	if cab:
 		_taxi()
 	_shadow(parent, Vector2(axles.x * 3.7, plate.w * 2.68), axles)
-	headlamp = _low_beam(Vector3(-axles.x*.82, plate.x+.243, plate.y-.025), -1.)
+	for slot in ["lamp", "base"]:
+		shell.set_surface_override_material(_slots[slot],_finish("fascia"))
+	var source := Lamps.fit(shell, model, plate, false)
+	headlamp = _low_beam(Vector3(-source.x, source.y, plate.y-.025), -1.)
 	if model == "patrol":
 		for side in [-1, 1, 0]:
 			var marking := Label3D.new()
@@ -318,19 +305,20 @@ func car(parent: Node3D, vehicle_type: String, paint: Color, number: int, has_dr
 
 func _low_beam(origin: Vector3, side: float) -> SpotLight3D:
 	var lamp := SpotLight3D.new()
-	lamp.spot_range = 19.5
-	lamp.spot_angle = 20.5
-	lamp.spot_angle_attenuation = 1.08
-	lamp.spot_attenuation = 1.16
+	lamp.spot_range = 28.5
+	lamp.spot_angle = 18.5
+	lamp.spot_angle_attenuation = 1.24
+	lamp.spot_attenuation = 1.21
 	lamp.light_color = Color("e1efff")
-	lamp.light_energy = 12.8
+	lamp.light_energy = 28.
+	lamp.light_specular = .21
 	lamp.distance_fade_enabled = true
 	lamp.distance_fade_begin = 19.0
 	lamp.distance_fade_length = 12.0
-	lamp.light_volumetric_fog_energy = .12
+	lamp.light_volumetric_fog_energy = .083
 	lamp.position = origin
 	# Right-hand traffic. Dip the beam on the oncoming side a little more.
-	lamp.rotation = Vector3(-.175 if side < 0. else -.151, -side*.045, 0.)
+	lamp.rotation = Vector3(-.123 if side < 0. else -.101, -side*.034, 0.)
 	lamp.visible = false
 	shell.add_child(lamp)
 	return lamp
@@ -379,6 +367,8 @@ func _switch(slot: String, on: bool, running := false) -> void:
 		if changed:
 			_state["running"] = running
 		_state[slot] = on
+		if slot == "beam":
+			shell.set_instance_shader_parameter("beam_level",float(on))
 		var finish := _finish("running" if running and not on else slot, Color.WHITE, on)
 		shell.set_surface_override_material(_slots[slot], finish)
 		if _distant_slots.has(slot):
@@ -468,6 +458,8 @@ func door_part(mesh: ArrayMesh, mirror: Material) -> MeshInstance3D:
 	var section := _part(shell, mesh, Color.WHITE, 30.0)
 	for i in mesh.get_surface_count():
 		var slot := mesh.surface_get_name(i)
+		if slot == "lens":
+			Lamps.fit(section,model,MODELS[model][4],_state.get("beam",false))
 		if _slots.has(slot):
 			section.set_surface_override_material(i,shell.get_surface_override_material(_slots[slot]))
 		elif slot == "mirror":

@@ -10,14 +10,22 @@ uniform bool rain = false;
 
 varying vec3 panel;
 varying vec3 panel_normal;
+varying vec3 panel_tangent;
 varying vec3 on_street;
 varying vec3 origin;
 
 void vertex() {
 	panel = VERTEX;
 	panel_normal = NORMAL;
+	// Keep orange peel and water normals anchored to the rotating body.
+	vec3 across = abs(NORMAL.x) > .69 ? vec3(0.,0.,1.) : vec3(1.,0.,0.);
+	panel_tangent = normalize(mat3(MODELVIEW_MATRIX) * (across - NORMAL*dot(across,NORMAL)));
 	on_street = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	origin = MODEL_MATRIX[3].xyz;
+}
+
+vec3 panel_finish(vec3 n, vec2 slope) {
+	return normalize(n + panel_tangent*slope.x + cross(n,panel_tangent)*slope.y);
 }
 
 vec3 street(vec3 ray, float blur) {
@@ -60,5 +68,5 @@ vec3 droplets(float scale, float streaks) {
 	vec3 water = texture(beads,uv*scale).rgb;
 	float drip = smoothstep(0.66,0.84,film.r)*streaks;
 	vec2 refraction = (water.rg-0.5)*water.b*0.74 + (film.gb-0.5)*drip*0.41;
-	return vec3(refraction, water.b + drip);
+	return vec3(refraction, smoothstep(.098,.78,water.b) + drip);
 }

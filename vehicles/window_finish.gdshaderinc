@@ -18,11 +18,11 @@ void fragment() {
 		float haze = smoothstep(0.48,0.96,grime.b)*0.033;
 		float facing = clamp(dot(NORMAL,VIEW),0.0,1.0);
 		float edge = pow(1.0-facing,2.15);
-		vec3 n = normalize(NORMAL + vec3(grime.rg-0.5,0.0)*0.002);
+		vec3 n = panel_finish(NORMAL,(grime.rg-.5)*.002);
 		vec3 water = vec3(0.0);
 		if (rain) {
 			water = droplets(1.81,0.72);
-			n = normalize(n + vec3(water.xy,0.0));
+			n = panel_finish(n,water.xy*.66);
 		}
 		vec3 ray = normalize(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,n));
 		float side = smoothstep(0.53,0.79,abs(panel.x));
