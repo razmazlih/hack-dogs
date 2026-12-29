@@ -133,6 +133,10 @@ void fragment() {
         float ca = texture(surface,uv*.153+n*.39+vec2(.71*t,-1.09*t)).r;
         caustic = (1.-smoothstep(2.3,8.,near_shore))*(1.-smoothstep(.008,.102,abs(ca-fizz)));
     }
+    if (closest_rig==7 && ferry_sailing) {
+        float prop_noise = texture(surface,uv*.238+vec2(t*4.1,t*1.319)).r;
+        foam += crossing_wake(uv,harbour_time,prop_noise)*.838;
+    }
     float coverage = clamp(foam,0.,1.);
     n = mix(n,(flecks.gb-.5)*.51,coverage*.48);
     NORMAL = normalize(mat3(VIEW_MATRIX)*vec3(n.x,1.,n.y));
@@ -165,6 +169,7 @@ void fragment() {
         ALBEDO *= 1.-shadow*.64;
         sheen *= 1.-shadow;
         vec3 sail = after_hours ? vec3(.018,.016,.009) : vec3(.294,.246,.172);
+        if (closest_rig>=6 && after_hours) sail = vec3(.524,.211,.068);
         EMISSION = EMISSION*(1.-shadow)+sail*rig.z;
     }
     if (fire_a.w>.001) {

@@ -1,6 +1,7 @@
 extends Node3D
 ## Persistent sets for the six neighbourhood stories. All geometry is
 ## local to the set, so the same focus and viewing points also work on a moving ferry.
+const Swell = preload("res://coast/swell.gd")
 const Geometry = preload("res://world/geometry.gd")
 const PANELS = preload("res://art/world/stories/panels.webp")
 const PRINTS = preload("res://art/world/stories/prints.webp")
@@ -50,9 +51,12 @@ var _choices := [-1,-1,-1,-1,-1,-1]
 var _building := 0
 var _time := 0.0
 var _sailing := 0.0
+var _water: ShaderMaterial
+var storm := false
 
-func build(anchors: Array) -> void:
+func build(anchors: Array, water: ShaderMaterial = null) -> void:
 	if _geometry: return
+	_water = water
 	_geometry = Geometry.new(self)
 	# The set library has its own material instances, independent of the city network.
 	var signs: ShaderMaterial = _geometry.materials["sign"]
@@ -110,6 +114,7 @@ func _replace(index: int, choice: int) -> void:
 	_choices[index] = choice
 	if index==FERRY:
 		_sailing = 0.0
+		if _water: _water.set_shader_parameter(&"ferry_sailing",choice==1)
 		site.position = _locations[index]
 		site.rotation = Vector3(0,PI/2,0)
 	elif choice<0:
@@ -194,9 +199,13 @@ func _process(delta: float) -> void:
 		_sailing += delta*.124
 		at += Vector3(11.0*(cos(_sailing)-1),0,-26.0*sin(_sailing))
 		boat.rotation.y = atan2(26.0*cos(_sailing),-11.0*sin(_sailing))
-	boat.position = at+Vector3.UP*(.061*sin(_time*1.39))
-	boat.rotation.x = .024*cos(_time*1.11)
-	boat.rotation.z = .012*sin(_time*.93)
+	var heading := boat.rotation.y
+	var forward := Vector2(cos(heading),-sin(heading))
+	var tilt := Swell.motion(Vector2(at.x,at.z),forward,_time,storm,1.68)
+	boat.position = at+Vector3.UP*(tilt.y-Swell.SEA_LEVEL)*.813
+	boat.rotation = Vector3(tilt.x*.67,heading,tilt.z*.796)
+	if _water:
+		_water.set_shader_parameter(&"harbour_ferry",Vector4(at.x,at.z,forward.x*1.68,forward.y*1.68))
 	var camera := get_viewport().get_camera_3d()
 	for i in _sites.size():
 		if _animations[i].is_empty(): continue
@@ -487,11 +496,10 @@ func _hull() -> void:
 	tool.generate_normals()
 	var hull := MeshInstance3D.new()
 	hull.mesh = tool.commit()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.roughness = .47
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://world/keel.gdshader")
+	mat.set_shader_parameter("fleck",preload("res://art/world/cement.webp"))
+	mat.set_shader_parameter("salt",preload("res://art/world/sand.webp"))
 	hull.material_override = mat
 	hull.visibility_range_end = 138
 	_sites[FERRY].add_child(hull)

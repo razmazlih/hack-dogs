@@ -114,7 +114,7 @@ func build() -> void:
     _make_water()
     _make_sailboats()
     add_child(_ferry)
-    _ferry.build(_marine)
+    _ferry.build(_marine,_water_material)
     add_child(_flock)
     _flock.build()
     _atmosphere()
@@ -166,6 +166,7 @@ func set_night(on: bool, midday := false) -> void:
 func set_rain(enabled: bool) -> void:
     if enabled==raining: return
     raining=enabled
+    _ferry.storm=enabled
     RenderingServer.global_shader_parameter_set(&"harbour_rain",float(enabled))
     environment.sky.sky_material.set_shader_parameter("raining",enabled)
     _water_material.set_shader_parameter("shower",enabled)

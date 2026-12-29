@@ -1,6 +1,7 @@
 extends Node3D
 ## Coastal passenger launch. Local +X is the bow, +Z starboard.
 ## Independent of the close-in story ferry's berth and excursion route.
+const Swell = preload("res://coast/swell.gd")
 const Hull = preload("res://coast/marine_mesh.gd")
 const WAKE := preload("res://coast/ferry_wake.gdshader")
 const IVORY := Color("f6f3e7")
@@ -20,6 +21,8 @@ const FIRST := Vector4(46.,0.,-30.,120.)
 const THIRD := Vector4(-4.14,0.,-1.32,5.28)
 const RATE := .054
 var _launch: MeshInstance3D
+var _water: ShaderMaterial
+var storm := false
 var _foam := ShaderMaterial.new()
 var _m: Hull
 
@@ -32,7 +35,8 @@ var _time := 0.
 var _monitor_until := -1.
 
 
-func build(marine: ShaderMaterial) -> void:
+func build(marine: ShaderMaterial, water: ShaderMaterial = null) -> void:
+	_water = water
 	name = "BayLaunch"
 	_m = Hull.new()
 	_hull()
@@ -43,7 +47,7 @@ func build(marine: ShaderMaterial) -> void:
 	_launch = _m.instance(self,"PassengerDecks",marine,true)
 	_m = null
 	_foam.shader = WAKE
-	preload("res://coast/swell.gd").bind(_foam)
+	Swell.bind(_foam)
 	_foam.set_shader_parameter("first",FIRST)
 	_foam.set_shader_parameter("third",THIRD)
 	_foam.set_shader_parameter("grain",marine.get_shader_parameter("salt"))
@@ -60,10 +64,14 @@ func tick(elapsed: float) -> void:
 	position = CENTRE+Vector3(xz.x,0,xz.y)
 	var forward := Vector3(velocity.x,0,velocity.y).normalized()
 	var speed := velocity.length()*RATE
-	var roll := .018*sin(1.72*elapsed)+.01*cos(.83*elapsed)-.029*(1.-smoothstep(2.8,5.7,speed))
-	var trim := .0095*cos(1.53*elapsed)+.005*sin(2.28*elapsed)+.012*smoothstep(2.,7.6,speed)
+	var heading := Vector2(forward.x,forward.z)
+	var pose := Swell.motion(Vector2(position.x,position.z),heading,elapsed,storm,2.04)
+	var roll := pose.x*.428-.029*(1.-smoothstep(2.8,5.7,speed))
+	var trim := pose.z*.762+.012*smoothstep(2.,7.6,speed)
+	if _water:
+		_water.set_shader_parameter(&"passenger_launch",Vector4(position.x,position.z,forward.x*2.04,forward.z*2.04))
 	_launch.basis = Basis(forward,Vector3.UP,forward.cross(Vector3.UP))*Basis(Vector3.RIGHT,roll)*Basis(Vector3.BACK,trim)
-	_launch.position.y = .057*sin(1.21*elapsed)+.028*cos(1.81*elapsed)
+	_launch.position.y = (pose.y-Swell.SEA_LEVEL)*.741
 	_foam.set_shader_parameter("phase",t)
 	_foam.set_shader_parameter("sea_time",elapsed)
 	_time = elapsed

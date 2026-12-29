@@ -110,7 +110,7 @@ func _ready() -> void:
     for i in Grid.Residents.CASES.size():
         anchors.append(crowd.devices[i*5].node.global_position)
     add_child(footprints)
-    footprints.build(anchors)
+    footprints.build(anchors,coast._water_material)
     add_child(story_lens)
     story_lens.setup(camera,player,footprints)
     add_child(sound)
@@ -179,6 +179,7 @@ func apply_settings() -> void:
     coast.set_rain(settings.rain)
     weather.set_rain(settings.rain)
     crowd.raining=settings.rain
+    footprints.storm=settings.rain
     Actor.FABRIC.set_shader_parameter("raining",settings.rain)
     Actor.FABRIC.set_shader_parameter("night",settings.night)
     fleet.set_night(settings.night)
