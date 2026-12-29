@@ -76,15 +76,55 @@ func _cabinets(p: Vector3, yaw: float) -> void:
 
 func _kiosk(p: Vector3, yaw: float) -> void:
 	g.push(p,yaw)
-	g.solid(Vector3(0,1.026,0),Vector3(1.23,2.052,.763),g.pick([RED,TEAL,STEEL]),"alloy")
-	g.box(Vector3(-.149,1.104,.391),Vector3(.793,1.47,.064),BASALT,"alloy")
-	g.face(Vector3(-.149,1.104,.428),.739,1.376,15,"window")
-	g.box(Vector3(.393,1.105,.42),Vector3(.258,.776,.115),STEEL,"alloy")
-	g.box(Vector3(.393,1.28,.487),Vector3(.176,.115,.029),Color("acd5cc"),"glass")
-	g.box(Vector3(.393,1.07,.487),Vector3(.116,.037,.022),BASALT,"alloy")
-	g.box(Vector3(0,.202,.413),Vector3(.88,.159,.074),BASALT,"plain")
+	# Recess the cooler within the original cabinet footprint. Keep the
+	# shared city stream at one palette draw per cabinet.
+	var paint: Color = g.pick([RED,TEAL,STEEL])
+	var coffee := paint==STEEL or (paint==RED and g.frame.origin.z>0.)
+	g.collider(Vector3(0,1.026,0),Vector3(1.23,2.052,.763))
+	g.box(Vector3(0,.04,0),Vector3(1.164,.08,.702),BASALT,"alloy")
+	g.box(Vector3(0,1.066,-.085),Vector3(1.23,1.972,.593),paint,"alloy")
+	g.box(Vector3(0,1.865,.296),Vector3(1.23,.374,.17),paint,"alloy")
+	g.box(Vector3(0,.273,.296),Vector3(1.23,.386,.17),paint,"alloy")
+	g.box(Vector3(-.575,1.072,.296),Vector3(.08,1.212,.17),paint,"alloy")
+	g.box(Vector3(.427,1.072,.296),Vector3(.376,1.212,.17),paint,"alloy")
+	g.box(Vector3(0,1.862,.385),Vector3(1.138,.304,.029),BASALT,"alloy")
+	g.face(Vector3(0,1.862,.402),1.106,.277,50 if coffee else 1,"lit_sign")
+	# Tiles 7 and 4 are matching local coffee and citrus labels.
+	var badge := Color(1. if coffee else 0.,1./3.,1.)
+	for side in [-1,1]:
+		var angle := Basis(Vector3.UP,PI*.5*side)
+		g._add("face","print",Vector3(.617*side,1.355,0),Vector3(.53,.53,1),badge,angle,44)
+		for j in 6:
+			g.box(Vector3(side*.616,.256+.041*j,0),Vector3(.017,.02,.459),BASALT,"alloy",Basis.IDENTITY,44)
+	g.box(Vector3(0,1.283,-.385),Vector3(.859,1.196,.027),paint.darkened(.19),"alloy",Basis.IDENTITY,44)
+	for j in 6:
+		g.box(Vector3(0,1.549+.04*j,-.404),Vector3(.578,.019,.023),BASALT,"alloy",Basis.IDENTITY,44)
+	_drinks(coffee,badge)
+	# Card slot, backlit keypad, and a metal chute with a weather flap.
+	g._add("reader","alloy",Vector3(.426,1.123,.393),Vector3.ONE,Color.WHITE,Basis.IDENTITY,62)
+	g.box(Vector3(.426,.817,.428),Vector3(.115,.018,.015),IVORY,"glow",Basis.IDENTITY,62)
+	g.box(Vector3(-.148,.286,.397),Vector3(.774,.224,.049),BASALT,"alloy")
+	g.box(Vector3(-.148,.306,.423),Vector3(.713,.143,.024),STEEL,"alloy",Basis(Vector3.RIGHT,-.116))
+	g.box(Vector3(-.148,.371,.444),Vector3(.754,.037,.052),IVORY,"alloy",Basis.IDENTITY,44)
 	g.shade(Vector3.ZERO,2.08,1.75,.43)
 	g.pop()
+
+func _drinks(coffee: bool, badge: Color) -> void:
+	var colours := [Color("582c21"),Color("a16843"),Color("653627")] if coffee else [
+		Color("e88427"),Color("eeb941"),Color("c05324")]
+	g.box(Vector3(-.148,1.072,.216),Vector3(.776,1.212,.027),TYRE,"alloy")
+	for row in 5:
+		var y := .497+.233*row
+		g.box(Vector3(-.148,y,.308),Vector3(.77,.036,.155),BASALT,"alloy",Basis.IDENTITY,62)
+		for col in 5:
+			if (col*4+row+int(g.frame.origin.z+g.frame.origin.x))%13==0: continue
+			var can := Vector3(-.448+.15*col,y+.112,.309)
+			g.round_post(can,.107,.186,colours[(row+col/3)%3],"alloy",Basis.IDENTITY,44)
+			g.round_post(can+Vector3.UP*.097,.103,.011,IVORY,"alloy",Basis.IDENTITY,44)
+			var turn := Basis(Vector3.UP,.314*sin(col*5.4+row*.82+g.frame.origin.z))
+			g._add("face","print",can+turn.z*.054,Vector3(.08,.08,1),badge,turn,44)
+	g.box(Vector3(-.148,1.654,.332),Vector3(.702,.021,.085),IVORY,"glow",Basis.IDENTITY,62)
+	g.face(Vector3(-.148,1.072,.389),.774,1.212,0,"case",Basis.IDENTITY,62)
 
 func _bike(p: Vector3, yaw: float) -> void:
 	g.push(p,yaw)

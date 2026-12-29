@@ -16,6 +16,7 @@ static func prepare(g: Geometry) -> void:
 	g._meshes["pa"] = kit._speaker()
 	g._meshes["lantern"] = kit._lantern()
 	g._meshes["signal"] = kit._signal()
+	g._meshes["reader"] = kit._reader()
 	var lens := CylinderMesh.new()
 	lens.height = 1.
 	lens.radial_segments = 16
@@ -139,4 +140,32 @@ func _signal() -> ArrayMesh:
 				_face(tip,outer,at,prev,RUBBER)
 			prev = at
 			tip = outer
+	return _finish()
+
+# Seven-segment markings on the vending keys and the idle credit display.
+# Each bit corresponds to a stroke, clockwise from the top and then the centre.
+func _digit(p: Vector3, number: int, unit: float) -> void:
+	const MASK := [0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f]
+	const STROKE := [Vector2(0,1),Vector2(.5,.5),Vector2(.5,-.5),Vector2(0,-1),
+		Vector2(-.5,-.5),Vector2(-.5,.5),Vector2(0,0)]
+	for i in 7:
+		if not (MASK[number] & (1<<i)): continue
+		var at := p+Vector3(STROKE[i].x,STROKE[i].y,0.)*unit
+		var u := Vector3.RIGHT*unit*(.46 if i%3==0 else .092)
+		var v := Vector3.UP*unit*(.092 if i%3==0 else .46)
+		_face(at-u-v,at-u+v,at+u+v,at+u-v,RUBBER)
+
+func _reader() -> ArrayMesh:
+	_start()
+	_case(Vector3.ZERO,Vector3(.267,.785,.056),.028,GRAPHITE)
+	_case(Vector3(0,.249,.031),Vector3(.204,.109,.01),.011,Color("92b7ac"))
+	for x in [-.059,.012,.063]: _digit(Vector3(x,.249,.037),0,.032)
+	_case(Vector3(-.025,.219,.037),Vector3(.008,.008,.002),0.,RUBBER)
+	_case(Vector3(0,.116,.039),Vector3(.185,.037,.034),.01,STEEL)
+	_case(Vector3(0,.116,.057),Vector3(.154,.011,.003),.0,RUBBER)
+	for i in 12:
+		var key := Vector3(.062*(i%3-1),.013-.071*(i/3),.039)
+		var tint := Color("ab4535") if i==9 else Color("297f6c") if i==11 else ENAMEL
+		_case(key,Vector3(.049,.047,.028),.008,tint)
+		if i!=9 and i!=11: _digit(key+Vector3.BACK*.015,(i+1)%11,.012)
 	return _finish()
