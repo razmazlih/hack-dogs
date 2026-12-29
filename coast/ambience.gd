@@ -12,6 +12,7 @@ var environment := Environment.new()
 var sunlight := DirectionalLight3D.new()
 var _bounce := OmniLight3D.new()
 var _grade := Grade.new()
+var _optics := preload("res://coast/sun_lens.gd").new()
 var _lens := CameraAttributesPractical.new()
 const Swell = preload("res://coast/swell.gd")
 const Port = preload("res://coast/port.gd")
@@ -107,6 +108,8 @@ func build() -> void:
     sunlight.directional_shadow_split_1 = .095
     sunlight.directional_shadow_split_2 = .237
     sunlight.directional_shadow_split_3 = .485
+    add_child(_optics)
+    _optics.build()
     set_quality(false)
     _make_water()
     _make_sailboats()
@@ -118,6 +121,7 @@ func build() -> void:
 
 func set_quality(quality: bool, native: bool = false) -> void:
     var plus := RenderingServer.get_current_rendering_method() == "forward_plus"
+    _optics.set_quality(quality and plus)
     if plus and OS.get_name() != "macOS":
         get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if native else Viewport.SCREEN_SPACE_AA_FXAA
     environment.ssr_max_steps = 100 if native else 54
@@ -174,6 +178,7 @@ func _atmosphere() -> void:
         environment.adjustment_color_correction = _grade.cube(phase)
     var key := (MOON if night else (HIGH_SUN if noon else SUN)).normalized()
     sunlight.look_at(-key,Vector3.UP)
+    _optics.illuminate(key,not raining and not night,noon)
     environment.sky.sky_material.set_shader_parameter("sun_dir",key)
     _water_material.set_shader_parameter("key_light",key)
     sunlight.light_angular_distance = 1.28 if raining else (.52 if noon else .626)
@@ -241,6 +246,7 @@ func _make_water() -> void:
     material.shader = TIDE
     Swell.bind(material)
     material.set_shader_parameter("surface",_noise(902,.041,384))
+    material.set_shader_parameter("sand_bed",preload("res://art/materials/damp_beach_sand_diff_1k.jpg"))
     material.set_shader_parameter("local",preload("res://art/world/sand.webp"))
     ocean.material_override = material
     add_child(ocean)
@@ -262,6 +268,7 @@ func _make_sailboats() -> void:
     var positions := [Vector3(-191.,.28,-146.),Vector3(-283.,.86,-69.),
         Vector3(-152.,1.17,-11.), Vector3(-170.,1.38,37.),
         Vector3(-236.,-.71,61.),Vector3(-191.,.96,118.)]
+    var berths := PackedVector4Array()
     for i in positions.size():
         var loc: Vector3 = positions[i]
         var boat := Yacht.new().build(i).instance(self,"Sloop_"+str(i),_marine,true)
@@ -269,12 +276,16 @@ func _make_sailboats() -> void:
         boat.position = Vector3(loc.x,-.55,loc.z)
         boat.rotation.y = loc.y
         boat.scale = Vector3.ONE * (.892 + (i%3)*.167)
+        berths.append(Vector4(loc.x,loc.z,boat.basis.x.x,boat.basis.x.z))
+    _water_material.set_shader_parameter("berths",berths)
+
+func follow_camera(eye: Camera3D) -> void:
+    if eye: _bounce.global_position = eye.global_position+Vector3.UP*1.54-eye.global_basis.x*1.7
 
 func _process(delta: float) -> void:
     _elapsed += delta
     RenderingServer.global_shader_parameter_set(&"harbour_time",_elapsed)
-    var eye := get_viewport().get_camera_3d()
-    if eye: _bounce.global_position = eye.global_position+Vector3.UP*1.54-eye.global_basis.x*1.7
+    follow_camera(get_viewport().get_camera_3d())
     for i in _boats.size():
         var boat := _boats[i]
         var heading := boat.rotation.y

@@ -330,10 +330,17 @@ func run() -> void:
     check(still==g.player.position and pose==g.camera.global_transform,"Photo movement leaves the player still")
     check(afloat==g.deck.global_transform,"No drifting ship while composing photo")
     check(g.photo.eye.position.distance_to(pose.origin)>.18 and g.photo.exposure>0.,"Travel and expose")
+    g.photo.eye.global_position = Vector3(-248.,4.,18.)
+    await frames(4)
+    check(g.photo.eye.global_position.x< -247.,"Photo mode covers the offshore route")
+    check(g.coast._bounce.global_position.distance_to(g.photo.eye.global_position)<2.4,
+        "Moving the viewfinder repositions the sky fill even with time frozen")
     await tap(JOY_BUTTON_Y)
     check(g.photo.eye.global_transform.is_equal_approx(pose) and g.photo.exposure==0.,"Restore framing")
     await tap(JOY_BUTTON_B)
     check(g.hud.visible and g.camera.current and not g.photo.visible,"Return from viewfinder")
+    check(g.coast._bounce.global_position.distance_to(g.camera.global_position)<2.4,
+        "Leaving the viewfinder restores the sky fill")
     await frames(3)
     check(afloat!=g.deck.global_transform,"Ferry moves after leaving photo mode")
     g.phone.open("powers")

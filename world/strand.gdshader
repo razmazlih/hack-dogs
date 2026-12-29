@@ -32,7 +32,7 @@ void fragment() {
         float film = -.62+max(now,before-.017)-sand_height(p.x);
         fresh = smoothstep(-.039,.002,film+.024*(fine.r-.82));
     }
-    vec2 drift_uv = vec2(.34*sin(p.y*.27)+.12*sin(p.x*1.07),.19*sin(p.x*.54));
+    vec2 drift_uv = sand_drift(p);
     vec2 dry_uv = (p+drift_uv)/2.42;
     vec2 wet_uv = (p-drift_uv)/3.81;
     // Small colour variations make it possible to distinguish different

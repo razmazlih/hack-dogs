@@ -1,9 +1,11 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D surface : repeat_enable, filter_linear_mipmap;
+uniform sampler2D sand_bed : repeat_enable, filter_linear_mipmap;
 uniform sampler2D local : repeat_enable, filter_linear_mipmap;
 #include "res://coast/swell.gdshaderinc"
 #include "res://coast/swash.gdshaderinc"
+#include "res://coast/moorings.gdshaderinc"
 uniform bool after_hours = false;
 uniform bool noon = false;
 uniform vec3 key_light = vec3(-.504,.173,-.846);
@@ -24,6 +26,7 @@ varying float sheen;
 void vertex() {
     vec2 p = (MODEL_MATRIX*vec4(VERTEX,1.)).xz;
     float bank = 1.-smoothstep(1.7,10.4,-p.x-115.);
+    closest_rig = closest_berth(p);
     wave = offshore_swell(p,harbour_time);
     if (bank>0.) {
         wave = mix(wave,shore_swell(p,harbour_time,harbour_rain),bank);
@@ -99,6 +102,7 @@ void fragment() {
     float foam=0.;
     float edge=0.;
     float caustic=0.;
+    vec3 under = vec3(.281,.193,.124);
     if (near_shore<11.) {
         float run = (sea.y-sand_height(sea.x))*12.632;
         edge = 1.-smoothstep(.03,1.77,run);
@@ -118,7 +122,13 @@ void fragment() {
         float cap = smoothstep(.61,.981,breaking);
         float curls = smoothstep(.064,.89,sin(phase-.23)+.31*(fizz-.5));
         foam = front*.78+lace*.9+surf*(cap*(.128+.778*pore)+curls*pore*.49);
+        // Feather small fingers of foam over the last few centimetres
+        // instead of painting a uniformly white border along the beach.
+        foam *= smoothstep(-.022,.348,run+.283*(wash-.5)+.398*(fizz-.45));
         foam += step_rings.z*(.62+pore*.28);
+        vec2 bed = (uv-sand_drift(uv)+n*(.079+.167*(1.-edge)))/3.81;
+        vec3 silt = texture(sand_bed,bed).rgb/vec3(.425,.378,.302);
+        under *= mix(vec3(1.),silt,.718);
         // Fine crests and sunlight visible on a sandy bottom in knee-deep water.
         float ca = texture(surface,uv*.153+n*.39+vec2(.71*t,-1.09*t)).r;
         caustic = (1.-smoothstep(2.3,8.,near_shore))*(1.-smoothstep(.008,.102,abs(ca-fizz)));
@@ -131,7 +141,7 @@ void fragment() {
     vec3 water = mix(vec3(.029,.275,.254),vec3(.003,.051,.102),depth);
     water *= (.64+curl*.51+.68*wave.x)*(1.-.33*fresnel);
     if (noon) water*=vec3(.66,.98,1.086);
-    water=mix(water,vec3(.314,.249,.148),edge*.77);
+    water=mix(water,under,edge*.94);
     water *= 1.+caustic*(shower ? .04 : .324);
     // A thin layer at the lip transmits more of the blue-green light.
     float back = clamp(dot(normalize(-VERTEX),-(mat3(VIEW_MATRIX)*key_light)),0.,1.);
@@ -145,6 +155,18 @@ void fragment() {
     sheen = (1.-coverage*.884)*(shower ? .46 : 1.);
     vec3 body = vec3(.006,.061,.081)+vec3(.012,.123,.096)*scatter;
     EMISSION = body*(after_hours ? .074 : (noon ? .628 : .291))*(1.-coverage);
+    if (closest_rig>=0) {
+        vec3 surface_normal=normalize(vec3(n.x*.69,1.,n.y*.69));
+        vec3 ray = reflect(mat3(INV_VIEW_MATRIX)*(-VIEW),surface_normal);
+        vec3 rig = rig_at_waterline(sea,ray,(curl-.52)*2.+(flecks.r-.79));
+        float shadow = max(rig.x*.81,rig.y*.604);
+        AO = 1.-shadow;
+        AO_LIGHT_AFFECT = .921;
+        ALBEDO *= 1.-shadow*.64;
+        sheen *= 1.-shadow;
+        vec3 sail = after_hours ? vec3(.018,.016,.009) : vec3(.294,.246,.172);
+        EMISSION = EMISSION*(1.-shadow)+sail*rig.z;
+    }
     if (fire_a.w>.001) {
         vec3 world_ray=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
         vec3 glow=display_glint(fire_a,fire_color_a,world_ray,flecks.g);

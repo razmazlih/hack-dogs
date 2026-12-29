@@ -44,6 +44,7 @@ func open() -> void:
 
 func _reset() -> void:
     eye.global_transform = _home
+    game.coast.follow_camera(eye)
     eye.fov = _home_fov
     exposure = 0.
     focus = 0.
@@ -57,6 +58,7 @@ func close() -> void:
     game.footprints.set_process(true)
     game.hud.show()
     game.camera.make_current()
+    game.coast.follow_camera(game.camera)
     game.commands.neutral()
     if not last_file.is_empty():
         game.notify("התמונה נשמרה   ·   "+last_file.get_file())
@@ -127,7 +129,9 @@ func tick(dt: float) -> void:
     _velocity=_velocity.lerp(target.limit_length()*speed*6.75,1.-exp(-15.*dt))
     var pos := eye.global_position
     var next := pos+_velocity*minf(dt,.066)
-    next = next.clamp(Vector3(-139.,.04,-153.),Vector3(153.,83.,153.))
+    # Include the offshore launch route so opening the viewfinder on the
+    # upper deck keeps the composition instead of jumping back to the shore.
+    next = next.clamp(Vector3(-306.,.04,-153.),Vector3(153.,83.,153.))
     var offset := next-pos
     if offset.length_squared()>.00000001:
         var end := next+offset.normalized()*.115
@@ -137,6 +141,7 @@ func tick(dt: float) -> void:
             eye.global_position=next
         else:
             _velocity=_velocity.slide(hit.normal)
+    game.coast.follow_camera(eye)
     queue_redraw()
 
 func shutter() -> void:

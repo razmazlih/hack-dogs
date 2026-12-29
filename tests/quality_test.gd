@@ -30,10 +30,14 @@ func play() -> void:
     game.coast.set_night(false,true)
     var day: Texture3D = game.coast.environment.adjustment_color_correction
     game.coast.set_night(true)
+    check(not game.coast._optics.visible,"Night hides the daylight optics")
     var night: Texture3D = game.coast.environment.adjustment_color_correction
     check(day!=null and night!=null and day!=night and day!=sunset and night!=sunset,
         "Each light phase has a distinct grade")
     game.coast.set_night(false)
+    game.coast.set_rain(true)
+    check(not game.coast._optics.visible,"Cloud cover hides the solar disk")
+    game.coast.set_rain(false)
     check(sunset==game.coast.environment.adjustment_color_correction,"Sunset cube is cached across transitions")
     var initial := root.size
     for profile in [2,0,1,2]:
@@ -47,6 +51,7 @@ func play() -> void:
         print("Ready: ",profile," at ",Time.get_ticks_msec())
         check(root.use_taa==(profile==2),"Independent TAA for native resolution")
         check(game.coast.environment.ssr_enabled==(profile!=0),"Quality reflections")
+        check(game.coast._optics.visible==(profile!=0),"Sunlight optics follow quality settings")
         if profile==2:
             check(is_equal_approx(root.scaling_3d_scale,1.),"Native resolution after resize")
         if folder!="":
