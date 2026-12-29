@@ -20,7 +20,7 @@ func _check(ok: bool, message: String) -> void:
         push_error(message)
 
 
-func _box(center: Vector3, size: Vector3, layer := 1) -> void:
+func _box(center: Vector3, size: Vector3, layer := 1, slope := .0) -> void:
     var body := StaticBody3D.new()
     var col := CollisionShape3D.new()
     var shape := BoxShape3D.new()
@@ -28,6 +28,7 @@ func _box(center: Vector3, size: Vector3, layer := 1) -> void:
     col.shape = shape
     body.add_child(col)
     body.position = center
+    body.rotation.z = slope
     body.collision_layer = layer
     root.add_child(body)
 
@@ -43,6 +44,7 @@ func _run() -> void:
     _box(Vector3(2, .745, -.292), Vector3(1.8, 1.49, .584))
     _box(Vector3(2, 1.501, -.292), Vector3(1.84, .079, .638))
     _box(Vector3(6, 1.026, -.3815), Vector3(1.23, 2.052, .763))
+    _box(Vector3(0., .25, -6.), Vector3(3., .2, 2.), 1, .14)
     root.add_child(walker)
     walker.build(Actor.new())
     rig = walker.actor.find_child("Skeleton3D", true, false) as Skeleton3D
@@ -51,15 +53,23 @@ func _run() -> void:
     _climb(-2, 1.32, 1.86, .83, .0, true)
     _climb(2, 1.5405, .611, .65, .23)
     _climb(6, 2.052, .763, 1.25, -.14)
+    walker.stand(Vector3(0, .43, -6))
+    walker.actor.rotation.y = .76
+    for frame in 20:
+        walker.step(DT, Vector2.ZERO, .76, false, false, false)
+    var ramp_up := Vector3.UP.rotated(Vector3.BACK, .14)
+    _check(walker.is_on_floor() and walker._shadow.global_basis.y.dot(ramp_up) > .999,
+            "Ground contact missed the ramp under a turned actor")
     walker.stand(Vector3(0, .013, 5))
     for i in 3:
         walker.step(DT, Vector2.ZERO, 0., false, false, false)
     walker.jump()
     walker.step(DT, Vector2.ZERO, 0., false, false, false)
+    _check(not walker._shadow.visible, "Shadow followed the jump")
     _check(walker.velocity.y > 0.0 and walker.state == "jump", "Unobstructed jump suppressed")
     walker.free()
     if not failed:
-        print("Mantle contacts passed for four ledges and a free jump.")
+        print("Mantle contacts passed for four ledges, a ramp and a free jump.")
     quit(1 if failed else 0)
 
 
@@ -76,6 +86,7 @@ func _climb(x: float, height: float, depth: float, gap: float, yaw: float, car :
     var trail := Vector3.ZERO
     for i in range(1, 51):
         walker.step(duration / 50., Vector2.ZERO, yaw, false, false, false)
+        _check(not walker._shadow.visible, "Shadow followed the mantle")
         if i >= 16 and i <= 21:
             for side in [-1, 1]:
                 var wrist := _point("HandL" if side < 0 else "HandR")
@@ -96,4 +107,5 @@ func _climb(x: float, height: float, depth: float, gap: float, yaw: float, car :
     _check(_point("FootL").z > .195 - depth, "Toe overhang at height %s" % height)
     for i in 4:
         walker.step(DT, Vector2.ZERO, yaw, false, false, false)
+    _check(walker._shadow.visible, "Ground shadow missing after landing")
     _check(walker.is_on_floor() and absf(walker.position.y - height) < .03, "Unstable landing")

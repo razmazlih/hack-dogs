@@ -1,0 +1,11 @@
+[gd_resource type="PlaneMesh" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://characters/contact.gdshader" id="ground"]
+
+[sub_resource type="ShaderMaterial" id="contact"]
+render_priority = -3
+shader = ExtResource("ground")
+
+[resource]
+material = SubResource("contact")
+size = Vector2(1.55, 1.78)

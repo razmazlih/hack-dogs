@@ -1,5 +1,6 @@
 extends Node3D
 ## Short routes through the shopfronts and along the water, plus longer city walks.
+const Contact := preload("res://characters/contact.gd")
 const Cast = preload("res://gameplay/residents.gd")
 const STOPS := [
     Vector2(-89,16), Vector2(-86,7), Vector2(-90,-10), Vector2(-86,36), Vector2(-90,43),
@@ -26,13 +27,11 @@ var devices: Array[Dictionary] = []
 var _people: Array[Dictionary] = []
 var _modes := {}
 var _outcomes := {}
-var _shadow: PlaneMesh
 var _time := 0.
 var _frame := 0
 var _last_glance := ""
 
 func build(actor_type: Script) -> void:
-    _shadow = _make_shadow()
     for i in Cast.PEOPLE.size():
         var parent := Node3D.new()
         add_child(parent)
@@ -44,16 +43,15 @@ func build(actor_type: Script) -> void:
         actor.setup(i)
         actor.rotation.y = PI+.194 if i==0 else (i*3.052+.29)
         if SELLERS.has(i): actor.rotation.y = SELLERS[i]
-        var blob := MeshInstance3D.new()
-        blob.mesh = _shadow
-        blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-        parent.add_child(blob)
+        var shadow := Contact.new(actor)
+        actor.add_child(shadow)
         var profile := Cast.profile(i)
         var id := Cast.id_for(i)
         devices.append({"id":id, "kind":"person", "node":parent, "offset":1.39,
             "name":profile.name, "zone":profile.role, "profile":profile})
         _modes[id] = 0
         _people.append({"id":id, "body":parent,"actor":actor, "home":parent.position,
+            "shadow":shadow,
             "direction":_route(home), "sign":1 if i%2==0 else -1,
             "reach":8.+fmod(i*6.7,14.), "wait":float(i%5)*.82, "step":0.,
             "shock":0., "looking":null, "unseen":0.0,"swerve":Vector3.ZERO})
@@ -63,25 +61,6 @@ func _route(home: Vector2) -> Vector3:
     if home.x < -75 or home.x in [-61.,-7.,7.,61.,75.,129.]:
         return Vector3.FORWARD
     return Vector3.RIGHT
-
-func _make_shadow() -> PlaneMesh:
-    var mesh := PlaneMesh.new()
-    mesh.size = Vector2(1.11,.75)
-    var mat := StandardMaterial3D.new()
-    var gradient := Gradient.new()
-    gradient.colors = PackedColorArray([Color(.032,.013,.058,.65),Color(.025,.012,.055,.0)])
-    var shade := GradientTexture2D.new()
-    shade.gradient = gradient
-    shade.width = 32
-    shade.height = 32
-    shade.fill = GradientTexture2D.FILL_RADIAL
-    shade.fill_from = Vector2(.5,.5)
-    shade.fill_to = Vector2(1.,.5)
-    mat.albedo_texture = shade
-    mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    mesh.material = mat
-    return mesh
 
 func set_story(i: int, choice: int, site: Node3D) -> void:
     # Use the actual residents, so scanning still reaches the same person on stage or aboard.
@@ -272,6 +251,7 @@ func tick(dt: float, camera_position: Vector3, observer: Vector3) -> void:
             devices[i].canopy = cover
             p.actor.umbrella(cover)
             p.actor.animate(minf(.17,p.unseen),pace,pose,cell)
+            p.shadow.follow(distance)
             p.unseen=0.
 
 func _pass_people(body: Node3D, heading: Vector3) -> Vector3:

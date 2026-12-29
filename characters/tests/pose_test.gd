@@ -2,6 +2,7 @@
 extends SceneTree
 
 const Actor := preload("res://characters/actor.gd")
+const Contact := preload("res://characters/contact.gd")
 const STATES := ["ground", "jump", "climb", "drive", "sing", "react", "dance", "talk", "serve", "ground"]
 var _failed := false
 
@@ -61,6 +62,8 @@ func _run() -> void:
         elif variant == 0:
             _check_blink(actor, rig)
             _check_singing(actor, rig, surface)
+        if variant in [-1, 0, 38]:
+            _check_contact(actor, rig)
         actor.free()
         if _failed:
             break
@@ -214,3 +217,30 @@ func _check_singing(actor: Node3D, rig: Skeleton3D, surface: MeshInstance3D) -> 
     for frame in 12:
         actor.animate(1./30., .0, "talk", true)
     _check(rig.get_bone_pose_scale(mic).x < .01, "Mic should clear the phone")
+
+
+func _check_contact(actor: Node3D, rig: Skeleton3D) -> void:
+    var shadow := Contact.new(actor)
+    actor.add_child(shadow)
+    actor.rotation.y = .82
+    var raised := .0
+    var planted := 0
+    for frame in 84:
+        actor.animate(1. / 60., 3.2, "ground", false)
+        shadow.follow(.0)
+        var heights: Vector4 = shadow.get_instance_shader_parameter(&"lift")
+        var sole: Vector4 = shadow.get_instance_shader_parameter(&"left_sole")
+        var heel := rig.get_bone_global_pose(rig.find_bone("FootL")) * Contact.HEEL
+        var ball := rig.get_bone_global_pose(rig.find_bone("ToeL")) * Contact.BALL
+        var heel_mark := shadow.to_global(Vector3(sole.x, heights.x, sole.y))
+        var ball_mark := shadow.to_global(Vector3(sole.z, heights.y, sole.w))
+        _check(heel_mark.distance_to(rig.to_global(heel)) < .001, "Lost heel contact")
+        _check(ball_mark.distance_to(rig.to_global(ball)) < .001, "Lost toe contact")
+        raised = maxf(raised, minf(heights.x, heights.y))
+        if minf(heights.z, heights.w) < .01:
+            planted += 1
+    _check(raised > .11 and planted > 8, "Footprint stayed fixed during the gait")
+    shadow.follow(35. * 35.)
+    _check(shadow.get_instance_shader_parameter(&"lift") == Vector4.ONE, "Foot detail active at distance")
+    shadow.follow(4.)
+    _check(shadow.get_instance_shader_parameter(&"lift") != Vector4.ONE, "Lost nearby foot detail")

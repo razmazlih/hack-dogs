@@ -1,12 +1,13 @@
 extends CharacterBody3D
 ## Third person foot motor. Yaw is shared with the rig, never read back from the mesh.
+const Contact := preload("res://characters/contact.gd")
 const START := Vector3(-88,.045,24)
 const WALK := 3.04
 const RUN := 7.9
 const HEIGHT := 1.79
 const RADIUS := .322
 var actor
-var _shadow: MeshInstance3D
+var _shadow: Contact
 var _body: CollisionShape3D
 var _climb_time := 0.0
 var _climb_duration := 0.0
@@ -42,31 +43,9 @@ func build(visual: Node3D) -> void:
     actor = visual
     add_child(actor)
     actor.setup(-1)
-    _contact_shadow()
-
-func _contact_shadow() -> void:
-    var ramp := Gradient.new()
-    ramp.offsets = PackedFloat32Array([0.,.49,1.])
-    ramp.colors = PackedColorArray([Color(.021,.012,.04,.55), Color(.028,.015,.043,.29), Color(.025,.017,.045,0.)])
-    var texture := GradientTexture2D.new()
-    texture.gradient = ramp
-    texture.fill = GradientTexture2D.FILL_RADIAL
-    texture.fill_from = Vector2(.5,.5)
-    texture.fill_to = Vector2(1.,.5)
-    texture.width = 64
-    texture.height = 64
-    var mat := StandardMaterial3D.new()
-    mat.albedo_texture = texture
-    mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    var foot := PlaneMesh.new()
-    foot.size = Vector2(1.23,.95)
-    foot.material = mat
-    _shadow = MeshInstance3D.new()
-    _shadow.mesh = foot
-    _shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    _shadow.position.y=.021
-    add_child(_shadow)
+    _shadow = Contact.new(actor)
+    _shadow.position.y = .008
+    actor.add_child(_shadow)
 
 func jump() -> void:
     if not driving and _climb_time <= 0:
@@ -232,7 +211,6 @@ func step(dt: float, stick: Vector2, yaw: float, running: bool, phone: bool, sca
         _ground_pos = position
     _grounded = is_on_floor()
     _shadow.visible = _grounded
-    _shadow.rotation.y = actor.rotation.y
     state = "ground" if _grounded else "jump"
     var v := get_real_velocity()
     stride_speed = lerpf(stride_speed,Vector2(v.x,v.z).length(),1.0-exp(-19.0*dt))
@@ -240,3 +218,8 @@ func step(dt: float, stick: Vector2, yaw: float, running: bool, phone: bool, sca
     var yaw_speed := angle_difference(before_turn,actor.rotation.y)/maxf(.001,dt)
     actor.travel(Vector2(local.x,-local.z).normalized(),yaw_speed)
     actor.animate(dt,stride_speed,state,phone)
+    if _grounded:
+        # Use the collision normal already resolved by move_and_slide().
+        var floor_up: Vector3 = actor.global_basis.inverse() * get_floor_normal()
+        _shadow.quaternion = Quaternion(Vector3.UP, floor_up.normalized())
+        _shadow.follow(.0)
