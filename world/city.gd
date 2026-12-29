@@ -12,6 +12,7 @@ const Furniture = preload("res://world/street_furniture.gd")
 var devices: Array[Dictionary] = []
 var rain_surfaces: Array[ShaderMaterial] = []
 var _network: Devices
+var _skyline := preload("res://world/skyline.gd").new()
 var _windows := ShaderMaterial.new()
 var _cases := ShaderMaterial.new()
 const STREET_DAY = preload("res://art/vehicles/avenue.res")
@@ -42,6 +43,7 @@ func build() -> void:
 	Avenues.new().build(geometry)
 	preload("res://world/street_wear.gd").new().build(geometry)
 	geometry.finish()
+	_skyline.build(self)
 	devices = _network.entries
 	_network.blackout(false)
 
@@ -55,7 +57,9 @@ func set_night(on: bool) -> void:
 	for glass in [_windows, _cases]:
 		glass.set_shader_parameter("night",on)
 		glass.set_shader_parameter("street_view", STREET_NIGHT if on else STREET_DAY)
+	_skyline.material.set_shader_parameter("night",on)
 	_network.light_after_dark(on)
 
 func set_blackout(on: bool) -> void:
+	_skyline.material.set_shader_parameter("powered",not on)
 	_network.blackout(on)

@@ -54,6 +54,7 @@ func run() -> void:
 	for kind: String in KINDS:
 		check(kinds.has(kind),"Unregistered device type " + kind)
 	_test_pedestrian_strips()
+	_test_skyline()
 	check(not lift.is_empty(),"Greenhouse lift not found")
 	check(not shutter.is_empty(),"Greenhouse shutter not found")
 	if not lift.is_empty() and not shutter.is_empty():
@@ -64,6 +65,21 @@ func run() -> void:
 	walker.queue_free()
 	await process_frame
 	quit(1 if problems else 0)
+
+func _test_skyline() -> void:
+	var shader := city._skyline.material
+	var total := 0
+	for side in ["NorthSkyline","EastSkyline","SouthSkyline"]:
+		var node := city.get_node(side) as MultiMeshInstance3D
+		check(node.material_override==shader,"Horizon buildings must share a single material")
+		check(node.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+			"Non-playable skyline entered the shadow pass")
+		check(node.multimesh.use_custom_data and node.multimesh.instance_count>0,"Missing skyline data")
+		total+=node.multimesh.instance_count
+	check(total<1200,"Too many tower components in the distant skyline")
+	for on in [true,false]:
+		city.set_night(on)
+		check(shader.get_shader_parameter("night")==on,"Skyline lighting did not follow the clock")
 
 func _test_pedestrian_strips() -> void:
 	var capsule := CapsuleShape3D.new()
@@ -126,9 +142,11 @@ func _test_modes() -> void:
 		for dev in city.devices:
 			city.apply_device(dev.id,mode)
 		city.set_blackout(true)
+		check(not city._skyline.material.get_shader_parameter("powered"),"Distant rooms stayed lit")
 		for light in city._network._lights:
 			check(not light.visible,"Light remained on during a blackout")
 		city.set_blackout(false)
+		check(city._skyline.material.get_shader_parameter("powered"),"Horizon power did not recover")
 		await _move(Vector2.ZERO,155)
 		for dev in city.devices:
 			var state: Dictionary = city._network._parts[dev.id]

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Mixed-use blocks with recessed storefronts, apartment balconies, service yards,
-## workshops, roof boilers, exterior lifts and an unplayable distant skyline.
+## workshops, roof boilers, exterior lifts and perimeter streets.
 const Workshops = preload("res://world/workshops.gd")
 const Facades = preload("res://world/facades.gd")
 const Geometry = preload("res://world/geometry.gd")
@@ -9,7 +9,6 @@ const SAND := Color("d5c09d")
 const CREAM := Color("eee4cf")
 const IRON := Color("424c4f")
 const DARK := Color("2b3237")
-const GLASS := Color("476678")
 const RUST := Color("9e5637")
 const WOOD := Color("97643b")
 const ORANGE := Color("dc9043")
@@ -37,7 +36,6 @@ func build(builder: Geometry, devices: Devices) -> void:
 			_block(x,z)
 			g.pop()
 	_edges()
-	_skyline()
 
 func _block(x: int, z: int) -> void:
 	for north: int in [-1,1]:
@@ -317,31 +315,4 @@ func _edge_block(floors: int) -> void:
 		for j in 6:
 			g.face(Vector3(j*3.66-9.15,5.56+i*3,0),2.47,1.71,g.rng.randi_range(0,11),"window")
 		g.box(Vector3(0,i*3+3.96,.12),Vector3(23.22,.19,.41),SAND,"cement")
-	g.pop()
-
-func _skyline() -> void:
-	for side in [-1,1]:
-		for i in 49:
-			var x := g.rng.randf_range(-110.0,239.0)
-			var z: float = side*g.rng.randf_range(183.0,283.0)
-			var y := g.rng.randf_range(14.0,55.0)
-			if i%9==1: y *= 1.72
-			_silhouette(Vector3(x,0,z),y)
-	for i in 42:
-		_silhouette(Vector3(g.rng.randf_range(191,284),0,g.rng.randf_range(-199,199)),g.rng.randf_range(21,78))
-
-func _silhouette(p: Vector3, h: float) -> void:
-	var width := g.rng.randf_range(13,27)
-	var mat: Color = g.pick([GLASS,Color("9b9e9d"),SAND,Color("a79586")])
-	g.push(p,g.rng.randf_range(-.25,.25))
-	g.box(Vector3(0,h/2,0),Vector3(width,h,width*.81),mat,"plain")
-	g.box(Vector3(0,h+1.25,0),Vector3(width*.53,2.5,width*.46),mat.darkened(.23))
-	if h>40:
-		g.round_post(Vector3(2.5,h+4,1.46),.31,9.1,DARK)
-		if h>56:
-			g.box(Vector3(-width*.37,h*.72,0),Vector3(width*.24,h*.68,width*.93),mat.darkened(.14))
-			for side in [-1,1]:
-				g.box(Vector3(width*.31,h*.5,side*width*.417),Vector3(width*.066,h+.81,1.34),mat.lightened(.22))
-	for i in int(h/3.54):
-		g.box(Vector3(0,h-i*3.54,0),Vector3(width+.62,.66,width*.81+.67),mat.lightened(.34))
 	g.pop()
