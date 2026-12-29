@@ -25,6 +25,16 @@ func play() -> void:
     var game = load("res://app/remote.tscn").instantiate()
     root.add_child(game)
     for i in 4: await process_frame
+    var sunset: Texture3D = game.coast.environment.adjustment_color_correction
+    check(sunset!=null and sunset.get_width()==game.coast.Grade.SIZE,"Sunset grading cube is active")
+    game.coast.set_night(false,true)
+    var day: Texture3D = game.coast.environment.adjustment_color_correction
+    game.coast.set_night(true)
+    var night: Texture3D = game.coast.environment.adjustment_color_correction
+    check(day!=null and night!=null and day!=night and day!=sunset and night!=sunset,
+        "Each light phase has a distinct grade")
+    game.coast.set_night(false)
+    check(sunset==game.coast.environment.adjustment_color_correction,"Sunset cube is cached across transitions")
     var initial := root.size
     for profile in [2,0,1,2]:
         print("Switch to ",profile," at ",Time.get_ticks_msec())

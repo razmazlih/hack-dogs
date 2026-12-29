@@ -1,15 +1,17 @@
 extends Node3D
 ## Coastal light rig, water, sky and off-shore life. All coordinates in metres.
 
-const SUN := Vector3(-0.504, 0.173, -0.846)
+const SUN := Vector3(-.551,.166,-.818)
 # Altitude 48 degrees, measured at the solar peak in the HDR panorama.
 const HIGH_SUN := Vector3(-.59,.743145,.315686)
 const MOON := Vector3(-.512,.375,-.821)
+const Grade = preload("res://coast/colour_grade.gd")
 const DUSK := preload("res://coast/dusk.gdshader")
 const TIDE := preload("res://coast/tide.gdshader")
 var environment := Environment.new()
 var sunlight := DirectionalLight3D.new()
 var _bounce := OmniLight3D.new()
+var _grade := Grade.new()
 var _lens := CameraAttributesPractical.new()
 const Port = preload("res://coast/port.gd")
 const Yacht = preload("res://coast/yacht.gd")
@@ -39,11 +41,11 @@ func build() -> void:
     world.environment = environment
     world.camera_attributes = _lens
     # Keep nearby people and road signs sharp. Relax the focus at infinity.
-    _lens.dof_blur_far_distance = 42.0
-    _lens.dof_blur_far_transition = 132.0
+    _lens.dof_blur_far_distance = 64.0
+    _lens.dof_blur_far_transition = 222.0
     _lens.dof_blur_near_distance = .49
     _lens.dof_blur_near_transition = .35
-    _lens.dof_blur_amount = .031
+    _lens.dof_blur_amount = .0105
     var sky_mat := ShaderMaterial.new()
     sky_mat.shader = DUSK
     sky_mat.set_shader_parameter("harbour",preload("res://art/skies/evening_road_01_puresky_2k.hdr"))
@@ -60,39 +62,28 @@ func build() -> void:
     environment.sky = sky
     environment.background_mode = Environment.BG_SKY
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-    environment.ambient_light_sky_contribution = .91
-    environment.ambient_light_color = Color("c5cddd")
-    environment.ambient_light_energy = .66
     environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
     environment.tonemap_mode = Environment.TONE_MAPPER_AGX if not _compat else Environment.TONE_MAPPER_FILMIC
-    environment.tonemap_exposure = 1.16
     environment.tonemap_white = 5.5
     environment.adjustment_enabled = true
-    environment.adjustment_saturation = .96
-    environment.adjustment_contrast = 1.10
+    environment.adjustment_saturation = 1.046
+    environment.adjustment_contrast = 1.095
     environment.fog_enabled = true
-    environment.fog_light_color = Color("ccac92")
-    environment.fog_light_energy = .81
-    environment.fog_density = .0027
-    environment.fog_sun_scatter = .156
-    environment.fog_aerial_perspective = .34
-    environment.fog_sky_affect = .07
+    environment.fog_aerial_perspective = .31
+    environment.fog_sky_affect = .024
     environment.glow_enabled = true
-    environment.glow_intensity = .36
-    environment.glow_bloom = .009
-    environment.glow_hdr_threshold = 1.23
-    environment.volumetric_fog_albedo = Color("fee8d1")
-    environment.volumetric_fog_anisotropy = .62
-    environment.volumetric_fog_ambient_inject = .24
-    environment.volumetric_fog_length = 55.
-    environment.volumetric_fog_sky_affect = .11
-    environment.volumetric_fog_temporal_reprojection_amount = .82
-    environment.ssao_radius = 1.28
-    environment.ssao_intensity = 2.5
-    environment.ssao_detail = .84
-    environment.ssil_intensity = .89
-    environment.ssil_radius = 2.5
-    environment.ssr_depth_tolerance = .33
+    environment.glow_hdr_threshold = 1.34
+    environment.volumetric_fog_anisotropy = .659
+    environment.volumetric_fog_ambient_inject = .182
+    environment.volumetric_fog_length = 72.
+    environment.volumetric_fog_sky_affect = .041
+    environment.volumetric_fog_temporal_reprojection_amount = .779
+    environment.ssao_radius = .879
+    environment.ssao_intensity = 2.63
+    environment.ssao_detail = 1.12
+    environment.ssil_intensity = .94
+    environment.ssil_radius = 2.8
+    environment.ssr_depth_tolerance = .269
     environment.ssao_horizon = .064
     environment.ssao_power = 1.68
     # Approximate the soft sky and diffuse bounce from the pavement on the
@@ -107,13 +98,9 @@ func build() -> void:
     add_child(_bounce)
     add_child(sunlight)
     sunlight.name = "SettingSun"
-    sunlight.look_at(-SUN.normalized(),Vector3.UP)
-    sunlight.light_color = Color("ffd1a6")
-    sunlight.light_energy = 2.56
-    sunlight.light_angular_distance = .69
     sunlight.shadow_enabled = true
-    sunlight.shadow_opacity = .93
-    sunlight.shadow_normal_bias = 1.17
+    sunlight.shadow_opacity = .97
+    sunlight.shadow_normal_bias = .88
     sunlight.shadow_bias = .026
     sunlight.directional_shadow_blend_splits = true
     sunlight.directional_shadow_split_1 = .095
@@ -144,6 +131,7 @@ func set_quality(quality: bool, native: bool = false) -> void:
         RenderingServer.environment_set_ssil_quality(
             RenderingServer.ENV_SSIL_QUALITY_HIGH if native else RenderingServer.ENV_SSIL_QUALITY_MEDIUM,
             not native,.5,4,50.,300.)
+    if plus: get_viewport().use_debanding = quality
     environment.ssao_enabled = plus
     environment.ssil_enabled = plus and quality
     environment.ssr_enabled = plus and quality
@@ -180,37 +168,53 @@ func set_rain(enabled: bool) -> void:
     _atmosphere()
 
 func _atmosphere() -> void:
-    var on := night
-    _bounce.light_color = Color("b6d2f4") if on else Color("deebff")
-    _bounce.light_energy = .59 if on else 1.23
-    sunlight.light_color = Color("a9c6ff") if on else Color("ffd1a6")
-    sunlight.light_energy = (.55 if on else 2.56)*(.52 if raining else 1.)
-    var key: Vector3 = MOON if on else (HIGH_SUN if noon else SUN)
-    key=key.normalized()
+    var phase := Grade.Light.NIGHT if night else (Grade.Light.NOON if noon else Grade.Light.SUNSET)
+    if not _compat and RenderingServer.get_rendering_device():
+        environment.adjustment_color_correction = _grade.cube(phase)
+    var key := (MOON if night else (HIGH_SUN if noon else SUN)).normalized()
     sunlight.look_at(-key,Vector3.UP)
     environment.sky.sky_material.set_shader_parameter("sun_dir",key)
     _water_material.set_shader_parameter("key_light",key)
-    environment.ambient_light_color = Color("a6bfea") if on else Color("c5cddd")
-    environment.ambient_light_sky_contribution = .85 if on else .91
-    environment.ambient_light_energy = .78 if on else (.84 if raining else .63)
-    environment.fog_light_color = Color("4c638e") if on else Color("a5b6c0" if raining else "ccac92")
-    environment.fog_light_energy = .54 if on else .81
-    environment.glow_intensity = .83 if on else .36
-    environment.glow_bloom = .035 if on else .009
-    environment.fog_density = (.0034 if on else .00235)*(1.63 if raining else 1.)
-    environment.volumetric_fog_density = .0049 if raining else (.0025 if on else .00145)
-    environment.volumetric_fog_albedo = Color("dedfee") if on or raining else Color("ffe7ca")
-    if noon:
-        sunlight.light_color=Color("fff2db")
-        sunlight.light_energy=1.07 if raining else 3.24
-        _bounce.light_energy=1.02
-        environment.fog_light_color=Color("abc3db" if raining else "b6dafa")
-        environment.fog_light_energy=.85
-        environment.fog_density=.0032 if raining else .00172
-        environment.volumetric_fog_albedo=Color("e4efff")
-        environment.volumetric_fog_density=.0048 if raining else .00088
-        environment.ambient_light_color=Color("d2e8ff")
-        environment.ambient_light_energy=.78 if raining else .709
+    sunlight.light_angular_distance = 1.28 if raining else (.52 if noon else .626)
+    _bounce.light_color = Color("bfdafa") if night else Color("dcecff")
+    _bounce.light_energy = .73 if night else (.97 if noon else 1.52)
+    environment.glow_intensity = .79 if night else .39
+    environment.glow_bloom = .021 if night else .0052
+    environment.fog_sun_scatter = .043 if raining or night else .111
+    environment.ambient_light_sky_contribution = .76 if night else (.81 if noon else .73)
+    if night:
+        sunlight.light_color = Color("adcaff")
+        sunlight.light_energy = .181 if raining else .339
+        environment.tonemap_exposure = 1.162
+        environment.ambient_light_color = Color("8eadd1")
+        environment.ambient_light_energy = .57 if raining else .55
+        environment.fog_light_color = Color("3f5275")
+        environment.fog_light_energy = .52
+        environment.fog_density = .00478 if raining else .00254
+        environment.volumetric_fog_albedo = Color("d2deef")
+        environment.volumetric_fog_density = .00426 if raining else .00223
+    elif noon:
+        sunlight.light_color = Color("fff2dd")
+        sunlight.light_energy = 1.01 if raining else 3.21
+        environment.tonemap_exposure = 1.115 if raining else .974
+        environment.ambient_light_color = Color("c1dff8")
+        environment.ambient_light_energy = .814 if raining else .704
+        environment.fog_light_color = Color("a3b5c9" if raining else "a5c8e0")
+        environment.fog_light_energy = .83
+        environment.fog_density = .00326 if raining else .00156
+        environment.volumetric_fog_albedo = Color("e1efff")
+        environment.volumetric_fog_density = .00456 if raining else .00081
+    else:
+        sunlight.light_color = Color("ffdcbd" if raining else "ffbf8b")
+        sunlight.light_energy = 1.06 if raining else 3.11
+        environment.tonemap_exposure = 1.09
+        environment.ambient_light_color = Color("b0d1f9")
+        environment.ambient_light_energy = .86 if raining else .747
+        environment.fog_light_color = Color("8babbf" if raining else "bc9c8d")
+        environment.fog_light_energy = .735
+        environment.fog_density = .00341 if raining else .00191
+        environment.volumetric_fog_albedo = Color("d3deea" if raining else "ffe6c7")
+        environment.volumetric_fog_density = .00412 if raining else .00134
 
 func _noise(seed_value: int, frequency: float, size_px: int) -> NoiseTexture2D:
     var noise := FastNoiseLite.new()
