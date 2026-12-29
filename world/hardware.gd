@@ -40,6 +40,9 @@ func _case(p: Vector3, size: Vector3, bevel: float, paint: Color) -> void:
 	var half := size*.5
 	var edge: Array[Vector3] = []
 	for side: Vector2 in [Vector2(1,-1),Vector2(1,1),Vector2(-1,1),Vector2(-1,-1)]:
+		if bevel<.008:
+			edge.append(Vector3(side.x*half.x,side.y*half.y,0.))
+			continue
 		var a := Vector3(side.x*(half.x-bevel),side.y*half.y,0.)
 		var b := Vector3(side.x*half.x,side.y*(half.y-bevel),0.)
 		if side.x*side.y<0.:
@@ -50,9 +53,9 @@ func _case(p: Vector3, size: Vector3, bevel: float, paint: Color) -> void:
 			edge.append(a)
 	var front := p+Vector3.FORWARD*half.z
 	var back := p+Vector3.BACK*half.z
-	for i in 8:
+	for i in edge.size():
 		var a := edge[i]
-		var b := edge[(i+1)%8]
+		var b := edge[(i+1)%edge.size()]
 		_face(front+a,back+a,back+b,front+b,paint)
 		st.set_color(paint)
 		for point: Vector3 in [front,front+a,front+b,back,back+b,back+a]:

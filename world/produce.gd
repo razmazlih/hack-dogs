@@ -72,6 +72,7 @@ func _food(kind: int) -> ArrayMesh:
 				if j<rings:
 					for k in [n+1,n+sides+1,n+sides+2]: st.add_index(k)
 	if kind!=5:
+		st.set_smooth_group(-1)
 		var crown := [.437,.337,.666,.722,.348][kind] as float
 		var sepals := 6 if kind==1 else 4
 		var center := Vector3(.083 if kind==3 else 0.,crown,0.)

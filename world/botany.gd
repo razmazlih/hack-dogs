@@ -160,7 +160,7 @@ static func _date_vertex(st: SurfaceTool, u: float, t: float, offset: Vector2, r
 	# Periodic perturbations preserve the shared edge across the UV seam.
 	var angle := TAU*u
 	var a := angle+1.04*t+.162*sin(t*10.3)+.063*cos(angle*5.+t*88.)
-	var y := t+.0043*sin(a*3.+t*63.71)*sin(t*PI)
+	var y := t+.0033*sin(a*3.+t*63.71)*sin(t*PI)
 	var radius := .395+.059*(1.-t)+.147*pow(1.-t,10)+.147*pow(t,10)
 	radius *= 1.+.023*cos(6.*a+t*21.6)+.048*sin(a*4.+t*9.11)
 	radius += relief
@@ -175,10 +175,12 @@ static func _trunk() -> ArrayMesh:
 	var index := 0
 	for row in ROWS+1:
 		for col in CUTS:
+			# Worn wood is smooth within a scar but not across the cut.
+			st.set_smooth_group(1+row*CUTS+col)
 			var u := (col+.5*(row%2))/CUTS
 			var rise := .14+.18*sin(col*9.17+row*3.57)
 			var depth := .058+.024*cos(col*2.74+row*1.73)
-			var shift := .012*cos(col*4.76+row*1.1)
+			var shift := .009*cos(col*4.76+row*1.1)
 			if row==0 or row==ROWS: rise=0.
 			_date_vertex(st,u+shift,(row+rise)/ROWS,Vector2.ZERO,depth)
 			for step: Vector2 in [Vector2.RIGHT,Vector2.UP,Vector2.LEFT,Vector2.DOWN]:

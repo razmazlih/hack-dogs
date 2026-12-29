@@ -83,7 +83,9 @@ static func _revolve(profile: Array[Vector2], cloth: bool) -> ArrayMesh:
 			st.add_vertex(p)
 			if i>0 and row>0:
 				var n := (row-1)*(SIDES+1)+i-1
-				for k in [n,n+1,n+SIDES+1,n+SIDES+1,n+1,n+SIDES+2]: st.add_index(k)
+				for k in [n,n+1,n+SIDES+1]: st.add_index(k)
+				if profile[row].x>0.:
+					for k in [n+SIDES+1,n+1,n+SIDES+2]: st.add_index(k)
 	st.generate_normals()
 	st.generate_tangents()
 	return st.commit()
