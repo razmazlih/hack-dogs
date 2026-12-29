@@ -34,6 +34,7 @@ func build() -> void:
 	geometry.materials["case"]=_cases
 	for glass in [_windows, _cases]:
 		glass.set_shader_parameter("street_view", Probes.AVENUE[Probes.Grade.Light.SUNSET])
+		glass.set_shader_parameter("beads", preload("res://art/vehicles/beads.res"))
 	_network = Devices.new(geometry)
 	Streets.new().build(geometry,_network)
 	Waterfront.new().build(geometry,_network)

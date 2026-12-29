@@ -104,14 +104,23 @@ void fragment() {
     float reflectance=(.24+.46*fresnel)*glass;
     float edge=min(1.,strip);
     vec3 glow=room*(1.-.88*fresnel)*mix(.88,1.,smudge)*(1.-edge);
+    float water=0.;
     if (d<93. && edge<.99 && glass>.25) {
         mat3 inv=mat3(INV_VIEW_MATRIX);
-        vec3 reflected=street_reflection(at,inv*NORMAL,inv*reflect(-VIEW,NORMAL),1.05+grit*.88);
-        float reflected_fraction=(street ? .114 : .204)+fresnel*.44;
+        vec3 outward=inv*NORMAL;
+        if (harbour_rain>.5 && d<16.) {
+            vec3 beads_on_glass=wet_pane(at,outward,d);
+            vec3 up=mat3(VIEW_MATRIX)*vec3(0.,1.,0.);
+            NORMAL=normalize(NORMAL+cross(up,NORMAL)*beads_on_glass.x+up*beads_on_glass.y);
+            water=beads_on_glass.z;
+            glow*=1.-.15*water;
+        }
+        vec3 reflected=street_reflection(at,outward,inv*reflect(-VIEW,NORMAL),1.05+grit*.88-.52*water);
+        float reflected_fraction=(street ? .114 : .204)+fresnel*.44+.21*water;
         glow+=reflected * reflected_fraction * glass * (1.-smoothstep(60.,93.,d));
     }
     ALBEDO=mix(color,vec3(.036,.042,.045),edge);
-    ROUGHNESS=mix(mix(.56,.234-.109*smudge,glass),.49,edge);
+    ROUGHNESS=mix(mix(mix(.56,.234-.109*smudge,glass),.49,edge),.064,water);
     SPECULAR=mix(.47,.79,glass);
     METALLIC=mix(reflectance,.54,edge);
     CLEARCOAT=.56*glass;
