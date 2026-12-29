@@ -10,6 +10,7 @@ const Avenues = preload("res://world/avenues.gd")
 const Furniture = preload("res://world/street_furniture.gd")
 
 var devices: Array[Dictionary] = []
+var rain_surfaces: Array[ShaderMaterial] = []
 var _network: Devices
 var _windows := ShaderMaterial.new()
 var _cases := ShaderMaterial.new()
@@ -19,6 +20,9 @@ const STREET_NIGHT = preload("res://art/vehicles/avenue_night.res")
 func build() -> void:
 	if _network: return
 	var geometry := Geometry.new(self)
+	# Rain belongs to the actual opaque materials, including zebra markings.
+	for key in ["asphalt","stone","deck","pavers","paint","cement"]:
+		rain_surfaces.append(geometry.materials[key])
 	_windows.shader=preload("res://world/shop_glass.gdshader")
 	for room in [["cafe","comfy_cafe"],["decor","decor_shop"],["gear","gear_store"],
 		["studio","artist_workshop"],["suite","hotel_room"],["lounge","reading_room"]]:

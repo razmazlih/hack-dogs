@@ -87,7 +87,7 @@ func _ready() -> void:
     add_child(city)
     city.build()
     add_child(weather)
-    weather.build()
+    weather.build(city.rain_surfaces)
     add_child(fleet)
     fleet.build()
     add_child(street_life)

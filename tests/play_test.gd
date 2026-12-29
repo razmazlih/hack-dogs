@@ -257,10 +257,22 @@ func run() -> void:
     g.weather._roof_map()
     check(g.weather.sheltered(Vector3(-83.,0.,21.3)) and not g.weather.sheltered(Vector3(-87.,0.,21.3)),
         "Canvas protects against a shower only inside the canopy")
+    var start_level: float = g.weather.water_level
+    check(start_level>0. and start_level<1.,"Rain wets the pores before pooling")
+    g.weather.tick(6.,g.camera.position)
+    check(g.weather.water_level==1. and g.city.rain_surfaces.size()==6,"Water level saturates")
+    for material in g.city.rain_surfaces:
+        check(material.get_shader_parameter("water_level")==1.,"Opaque surface receives rain")
     await walk_surface(Vector3(-88.,.11,23.),"splash")
     check(g.footfalls.visible,"Spray while stepping in rain")
     g.switch_rain()
     check(not g.coast.raining and not g.weather.visible,"Local rain disabled")
+    g.weather.tick(16.,g.camera.position)
+    var residual: float = g.weather.water_level
+    g.weather.tick(0.,g.camera.position)
+    check(is_equal_approx(residual,.5) and g.weather.water_level==residual,"Puddles recede and hold in photo mode")
+    g.weather.tick(33.,g.camera.position)
+    check(g.weather.water_level==0.,"Drainage stops at dry paving")
     await walk_surface(Vector3(-104.5,.11,13.),"plank")
     await walk_surface(Vector3(-111.4,.07,3.),"gravel")
     check(g.footfalls.visible and g.footfalls.multimesh.visible_instance_count>=4,"Sand tracks")

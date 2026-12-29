@@ -2,7 +2,8 @@ extends Node3D
 ## Local coastal shower. Call tick with the active eye, including during story shots.
 ## All drops and impacts share a single draw. No per-frame ray casts or particle updates.
 const SHOWER = preload("res://world/weather/shower.gdshader")
-const FILM = preload("res://world/weather/film.gdshader")
+const FILL_SECONDS := 6.0
+const DRAIN_SECONDS := 32.0
 const FIELD_SIZE := 8520
 const PIXELS_PER_METRE := 4
 const MAP_SIZE := 320 * PIXELS_PER_METRE
@@ -13,24 +14,37 @@ var _clock := 0.0
 var _in_cabin := false
 var _roof_heights: Image
 var _shower: ShaderMaterial
-var _film: MeshInstance3D
+var _surfaces: Array[ShaderMaterial] = []
+var water_level := 0.
 
-func build() -> void:
+func build(surfaces: Array[ShaderMaterial]) -> void:
+	_surfaces = surfaces
 	visible = _raining
 
 func set_rain(on: bool) -> void:
 	_raining = on
 	visible = on
+	if on:
+		# Immediately wet the dry pores, then let the depressions fill.
+		_level(maxf(water_level,.66))
+
+func _level(value: float) -> void:
+	if water_level == value: return
+	water_level = value
+	for material in _surfaces:
+		material.set_shader_parameter(&"water_level",value)
 
 func tick(dt: float, eye: Vector3, cabin := false) -> void:
+	if _raining:
+		_level(minf(1.,water_level+dt/FILL_SECONDS))
+	elif water_level > 0.:
+		_level(maxf(0.,water_level-dt/DRAIN_SECONDS))
 	if not _raining or DisplayServer.get_name()=="headless": return
 	if not _shower: _prepare()
 	if _in_cabin != cabin:
 		_in_cabin = cabin
 		_shower.set_shader_parameter("in_cabin",cabin)
 	global_position = eye
-	_film.position.y = .016-eye.y
-	_film.visible = eye.y<18.0 and eye.x> -132.0
 	_clock = fposmod(_clock+dt,100.0)
 	_shower.set_shader_parameter("elapsed",_clock)
 
@@ -47,6 +61,8 @@ func _prepare() -> void:
 	var roofs := _roof_map()
 	preload("res://characters/fabric.tres").set_shader_parameter("roof_heights",roofs)
 	_shower.set_shader_parameter("roofs",roofs)
+	for material in _surfaces:
+		material.set_shader_parameter(&"roofs",roofs)
 	var drops := MultiMesh.new()
 	drops.transform_format = MultiMesh.TRANSFORM_3D
 	drops.use_custom_data = true
@@ -65,22 +81,6 @@ func _prepare() -> void:
 	field.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	field.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(field)
-	# A thin, translucent film catches the real sky and lights in the lower paving.
-	var water := ShaderMaterial.new()
-	water.shader = FILM
-	water.render_priority = -2
-	water.set_shader_parameter("roofs",roofs)
-	water.set_shader_parameter("grain",load("res://art/world/sand.webp"))
-	water.set_shader_parameter("wetness",load("res://art/world/wear.webp"))
-	var patch := PlaneMesh.new()
-	patch.size = Vector2(48,48)
-	_film = MeshInstance3D.new()
-	_film.name = "WetPaving"
-	_film.mesh = patch
-	_film.material_override = water
-	_film.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_film.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	add_child(_film)
 
 func _roof_map() -> ImageTexture:
 	# Static horizontal roof colliders also cover workshops with open garage doors.

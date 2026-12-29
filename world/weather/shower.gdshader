@@ -26,38 +26,38 @@ void vertex() {
 	float rise = p.y-h;
 	float fade = (1.-smoothstep(7.6,11.97,length(rel.xz))) * (1.-smoothstep(6.3,7.97,abs(rel.y)));
 	float d = max(length(rel),.001);
-	float glint = smoothstep(.42,1.,sin(dot(p,vec3(.76,1.34,.57))+seed.x*56.));
-	tint = mix(vec3(.81,.90,1.),vec3(1.,.901,.724),glint);
+	float glint = smoothstep(.54,1.,sin(dot(p,vec3(.76,1.34,.57))+seed.x*56.));
+	tint = mix(vec3(.69,.81,.94),vec3(1.,.933,.847),glint);
 	// The windshield handles contact droplets and the wipers. Don't spawn
-    // screen-sized drops in the gap between the driver and the dashboard.
-    strength = fade * (in_cabin ? smoothstep(1.58,2.37,d) : smoothstep(.54,1.68,d));
+	// screen-sized drops in the gap between the driver and the dashboard.
+	strength = fade * (in_cabin ? smoothstep(1.58,2.37,d) : smoothstep(.78,1.84,d));
 	ripple = -1.;
 	if (rise>0.) {
 		// Wind remains in world space even while orbiting the player.
 		vec3 track = normalize(velocity);
 		vec3 right = normalize(cross(track,rel)+vec3(.0001));
-		float width = .006+d*.0032;
-		float trail = .083+.136*seed.w;
+		float width = .0043+d*.0026;
+		float trail = .097+.135*seed.w;
 		p += right*(width*VERTEX.x) + track*(trail*VERTEX.y);
-		strength *= (.295+.213*seed.w+.108*glint)*smoothstep(0.,.17,rise);
+		strength *= (.228+.149*seed.w+.179*glint)*smoothstep(0.,.17,rise);
 	} else {
 		// At contact the very same quad lies flat, fixed at the impact point.
 		float age = -rise/speed;
 		vec2 hit = p.xz-velocity.xz*age;
 		float life = .213+seed.x*.18;
 		ripple = age/life;
-		float radius = .028+(.09+.058*seed.w)*sqrt(ripple);
+		float radius = .011+(.063+.072*seed.w)*sqrt(ripple);
 		float width = ripple>1. ? 0. : radius*2.;
 		p.xz = hit+VERTEX.xy*width;
 		p.y = h+.018;
-		strength *= .283*(1.-smoothstep(.03,1.,ripple));
+		strength *= .148*(1.-smoothstep(.03,1.,ripple));
 		if (seed.z<.47 && ripple<1.) {
 			// A few drops throw a short fan of beads rather than a complete ring.
 			float flight = min(1.,age/.132);
 			vec2 across = normalize(vec2(rel.z,-rel.x)+vec2(.0001));
 			p.xz = hit+across*VERTEX.x*(.091+.184*flight);
 			p.y += (VERTEX.y+.5)*(.08+.036*seed.w);
-			strength *= 2.16*(1.-smoothstep(.38,1.,flight));
+			strength *= 3.33*(1.-smoothstep(.38,1.,flight));
 			ripple = 1.+flight;
 		}
 		if (hit.x < -106.93 || abs(roof(hit)-h)>.05 || eye.y<h || age>life) {
@@ -82,11 +82,12 @@ void fragment() {
 	} else {
 		float r = length(q);
 		float aa = clamp(fwidth(r),.04,.28);
-		float edge = 1.-smoothstep(.01,.078+aa,abs(r-.72));
-		float second = 1.-smoothstep(.01,.06+aa,abs(r-.44));
+		float edge = 1.-smoothstep(.01,.054+aa,abs(r-.72));
+		float second = 1.-smoothstep(.01,.039+aa,abs(r-.44));
 		float bead = 1.-smoothstep(.03,.46,r);
 		float side = clamp(abs(dot(q,vec2(.66,.88))),0.,1.);
-		alpha = (edge*.69+second*.29)*(.39+side)+bead*(1.-smoothstep(.0,.24,ripple));
+		// A highlight catches two short opposing arcs of the water rim.
+		alpha = (edge*.88+second*.31)*(.13+side*side*1.72)+bead*(1.-smoothstep(.0,.24,ripple));
 	}
 	ALBEDO = OUTPUT_IS_SRGB ? tint : tint*tint;
 	ALPHA = alpha*strength*(OUTPUT_IS_SRGB ? 1. : .59);

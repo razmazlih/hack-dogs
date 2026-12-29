@@ -13,6 +13,8 @@ const LIBRARY := {
 }
 
 static func setup(material: ShaderMaterial, key: String) -> void:
+    material.set_shader_parameter("marking",key=="paint")
+    material.set_shader_parameter("boardwalk",key=="deck")
     if not LIBRARY.has(key): return
     var config: Array = LIBRARY[key]
     var path := "res://art/materials/" + str(config[0])
